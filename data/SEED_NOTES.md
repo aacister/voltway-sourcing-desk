@@ -13,7 +13,7 @@ All figures are plausible but made up. None are real market prices, exchange rat
 | 3 | Market data | Done |
 | 4 | Purchase orders | Done |
 | 5 | Policy, playbook, clause library and glossary | Done |
-| 6 | Past contracts | To do |
+| 6 | Spec library and past contracts | Done |
 
 ## Suppliers and users
 
@@ -52,4 +52,16 @@ All figures are plausible but made up. None are real market prices, exchange rat
 - **Added, not from the spec:** net 30 to net 60 payment, at least 14 days to quote, a 24-month warranty, rejecting a delivery with over 1% failed units, and recording a reason to invite a supplier with a risk score of 60 or more.
 - **Total cost of ownership (`POL-6.1`), also added:** payment terms are valued at 8% a year, and quality risk is the supplier's listed defect rate times twice the unit price.
 - `POL-4.2` forbids any premium, so a supplier that claims otherwise is wrong.
-- **Open question:** `docs/SPEC.md` mentions a spec library that the planner cites, but no document describes one. For now the product specs are on each event.
+
+## Spec library
+
+- `context/spec_library.md` has the standard specification of each of the 10 products, `SPEC-01` to `SPEC-10`, for the planner to use and cite. `docs/SPEC.md` mentions a spec library, but the seed data list in the guide leaves it out.
+- Its figures match the specs on the 12 events.
+
+## Past contracts
+
+- The 30 contracts in `context/contracts/` cover all 25 suppliers, and 5 suppliers have two.
+- Each matches a real order in `spend.json`: the same goods, price, terms, delivery and rejected units.
+- Each is a summary, not the full legal text: the terms, changes to the standard clauses, requests refused, clauses used and outcome. Repeating the same clauses 30 times would crowd the search results.
+- Changes and refusals cite the playbook or policy section behind them, as examples for the contract drafter.
+- Six record a deduction for late delivery, and two had more than 1% of units rejected.

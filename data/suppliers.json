@@ -240,6 +240,7 @@
     "incoterm": "DAP",
     "certifications": [
       "ISO 9001",
+      "EN 15194",
       "UL 2849"
     ],
     "monthly_capacity": 5000,
