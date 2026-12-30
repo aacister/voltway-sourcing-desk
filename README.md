@@ -2,7 +2,7 @@
 
 **Work in progress.** Designed, not yet built. See [status](docs/STATUS.md).
 
-A multi-agent AI application that negotiates with suppliers for Voltway, a fictional e-bike maker. It is built with LangGraph and will be deployed to AWS on Amazon Bedrock AgentCore. People approve every RFQ and award.
+A multi-agent AI application that negotiates with suppliers for Voltway, a fictional e-bike maker. It will be deployed to AWS, utilizing Amazon Bedrock AgentCore. People approve every RFQ and award via langgraph interrupts.
 
 ## Agents
 
