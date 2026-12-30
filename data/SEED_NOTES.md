@@ -11,7 +11,7 @@ All figures are plausible but made up. None are real market prices, exchange rat
 | 1 | Suppliers and users | Done |
 | 2 | Events and supplier personas | Done |
 | 3 | Market data | Done |
-| 4 | Purchase orders | To do |
+| 4 | Purchase orders | Done |
 | 5 | Policy, playbook, clause library and glossary | To do |
 | 6 | Past contracts | To do |
 
@@ -35,3 +35,11 @@ All figures are plausible but made up. None are real market prices, exchange rat
 - The weekly figures stop at the end of 2026, and the events run in early 2027. Lookups use the latest row, so prices stay flat during an event.
 - Duty on Chinese battery cells rises on 2026-01-01, so a lookup must respect the effective date.
 - Every event leaves enough time for each qualifying supplier's lead time plus transit.
+
+## Purchase orders
+
+- Battery cells average about $4.1M a year, close to the $4M in `docs/SPEC.md`.
+- Prices follow the market: cells track lithium, motors and frames track aluminum, tires track rubber, and cartons rise about 3% a year.
+- Lateness and rejected units follow each supplier's ratings. Redwater Power is late on 78% of orders and Hanbit Energy on 38%, counting even one day.
+- Orders to Pearl Delta Frames stop in June 2025, when it was blocked.
+- These are routine orders, about 500 a year. They aren't linked to sourcing events.

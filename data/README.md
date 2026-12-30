@@ -45,4 +45,18 @@ Weekly figures run from 2024-01-01 to 2026-12-28. For any date, use the latest r
 | `duty_rates.json` | US duty by category and country of origin, from each effective date |
 | `freight_rates.json` | Quarterly freight to the US by origin: cost per chargeable kg, and transit days |
 
+## `spend.json`
+
+1,500 purchase orders from 2024 to 2026, oldest first.
+
+| Field | Meaning |
+|---|---|
+| `unit_price`, `currency` | What Voltway paid per unit, in the supplier's currency |
+| `fx_week`, `fx_units_per_usd` | The recorded exchange rate used, from `market/fx_rates.json`; `1` for US dollars |
+| `total_usd` | The order's total, without freight or duty |
+| `promised_on`, `delivered_on` | Arrival dates, promised and actual |
+| `units_rejected` | Units that failed inspection |
+
+`delivered_on` and `units_rejected` are `null` for orders that had not arrived by 2026-12-28.
+
 `SEED_NOTES.md` explains the choices behind the data.
