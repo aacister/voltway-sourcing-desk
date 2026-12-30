@@ -9,7 +9,7 @@ The module names, ports and settings below are the intended design for Voltway's
 FastAPI with SQLAlchemy Core, so each query is written once for both databases.
 
 - **The database.** With `DATABASE_URL` set, the backend uses Supabase Postgres through the session pooler, with every table in the `sourcing` schema and at most 4 connections. Otherwise it uses SQLite, as in the tests.
-- **The modules.** `main.py` holds the app. `events.py`, `rfqs.py`, `threads.py`, `awards.py`, `evaluations.py`, `configuration.py` and `copilot.py` are `APIRouter`s, which share the `Database`, `SignedIn` and `AgentKey` dependencies in `dependencies.py`. Every operation has an `operation_id`, a one-line docstring and no optional inputs.
+- **The modules.** `main.py` holds the app. `events.py`, `suppliers.py`, `rfqs.py`, `threads.py`, `awards.py`, `evaluations.py`, `configuration.py` and `copilot.py` are `APIRouter`s, which share the `Database`, `SignedIn` and `AgentKey` dependencies in `dependencies.py`. Every operation has an `operation_id`, a one-line docstring and no optional inputs.
 - **The records:**
   - events, RFQs and invitations
   - supplier threads and their messages, each with its structured offer
@@ -30,7 +30,7 @@ FastAPI with SQLAlchemy Core, so each query is written once for both databases.
 - **The sim clock** is `clock.py`. Each event has its own simulated time and speed, and every part reads the time only through it. A supplier's reply carries the simulated time it's due, and the clock releases it then.
 - **The Supplier Sim's webhook** is `POST /api/webhooks/supplier`, checked in `webhook.py`: an HMAC-SHA256 of the body and a timestamp with `SUPPLIER_WEBHOOK_SECRET`, in the `X-Sourcing-Signature` header, compared with `hmac.compare_digest`. A reply that fails the check is refused with a 401. A valid reply is recorded, then the backend asks the buyer agents to resume that supplier's thread.
 - **Reaching the other parts.** The backend reaches the buyer agents through `agent_service.py`, the Copilot through `copilot_service.py` and the Supplier Sim through `supplier_service.py`, one JSON payload per operation. All three send on `runtime_calls.py`, which uses one of two routes:
-  - on the laptop: the AgentCore app's `/invocations` at its local port, with the agents' key
+  - on the laptop: the AgentCore app's `/invocations` at its local port, with the agents' key for the buyer agents and the Copilot. The Supplier Sim plays outside suppliers, so it is never sent the key
   - on AWS: boto3's `invoke_agent_runtime`, when `SOURCING_AGENT_RUNTIME`, `SOURCING_COPILOT_RUNTIME` or `SOURCING_SIM_RUNTIME` names a runtime
 - **The Gateway's view of the app.** `agent_api.py` serves the OpenAPI document of the operations the agents may call (`get_event`, `get_rfq`, `send_supplier_message`, `get_thread`, `record_offer` and `record_recommendation`) at `GET /api/agent/openapi.json`, for the Gateway's Sourcing App target. `award_contract` is not in it.
 - **Who may call what:**
@@ -165,7 +165,7 @@ All models run through OpenRouter. This is a starting point; the evaluations con
   - `runtime`: the buyer agents and the Copilot on AgentCore Runtime
   - `sim`: the Supplier Sim on AgentCore Runtime
   - `mcp`: `market_data` and `supplier_intel` on Lambda
-- **Node LTS.**
+- **Node LTS**, with TypeScript 6.0 until `typescript-eslint` supports 7.
 - **Ports on the laptop:**
 
   | Part | Port |
