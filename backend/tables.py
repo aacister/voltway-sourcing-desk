@@ -1,0 +1,179 @@
+"""The app's tables."""
+
+from datetime import UTC, datetime
+from decimal import Decimal
+from typing import Any
+
+from sqlalchemy import (
+    JSON,
+    Boolean,
+    Column,
+    Date,
+    DateTime,
+    Dialect,
+    ForeignKey,
+    Integer,
+    MetaData,
+    Numeric,
+    String,
+    Table,
+    Text,
+    TypeDecorator,
+    UniqueConstraint,
+)
+from sqlalchemy.types import TypeEngine
+
+from backend.database import SCHEMA, SQLITE
+
+
+class Exact(TypeDecorator[Decimal]):
+    """An exact decimal: numeric in Postgres, text in SQLite, which has no decimal type.
+
+    Compare, sort and add amounts in Python, never in SQL, where SQLite would treat them as text.
+    """
+
+    impl = Numeric
+    cache_ok = True
+
+    def load_dialect_impl(self, dialect: Dialect) -> TypeEngine[Any]:
+        """Choose the column type for the database."""
+        return dialect.type_descriptor(String() if dialect.name == SQLITE else Numeric())
+
+    def process_bind_param(self, value: Decimal | None, dialect: Dialect) -> Any:
+        """Store the value as text in SQLite."""
+        return str(value) if value is not None and dialect.name == SQLITE else value
+
+    def process_result_value(self, value: Any, dialect: Dialect) -> Decimal | None:
+        """Read the value back as a Decimal."""
+        return None if value is None else Decimal(value)
+
+
+class UtcTime(TypeDecorator[datetime]):
+    """A time in UTC. SQLite drops the time zone, so it is put back on reading."""
+
+    impl = DateTime(timezone=True)
+    cache_ok = True
+
+    def process_result_value(self, value: datetime | None, dialect: Dialect) -> datetime | None:
+        """Return the time with its time zone."""
+        return value.replace(tzinfo=UTC) if value and dialect.name == SQLITE else value
+
+
+metadata = MetaData(schema=SCHEMA)
+
+users = Table(
+    "users",
+    metadata,
+    Column("id", String, primary_key=True),
+    Column("name", String, nullable=False),
+    Column("email", String, nullable=False, unique=True),
+    Column("role", String, nullable=False),
+    Column("categories", JSON, nullable=False),
+    Column("approval_limit_usd", Exact),
+)
+
+suppliers = Table(
+    "suppliers",
+    metadata,
+    Column("id", String, primary_key=True),
+    Column("name", String, nullable=False),
+    Column("category", String, nullable=False),
+    Column("city", String, nullable=False),
+    Column("country", String, nullable=False),
+    Column("currency", String, nullable=False),
+    Column("incoterm", String, nullable=False),
+    Column("certifications", JSON, nullable=False),
+    Column("monthly_capacity", Integer, nullable=False),
+    Column("min_order_quantity", Integer, nullable=False),
+    Column("lead_time_days", Integer, nullable=False),
+    Column("payment_terms_days", Integer, nullable=False),
+    Column("defect_rate_pct", Exact, nullable=False),
+    Column("risk_score", Integer, nullable=False),
+    Column("status", String, nullable=False),
+    Column("supplier_since", Integer, nullable=False),
+    Column("ratings", JSON, nullable=False),
+    Column("contact_email", String, nullable=False),
+)
+
+purchase_orders = Table(
+    "purchase_orders",
+    metadata,
+    Column("id", String, primary_key=True),
+    Column("supplier_id", ForeignKey(suppliers.c.id), nullable=False, index=True),
+    Column("category", String, nullable=False),
+    Column("product", String, nullable=False),
+    Column("ordered_on", Date, nullable=False),
+    Column("quantity", Integer, nullable=False),
+    Column("currency", String, nullable=False),
+    Column("unit_price", Exact, nullable=False),
+    Column("fx_week", Date, nullable=False),
+    Column("fx_units_per_usd", Exact, nullable=False),
+    Column("total_usd", Exact, nullable=False),
+    Column("payment_terms_days", Integer, nullable=False),
+    Column("promised_on", Date, nullable=False),
+    Column("delivered_on", Date),
+    Column("units_rejected", Integer),
+)
+
+events = Table(
+    "events",
+    metadata,
+    Column("id", String, primary_key=True),
+    Column("title", String, nullable=False),
+    Column("category", String, nullable=False),
+    Column("requested_by", ForeignKey(users.c.id), nullable=False),
+    Column("request", Text, nullable=False),
+    Column("opens_on", Date, nullable=False),
+    Column("status", String, nullable=False),
+    Column("budget_usd", Exact, nullable=False),
+    Column("target_unit_price_usd", Exact, nullable=False),
+    Column("walk_away_unit_price_usd", Exact, nullable=False),
+    Column("floor_unit_price_usd", Exact, nullable=False),
+    Column("chargeable_weight_kg", Exact, nullable=False),
+)
+
+# What suppliers are told. One for each event, so every supplier gets the same RFQ and deadline.
+rfqs = Table(
+    "rfqs",
+    metadata,
+    Column("event_id", ForeignKey(events.c.id), primary_key=True),
+    Column("product", String, nullable=False),
+    Column("specs", JSON, nullable=False),
+    Column("quantity", Integer, nullable=False),
+    Column("required_certifications", JSON, nullable=False),
+    Column("ship_to", String, nullable=False),
+    Column("delivery_by", Date, nullable=False),
+    Column("quote_deadline", Date, nullable=False),
+    Column("payment_terms_days", Integer, nullable=False),
+    Column("currency", String, nullable=False),
+    Column("approved_by", ForeignKey(users.c.id)),
+    Column("approved_at", UtcTime),
+)
+
+threads = Table(
+    "threads",
+    metadata,
+    Column("id", Integer, primary_key=True),
+    Column("event_id", ForeignKey(events.c.id), nullable=False),
+    Column("supplier_id", ForeignKey(suppliers.c.id), nullable=False),
+    Column("status", String, nullable=False),
+    Column("risk_reason", Text),
+    UniqueConstraint("event_id", "supplier_id"),
+)
+
+messages = Table(
+    "messages",
+    metadata,
+    Column("id", Integer, primary_key=True),
+    Column("thread_id", ForeignKey(threads.c.id), nullable=False, index=True),
+    Column("sender", String, nullable=False),
+    Column("text", Text, nullable=False),
+    Column("sent_at", UtcTime, nullable=False),
+    Column("delivered", Boolean, nullable=False),
+    Column("offer_unit_price", Exact),
+    Column("offer_currency", String),
+    Column("offer_quantity", Integer),
+    Column("offer_incoterm", String),
+    Column("offer_lead_time_days", Integer),
+    Column("offer_payment_terms_days", Integer),
+)

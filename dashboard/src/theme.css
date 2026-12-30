@@ -1,0 +1,335 @@
+/* The look in docs/BRAND.md. Colors for small text are darkened on light backgrounds and
+   lightened on dark ones, so that they stay readable. */
+:root {
+  color-scheme: light dark;
+  --midnight: #073b4c;
+  --sea-green: #06d6a0;
+  --page: light-dark(#f0f4f5, #04232e);
+  --panel: light-dark(#ffffff, #000000);
+  --band: light-dark(#073b4c, #000000);
+  --ink: light-dark(#073b4c, #cdd8db);
+  --quiet: light-dark(#46636e, #8fa5ad);
+  --row: light-dark(#e6edef, #0d2a35);
+  --green-text: light-dark(#04724f, #3fe3b8);
+  --marigold-text: light-dark(#7d5200, #ffc145);
+  --raspberry-text: light-dark(#b51f45, #ff7f9c);
+  --cerulean-text: light-dark(#0e6c8c, #5cc0e2);
+  --sans: "Instrument Sans Variable", system-ui, sans-serif;
+  --serif: "Instrument Serif", Georgia, serif;
+  --mono: "JetBrains Mono Variable", ui-monospace, monospace;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  background: var(--page);
+  color: var(--ink);
+  font: 13px/1.45 var(--sans);
+}
+
+h1,
+h2,
+p {
+  margin: 0;
+}
+
+h1 {
+  font-size: 20px;
+}
+
+h2 {
+  font-size: 14px;
+  color: var(--green-text);
+}
+
+a {
+  color: var(--cerulean-text);
+  font-weight: 600;
+  text-decoration: none;
+}
+
+a:hover {
+  text-decoration: underline;
+}
+
+code,
+td.numeric,
+.facts dd {
+  font-family: var(--mono);
+  font-size: 12px;
+}
+
+svg {
+  width: 1.15em;
+  height: 1.15em;
+  flex: none;
+}
+
+:focus-visible {
+  outline: 2px solid var(--cerulean-text);
+  outline-offset: 2px;
+}
+
+button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  border: 0;
+  border-radius: 6px;
+  padding: 6px 12px;
+  background: var(--sea-green);
+  color: var(--midnight);
+  font: 600 13px var(--sans);
+  cursor: pointer;
+}
+
+button:disabled {
+  opacity: 0.6;
+  cursor: default;
+}
+
+header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 20px;
+  padding: 8px 16px;
+  background: var(--band);
+  color: #ffffff;
+}
+
+header :focus-visible {
+  outline-color: #ffffff;
+}
+
+.brand {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+header .brand {
+  font-size: 15px;
+  font-weight: 700;
+}
+
+header .brand svg {
+  color: var(--sea-green);
+}
+
+header nav {
+  display: flex;
+  gap: 4px;
+  margin-right: auto;
+}
+
+header nav a {
+  padding: 4px 10px;
+  border-radius: 6px;
+  color: #ffffff;
+}
+
+header nav a.active {
+  background: rgb(255 255 255 / 16%);
+}
+
+header button {
+  padding: 4px 10px;
+  background: rgb(255 255 255 / 16%);
+  color: #ffffff;
+}
+
+main {
+  display: grid;
+  gap: 10px;
+  padding: 12px 16px;
+}
+
+.panel {
+  display: grid;
+  align-content: start;
+  gap: 8px;
+  padding: 12px;
+  border-radius: 10px;
+  background: var(--panel);
+  box-shadow: 0 1px 3px rgb(7 59 76 / 10%);
+}
+
+.columns {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(300px, 100%), 1fr));
+  gap: 10px;
+}
+
+.columns > div {
+  display: grid;
+  align-content: start;
+  gap: 10px;
+}
+
+.byline {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 4px 16px;
+  color: var(--quiet);
+}
+
+.quiet {
+  color: var(--quiet);
+}
+
+.problem {
+  color: var(--raspberry-text);
+  font-weight: 600;
+}
+
+header + .problem {
+  padding: 12px 16px 0;
+}
+
+.table {
+  overflow-x: auto;
+}
+
+table {
+  width: 100%;
+  border-collapse: collapse;
+  white-space: nowrap;
+}
+
+th {
+  color: var(--quiet);
+  font: 600 12px var(--sans);
+  text-align: left;
+}
+
+th,
+td {
+  padding: 5px 10px;
+  vertical-align: baseline;
+}
+
+tbody tr:nth-child(odd) {
+  background: var(--row);
+}
+
+th.numeric,
+td.numeric {
+  text-align: right;
+}
+
+.facts {
+  display: grid;
+  margin: 0;
+}
+
+.facts div {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 4px 8px;
+}
+
+.facts div:nth-child(odd) {
+  background: var(--row);
+}
+
+.facts dt {
+  color: var(--quiet);
+  white-space: nowrap;
+}
+
+.facts dd {
+  margin: 0;
+  text-align: right;
+}
+
+.items span {
+  white-space: nowrap;
+}
+
+.mark {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 5px;
+  font-weight: 600;
+}
+
+/* Leaves the words to set the baseline, so that they line up with the rest of a row */
+.mark svg {
+  align-self: center;
+}
+
+.green {
+  color: var(--green-text);
+}
+
+.marigold {
+  color: var(--marigold-text);
+}
+
+.raspberry {
+  color: var(--raspberry-text);
+}
+
+.message {
+  display: grid;
+  gap: 2px;
+  overflow-wrap: anywhere;
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 12px;
+}
+
+.sign-in {
+  min-height: 100vh;
+  place-content: center;
+}
+
+.sign-in .panel {
+  width: min(340px, calc(100vw - 32px));
+  padding: 24px;
+  gap: 14px;
+}
+
+.sign-in h1 svg {
+  color: var(--green-text);
+}
+
+.tagline {
+  color: var(--quiet);
+  font: italic 17px var(--serif);
+}
+
+label {
+  display: grid;
+  gap: 4px;
+  font-weight: 600;
+}
+
+input {
+  padding: 8px 10px;
+  border: 1px solid var(--quiet);
+  border-radius: 6px;
+  background: var(--page);
+  color: var(--ink);
+  font: 14px var(--sans);
+}
+
+input[type="checkbox"] {
+  width: 15px;
+  height: 15px;
+  margin: 0;
+  vertical-align: middle;
+  accent-color: var(--green-text);
+}

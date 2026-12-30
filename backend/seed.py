@@ -1,0 +1,92 @@
+"""Rebuild the database from data/. Run with npm run seed."""
+
+import json
+import os
+from datetime import date
+from decimal import Decimal
+from pathlib import Path
+from typing import Any
+
+from sqlalchemy import Column, Connection, Date, Engine, Table, func, insert, select
+from sqlalchemy.schema import CreateSchema
+
+from backend.auth_users import admin_client, save_users
+from backend.database import SCHEMA, SQLITE, create_database, database_url
+from backend.statuses import EventStatus
+from backend.tables import Exact, events, metadata, purchase_orders, rfqs, suppliers, users
+
+DATA = Path(__file__).parent.parent / "data"
+RFQ_PAYMENT_TERMS_DAYS = 45  # The preferred terms in POL-5.1
+RFQ_CURRENCY = "USD"
+
+Row = dict[str, Any]
+
+
+def rebuild(engine: Engine) -> dict[str, int]:
+    """Drop and recreate the app's tables, load data/, and return each table's row count."""
+    with engine.begin() as connection:
+        if engine.dialect.name != SQLITE:
+            connection.execute(CreateSchema(SCHEMA, if_not_exists=True))
+        metadata.drop_all(connection)
+        metadata.create_all(connection)
+        _load_data(connection)
+        return {
+            table.name: connection.execute(select(func.count()).select_from(table)).scalar_one()
+            for table in metadata.sorted_tables
+        }
+
+
+def _load_data(connection: Connection) -> None:
+    """Load every file, in an order that satisfies the foreign keys."""
+    seeded_events = _read("events.json")
+    waiting = {"status": EventStatus.WAITING_FOR_RFQ_APPROVAL}
+    terms = {"payment_terms_days": RFQ_PAYMENT_TERMS_DAYS, "currency": RFQ_CURRENCY}
+    _insert(connection, users, _read("users.json"))
+    _insert(connection, suppliers, _read("suppliers.json"))
+    _insert(connection, purchase_orders, _read("spend.json"))
+    _insert(connection, events, [event | waiting for event in seeded_events])
+    _insert(connection, rfqs, [e | terms | {"event_id": e["id"]} for e in seeded_events])
+
+
+def _read(name: str) -> list[Row]:
+    """Return the records in one of the data files."""
+    return json.loads((DATA / name).read_text(encoding="utf-8"))
+
+
+def _insert(connection: Connection, table: Table, records: list[Row]) -> None:
+    """Insert each record's values for the table's columns."""
+    connection.execute(insert(table), [_row(table, record) for record in records])
+
+
+def _row(table: Table, record: Row) -> Row:
+    """Return the record's values for the table's columns, with dates and decimals parsed."""
+    return {
+        column.name: _parse(column, record[column.name])
+        for column in table.columns
+        if column.name in record
+    }
+
+
+def _parse(column: Column[Any], value: Any) -> Any:
+    """Turn JSON text into the Python type the column takes."""
+    if value is None:
+        return None
+    if isinstance(column.type, Exact):
+        return Decimal(value)
+    if isinstance(column.type, Date):
+        return date.fromisoformat(value)
+    return value
+
+
+def main() -> None:
+    """Rebuild the database, then set up the users' sign-ins."""
+    for name, count in rebuild(create_database(database_url())).items():
+        print(f"{name}: {count}")
+    emails = [user["email"] for user in _read("users.json")]
+    with admin_client() as client:
+        save_users(client, emails, os.environ["USER_PASSWORD"])
+    print(f"sign-ins: {len(emails)}")
+
+
+if __name__ == "__main__":
+    main()

@@ -1,0 +1,8 @@
+*.md
+context/
+data/
+supplier_sim/data/
+.venv/
+**/dist/
+**/coverage/
+package-lock.json
