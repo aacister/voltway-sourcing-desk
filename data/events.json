@@ -23,7 +23,8 @@
       "max_continuous_discharge_a": 15,
       "min_cycle_life": 800
     },
-    "ship_to": "Columbus, Ohio, US"
+    "ship_to": "Columbus, Ohio, US",
+    "chargeable_weight_kg": "0.075"
   },
   {
     "id": "evt-002",
@@ -49,7 +50,8 @@
       "torque_nm": 45,
       "voltage_v": 48
     },
-    "ship_to": "Columbus, Ohio, US"
+    "ship_to": "Columbus, Ohio, US",
+    "chargeable_weight_kg": "3.500"
   },
   {
     "id": "evt-003",
@@ -74,7 +76,8 @@
       "style": "step-through",
       "max_load_kg": 140
     },
-    "ship_to": "Columbus, Ohio, US"
+    "ship_to": "Columbus, Ohio, US",
+    "chargeable_weight_kg": "12.000"
   },
   {
     "id": "evt-004",
@@ -99,7 +102,8 @@
       "puncture_layer": true,
       "max_speed_kmh": 50
     },
-    "ship_to": "Columbus, Ohio, US"
+    "ship_to": "Columbus, Ohio, US",
+    "chargeable_weight_kg": "1.600"
   },
   {
     "id": "evt-005",
@@ -124,7 +128,8 @@
       "size_cm": "150 x 25 x 80",
       "max_load_kg": 35
     },
-    "ship_to": "Columbus, Ohio, US"
+    "ship_to": "Columbus, Ohio, US",
+    "chargeable_weight_kg": "2.200"
   },
   {
     "id": "evt-006",
@@ -150,6 +155,7 @@
       "torque_nm": 85,
       "voltage_v": 48
     },
-    "ship_to": "Columbus, Ohio, US"
+    "ship_to": "Columbus, Ohio, US",
+    "chargeable_weight_kg": "4.000"
   }
 ]

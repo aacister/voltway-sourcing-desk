@@ -28,7 +28,21 @@ All companies and people are fictional. Money is a string with a currency code b
 |---|---|
 | `request` | What the category manager asked for, in their words |
 | `product`, `specs`, `quantity`, `required_certifications` | What to buy |
+| `chargeable_weight_kg` | One unit's weight for freight, allowing for bulky items |
 | `opens_on`, `quote_deadline`, `delivery_by` | Dates on the sim clock |
 | `budget_usd` | The event's total budget. Confidential, and never given to a negotiator |
 | `target_unit_price_usd`, `walk_away_unit_price_usd` | The price to aim for and the most to pay. Confidential |
 | `floor_unit_price_usd` | The RFQ's floor: no offer may go below it |
+
+## `market/`
+
+Weekly figures run from 2024-01-01 to 2026-12-28. For any date, use the latest row on or before it.
+
+| File | Contents |
+|---|---|
+| `commodity_indexes.json` | Weekly lithium carbonate, aluminum and rubber prices |
+| `fx_rates.json` | Weekly exchange rates, as units of each currency per US dollar |
+| `duty_rates.json` | US duty by category and country of origin, from each effective date |
+| `freight_rates.json` | Quarterly freight to the US by origin: cost per chargeable kg, and transit days |
+
+`SEED_NOTES.md` explains the choices behind the data.
