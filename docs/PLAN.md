@@ -53,6 +53,7 @@ Delivery comes after the commit because a fast reply could otherwise arrive befo
 | `main.py` | The app: includes the routers and serves `dashboard/dist` | the routers |
 | `database.py` | The engine, for Postgres or SQLite, from `DATABASE_URL` | |
 | `tables.py` | The tables, in the `sourcing` schema, and the money column type | |
+| `statuses.py` | The statuses an event can have, named once | |
 | `dependencies.py` | The `Database` and `SignedIn` dependencies | `database`, `auth` |
 | `supabase_project.py` | The one place with the Supabase project's address | |
 | `auth.py` | Checks an access token and finds its user | `supabase_project`, `tables` |
@@ -190,14 +191,14 @@ The project setup, every check, the tables, and loading `data/`. The checks come
 
 **Success criteria**
 
-- [ ] From a clean clone, `uv sync` and `npm install` succeed, and `git config core.hooksPath` shows the hook folder
-- [ ] `npm run check` passes with no network and with `.env` renamed away
-- [ ] A commit with a lint error is refused by the hook
-- [ ] Seeding SQLite gives 4 users, 25 suppliers, 1,500 purchase orders, 6 events and 6 RFQs
-- [ ] A test stores `0.10` and `885000.00` and reads back equal `Decimal`s on SQLite
-- [ ] `npm run seed` on Supabase gives the same counts, confirmed through the Supabase MCP server, with every app table in `sourcing`
-- [ ] Running `npm run seed` twice gives the same counts
-- [ ] A request to Supabase's Data API with the publishable key can't read the `sourcing` tables
+- [x] From a clean clone, `uv sync` and `npm install` succeed, and `git config core.hooksPath` shows the hook folder
+- [x] `npm run check` passes with no network and with `.env` renamed away
+- [x] A commit with a lint error is refused by the hook
+- [x] Seeding SQLite gives 4 users, 25 suppliers, 1,500 purchase orders, 6 events and 6 RFQs
+- [x] A test stores `0.10` and `885000.00` and reads back equal `Decimal`s on SQLite
+- [x] `npm run seed` on Supabase gives the same counts, confirmed through the Supabase MCP server, with every app table in `sourcing`
+- [x] Running `npm run seed` twice gives the same counts
+- [x] A request to Supabase's Data API with the publishable key can't read the `sourcing` tables
 
 ### Phase 2: Sign-in and the read API
 

@@ -1,6 +1,6 @@
 # Voltway Sourcing Desk
 
-**Work in progress.** Designed, not yet built. See [status](docs/STATUS.md).
+**Work in progress.** Being built in stages. See [status](docs/STATUS.md).
 
 A multi-agent AI application that negotiates with suppliers for Voltway, a fictional e-bike maker. It will be deployed to AWS, utilizing Amazon Bedrock AgentCore. People approve every RFQ and award via langgraph interrupts.
 
