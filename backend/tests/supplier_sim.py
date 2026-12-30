@@ -1,0 +1,54 @@
+"""A stand-in for the Supplier Sim: it receives messages, and signs replies."""
+
+import hashlib
+import hmac
+import json
+import time
+from collections.abc import Callable
+from typing import Any
+
+import httpx2
+
+SECRET = "webhook-secret"
+
+
+class SimStandIn:
+    """Accepts each message, or refuses every connection when stopped."""
+
+    def __init__(self) -> None:
+        """Start with nothing received."""
+        self.received: list[dict[str, Any]] = []
+        self.stopped = False
+        self.on_receipt: Callable[[dict[str, Any]], object] = lambda _: None
+
+    def post(self, url: str, json: dict[str, Any], timeout: float) -> httpx2.Response:
+        """Take the place of httpx2.post."""
+        request = httpx2.Request("POST", url)
+        if self.stopped:
+            raise httpx2.ConnectError("refused", request=request)
+        self.received.append(json)
+        self.on_receipt(json)
+        return httpx2.Response(200, json={"accepted": True}, request=request)
+
+
+def reply_to(thread_id: int, unit_price: str = "3.01") -> bytes:
+    """Return the body of a supplier's reply."""
+    offer = {
+        "unit_price": unit_price,
+        "currency": "USD",
+        "quantity": 300000,
+        "incoterm": "FOB",
+        "lead_time_days": 45,
+        "payment_terms_days": 30,
+    }
+    return json.dumps({"thread_id": thread_id, "text": "Our quote.", "offer": offer}).encode()
+
+
+def signed(body: bytes, age: int = 0, secret: str = SECRET) -> dict[str, str]:
+    """Return the headers of a body signed some seconds ago."""
+    signed_at = int(time.time()) - age
+    digest = hmac.new(secret.encode(), f"{signed_at}.".encode() + body, hashlib.sha256)
+    return {
+        "X-Sourcing-Signature": f"t={signed_at},v1={digest.hexdigest()}",
+        "Content-Type": "application/json",
+    }
