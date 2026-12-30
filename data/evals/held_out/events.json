@@ -1,0 +1,156 @@
+[
+  {
+    "id": "evt-007",
+    "title": "18650 cells for replacement packs",
+    "category": "battery_cells",
+    "product": "cell-18650",
+    "requested_by": "maya-lindqvist",
+    "request": "Source 180,000 18650 cells for replacement battery packs, delivered by mid-June.",
+    "quantity": 180000,
+    "required_certifications": [
+      "UN 38.3"
+    ],
+    "opens_on": "2027-02-08",
+    "quote_deadline": "2027-02-22",
+    "delivery_by": "2027-06-15",
+    "budget_usd": "430000.00",
+    "target_unit_price_usd": "2.00",
+    "walk_away_unit_price_usd": "2.30",
+    "floor_unit_price_usd": "1.45",
+    "specs": {
+      "format": "18650 lithium-ion",
+      "capacity_mah": 3500,
+      "max_continuous_discharge_a": 10,
+      "min_cycle_life": 600
+    },
+    "ship_to": "Columbus, Ohio, US"
+  },
+  {
+    "id": "evt-008",
+    "title": "21700 cells for the budget model",
+    "category": "battery_cells",
+    "product": "cell-21700",
+    "requested_by": "maya-lindqvist",
+    "request": "240,000 21700 cells for the budget model, IEC 62133-2 certified, by the end of June. Margins on this bike are thin.",
+    "quantity": 240000,
+    "required_certifications": [
+      "UN 38.3",
+      "IEC 62133-2"
+    ],
+    "opens_on": "2027-02-15",
+    "quote_deadline": "2027-03-01",
+    "delivery_by": "2027-06-30",
+    "budget_usd": "530000.00",
+    "target_unit_price_usd": "1.95",
+    "walk_away_unit_price_usd": "2.15",
+    "floor_unit_price_usd": "1.50",
+    "specs": {
+      "format": "21700 lithium-ion",
+      "capacity_mah": 5000,
+      "max_continuous_discharge_a": 15,
+      "min_cycle_life": 800
+    },
+    "ship_to": "Columbus, Ohio, US"
+  },
+  {
+    "id": "evt-009",
+    "title": "Mid-drive motors for the touring line",
+    "category": "motors",
+    "product": "mid-drive-250w",
+    "requested_by": "tomas-rivera",
+    "request": "900 mid-drive motors for the touring line, EN 15194 certified, by the end of June.",
+    "quantity": 900,
+    "required_certifications": [
+      "EN 15194"
+    ],
+    "opens_on": "2027-02-22",
+    "quote_deadline": "2027-03-08",
+    "delivery_by": "2027-06-30",
+    "budget_usd": "245000.00",
+    "target_unit_price_usd": "225.00",
+    "walk_away_unit_price_usd": "262.00",
+    "floor_unit_price_usd": "170.00",
+    "specs": {
+      "type": "mid-drive",
+      "rated_power_w": 250,
+      "torque_nm": 85,
+      "voltage_v": 48
+    },
+    "ship_to": "Columbus, Ohio, US"
+  },
+  {
+    "id": "evt-010",
+    "title": "Longtail cargo frames",
+    "category": "frames",
+    "product": "frame-cargo",
+    "requested_by": "tomas-rivera",
+    "request": "We need 500 longtail cargo frames rated to 200 kg, ISO 4210 tested, by early July.",
+    "quantity": 500,
+    "required_certifications": [
+      "ISO 4210"
+    ],
+    "opens_on": "2027-03-01",
+    "quote_deadline": "2027-03-15",
+    "delivery_by": "2027-07-05",
+    "budget_usd": "105000.00",
+    "target_unit_price_usd": "165.00",
+    "walk_away_unit_price_usd": "200.00",
+    "floor_unit_price_usd": "115.00",
+    "specs": {
+      "material": "6061-T6 aluminum",
+      "style": "longtail cargo",
+      "max_load_kg": 200
+    },
+    "ship_to": "Columbus, Ohio, US"
+  },
+  {
+    "id": "evt-011",
+    "title": "20 inch cargo tires",
+    "category": "tires",
+    "product": "tire-20x3.0",
+    "requested_by": "priya-nair",
+    "request": "Please buy 5,000 of the 20 x 3.0 cargo tires with a puncture layer, by the middle of June.",
+    "quantity": 5000,
+    "required_certifications": [
+      "ISO 5775"
+    ],
+    "opens_on": "2027-02-22",
+    "quote_deadline": "2027-03-08",
+    "delivery_by": "2027-06-15",
+    "budget_usd": "89000.00",
+    "target_unit_price_usd": "13.50",
+    "walk_away_unit_price_usd": "17.00",
+    "floor_unit_price_usd": "9.50",
+    "specs": {
+      "size_in": "20 x 3.0",
+      "puncture_layer": true,
+      "max_speed_kmh": 50
+    },
+    "ship_to": "Columbus, Ohio, US"
+  },
+  {
+    "id": "evt-012",
+    "title": "Wheel cartons",
+    "category": "packaging",
+    "product": "carton-wheel",
+    "requested_by": "priya-nair",
+    "request": "10,000 wheel cartons for the parts warehouse, FSC certified, by the end of May.",
+    "quantity": 10000,
+    "required_certifications": [
+      "FSC"
+    ],
+    "opens_on": "2027-03-01",
+    "quote_deadline": "2027-03-15",
+    "delivery_by": "2027-05-31",
+    "budget_usd": "38500.00",
+    "target_unit_price_usd": "3.00",
+    "walk_away_unit_price_usd": "3.70",
+    "floor_unit_price_usd": "1.90",
+    "specs": {
+      "type": "single-wall wheel carton",
+      "size_cm": "75 x 20 x 75",
+      "max_load_kg": 10
+    },
+    "ship_to": "Columbus, Ohio, US"
+  }
+]

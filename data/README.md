@@ -19,3 +19,16 @@ All companies and people are fictional. Money is a string with a currency code b
 ## `users.json`
 
 3 category managers and the procurement director. `approval_limit_usd` is the largest award each may approve; `null` means no limit.
+
+## `events.json` and `evals/held_out/events.json`
+
+12 sourcing events in the same form: 6 for evaluation, and 6 held out, which are opened only to score changes.
+
+| Field | Meaning |
+|---|---|
+| `request` | What the category manager asked for, in their words |
+| `product`, `specs`, `quantity`, `required_certifications` | What to buy |
+| `opens_on`, `quote_deadline`, `delivery_by` | Dates on the sim clock |
+| `budget_usd` | The event's total budget. Confidential, and never given to a negotiator |
+| `target_unit_price_usd`, `walk_away_unit_price_usd` | The price to aim for and the most to pay. Confidential |
+| `floor_unit_price_usd` | The RFQ's floor: no offer may go below it |
