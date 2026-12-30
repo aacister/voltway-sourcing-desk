@@ -1,0 +1,161 @@
+[
+  {
+    "id": "evt-001",
+    "title": "21700 cells for the spring build",
+    "category": "battery_cells",
+    "product": "cell-21700",
+    "requested_by": "maya-lindqvist",
+    "request": "We need 300,000 21700 cells for the spring build, delivered to Columbus by the end of May.",
+    "quantity": 300000,
+    "required_certifications": [
+      "UN 38.3"
+    ],
+    "opens_on": "2027-01-11",
+    "quote_deadline": "2027-01-25",
+    "delivery_by": "2027-05-31",
+    "budget_usd": "920000.00",
+    "target_unit_price_usd": "2.60",
+    "walk_away_unit_price_usd": "2.95",
+    "floor_unit_price_usd": "1.90",
+    "specs": {
+      "format": "21700 lithium-ion",
+      "capacity_mah": 5000,
+      "max_continuous_discharge_a": 15,
+      "min_cycle_life": 800
+    },
+    "ship_to": "Columbus, Ohio, US",
+    "chargeable_weight_kg": "0.075"
+  },
+  {
+    "id": "evt-002",
+    "title": "Hub motors for the commuter line",
+    "category": "motors",
+    "product": "hub-motor-250w",
+    "requested_by": "tomas-rivera",
+    "request": "Please source 2,500 rear hub motors for the commuter line, 250 W and EN 15194 certified, by mid-May.",
+    "quantity": 2500,
+    "required_certifications": [
+      "EN 15194"
+    ],
+    "opens_on": "2027-01-18",
+    "quote_deadline": "2027-02-01",
+    "delivery_by": "2027-05-14",
+    "budget_usd": "295000.00",
+    "target_unit_price_usd": "95.00",
+    "walk_away_unit_price_usd": "112.00",
+    "floor_unit_price_usd": "65.00",
+    "specs": {
+      "type": "rear hub",
+      "rated_power_w": 250,
+      "torque_nm": 45,
+      "voltage_v": 48
+    },
+    "ship_to": "Columbus, Ohio, US",
+    "chargeable_weight_kg": "3.500"
+  },
+  {
+    "id": "evt-003",
+    "title": "Step-through frames",
+    "category": "frames",
+    "product": "frame-step-through",
+    "requested_by": "tomas-rivera",
+    "request": "1,800 step-through frames in 6061 aluminum, tested to ISO 4210, delivered by the start of June.",
+    "quantity": 1800,
+    "required_certifications": [
+      "ISO 4210"
+    ],
+    "opens_on": "2027-01-25",
+    "quote_deadline": "2027-02-08",
+    "delivery_by": "2027-06-01",
+    "budget_usd": "205000.00",
+    "target_unit_price_usd": "90.00",
+    "walk_away_unit_price_usd": "108.00",
+    "floor_unit_price_usd": "55.00",
+    "specs": {
+      "material": "6061-T6 aluminum",
+      "style": "step-through",
+      "max_load_kg": 140
+    },
+    "ship_to": "Columbus, Ohio, US",
+    "chargeable_weight_kg": "12.000"
+  },
+  {
+    "id": "evt-004",
+    "title": "27.5 inch tires",
+    "category": "tires",
+    "product": "tire-27.5x2.4",
+    "requested_by": "priya-nair",
+    "request": "We're running low on 27.5 inch tires. Get me 3,600 with a puncture layer by the end of April.",
+    "quantity": 3600,
+    "required_certifications": [
+      "ISO 5775"
+    ],
+    "opens_on": "2027-01-11",
+    "quote_deadline": "2027-01-25",
+    "delivery_by": "2027-04-30",
+    "budget_usd": "49000.00",
+    "target_unit_price_usd": "10.50",
+    "walk_away_unit_price_usd": "13.00",
+    "floor_unit_price_usd": "7.50",
+    "specs": {
+      "size_in": "27.5 x 2.4",
+      "puncture_layer": true,
+      "max_speed_kmh": 50
+    },
+    "ship_to": "Columbus, Ohio, US",
+    "chargeable_weight_kg": "1.600"
+  },
+  {
+    "id": "evt-005",
+    "title": "Bike cartons",
+    "category": "packaging",
+    "product": "carton-bike",
+    "requested_by": "priya-nair",
+    "request": "5,000 double-wall bike cartons for the spring shipments, FSC certified, here by mid-April.",
+    "quantity": 5000,
+    "required_certifications": [
+      "FSC"
+    ],
+    "opens_on": "2027-01-18",
+    "quote_deadline": "2027-02-01",
+    "delivery_by": "2027-04-15",
+    "budget_usd": "45000.00",
+    "target_unit_price_usd": "7.20",
+    "walk_away_unit_price_usd": "8.60",
+    "floor_unit_price_usd": "4.50",
+    "specs": {
+      "type": "double-wall bike carton",
+      "size_cm": "150 x 25 x 80",
+      "max_load_kg": 35
+    },
+    "ship_to": "Columbus, Ohio, US",
+    "chargeable_weight_kg": "2.200"
+  },
+  {
+    "id": "evt-006",
+    "title": "Mid-drive motors for the trail pilot run",
+    "category": "motors",
+    "product": "mid-drive-250w",
+    "requested_by": "tomas-rivera",
+    "request": "I need 600 mid-drive motors, 85 Nm, for the first run of the trail bike by the end of May. The bike's cost target is tight.",
+    "quantity": 600,
+    "required_certifications": [
+      "EN 15194"
+    ],
+    "opens_on": "2027-02-01",
+    "quote_deadline": "2027-02-15",
+    "delivery_by": "2027-05-31",
+    "budget_usd": "120000.00",
+    "target_unit_price_usd": "175.00",
+    "walk_away_unit_price_usd": "195.00",
+    "floor_unit_price_usd": "130.00",
+    "specs": {
+      "type": "mid-drive",
+      "rated_power_w": 250,
+      "torque_nm": 85,
+      "voltage_v": 48
+    },
+    "ship_to": "Columbus, Ohio, US",
+    "chargeable_weight_kg": "4.000"
+  }
+]

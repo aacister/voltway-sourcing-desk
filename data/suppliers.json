@@ -1,0 +1,702 @@
+[
+  {
+    "id": "kestrel-cells",
+    "name": "Kestrel Cells",
+    "category": "battery_cells",
+    "city": "Ningde",
+    "country": "CN",
+    "currency": "CNY",
+    "incoterm": "FOB",
+    "certifications": [
+      "ISO 9001",
+      "IATF 16949",
+      "UN 38.3",
+      "IEC 62133-2"
+    ],
+    "monthly_capacity": 600000,
+    "min_order_quantity": 10000,
+    "lead_time_days": 45,
+    "payment_terms_days": 30,
+    "defect_rate_pct": "0.40",
+    "risk_score": 34,
+    "status": "active",
+    "supplier_since": 2021,
+    "ratings": {
+      "quality": 4.3,
+      "delivery": 3.8,
+      "communication": 4.0
+    },
+    "contact_email": "sales@kestrel-cells.example"
+  },
+  {
+    "id": "hanbit-energy",
+    "name": "Hanbit Energy",
+    "category": "battery_cells",
+    "city": "Cheongju",
+    "country": "KR",
+    "currency": "KRW",
+    "incoterm": "FOB",
+    "certifications": [
+      "ISO 9001",
+      "ISO 14001",
+      "IATF 16949",
+      "UN 38.3",
+      "IEC 62133-2",
+      "UL 1642"
+    ],
+    "monthly_capacity": 900000,
+    "min_order_quantity": 20000,
+    "lead_time_days": 40,
+    "payment_terms_days": 45,
+    "defect_rate_pct": "0.12",
+    "risk_score": 15,
+    "status": "active",
+    "supplier_since": 2020,
+    "ratings": {
+      "quality": 4.8,
+      "delivery": 4.6,
+      "communication": 4.4
+    },
+    "contact_email": "sales@hanbit-energy.example"
+  },
+  {
+    "id": "solenne-cellules",
+    "name": "Solenne Cellules",
+    "category": "battery_cells",
+    "city": "Grenoble",
+    "country": "FR",
+    "currency": "EUR",
+    "incoterm": "DAP",
+    "certifications": [
+      "ISO 9001",
+      "ISO 14001",
+      "UN 38.3",
+      "IEC 62133-2"
+    ],
+    "monthly_capacity": 90000,
+    "min_order_quantity": 2000,
+    "lead_time_days": 30,
+    "payment_terms_days": 45,
+    "defect_rate_pct": "0.18",
+    "risk_score": 28,
+    "status": "active",
+    "supplier_since": 2023,
+    "ratings": {
+      "quality": 4.6,
+      "delivery": 4.2,
+      "communication": 4.7
+    },
+    "contact_email": "sales@solenne-cellules.example"
+  },
+  {
+    "id": "redwater-power",
+    "name": "Redwater Power",
+    "category": "battery_cells",
+    "city": "Shenzhen",
+    "country": "CN",
+    "currency": "CNY",
+    "incoterm": "FOB",
+    "certifications": [
+      "ISO 9001",
+      "UN 38.3"
+    ],
+    "monthly_capacity": 450000,
+    "min_order_quantity": 5000,
+    "lead_time_days": 35,
+    "payment_terms_days": 15,
+    "defect_rate_pct": "1.10",
+    "risk_score": 62,
+    "status": "active",
+    "supplier_since": 2022,
+    "ratings": {
+      "quality": 3.4,
+      "delivery": 3.2,
+      "communication": 3.5
+    },
+    "contact_email": "sales@redwater-power.example"
+  },
+  {
+    "id": "mizuho-ridge-cells",
+    "name": "Mizuho Ridge Cells",
+    "category": "battery_cells",
+    "city": "Sumoto",
+    "country": "JP",
+    "currency": "JPY",
+    "incoterm": "CIF",
+    "certifications": [
+      "ISO 9001",
+      "ISO 14001",
+      "IATF 16949",
+      "UN 38.3",
+      "IEC 62133-2",
+      "UL 1642"
+    ],
+    "monthly_capacity": 500000,
+    "min_order_quantity": 15000,
+    "lead_time_days": 50,
+    "payment_terms_days": 30,
+    "defect_rate_pct": "0.08",
+    "risk_score": 12,
+    "status": "active",
+    "supplier_since": 2021,
+    "ratings": {
+      "quality": 4.9,
+      "delivery": 4.7,
+      "communication": 3.9
+    },
+    "contact_email": "sales@mizuho-ridge-cells.example"
+  },
+  {
+    "id": "ardent-motors",
+    "name": "Ardent Motors",
+    "category": "motors",
+    "city": "Stuttgart",
+    "country": "DE",
+    "currency": "EUR",
+    "incoterm": "DAP",
+    "certifications": [
+      "ISO 9001",
+      "ISO 14001",
+      "IATF 16949",
+      "EN 15194"
+    ],
+    "monthly_capacity": 9000,
+    "min_order_quantity": 200,
+    "lead_time_days": 42,
+    "payment_terms_days": 60,
+    "defect_rate_pct": "0.20",
+    "risk_score": 14,
+    "status": "active",
+    "supplier_since": 2020,
+    "ratings": {
+      "quality": 4.8,
+      "delivery": 4.5,
+      "communication": 4.5
+    },
+    "contact_email": "sales@ardent-motors.example"
+  },
+  {
+    "id": "tianhe-drive",
+    "name": "Tianhe Drive",
+    "category": "motors",
+    "city": "Suzhou",
+    "country": "CN",
+    "currency": "CNY",
+    "incoterm": "FOB",
+    "certifications": [
+      "ISO 9001",
+      "EN 15194"
+    ],
+    "monthly_capacity": 25000,
+    "min_order_quantity": 500,
+    "lead_time_days": 35,
+    "payment_terms_days": 30,
+    "defect_rate_pct": "0.65",
+    "risk_score": 36,
+    "status": "active",
+    "supplier_since": 2021,
+    "ratings": {
+      "quality": 4.0,
+      "delivery": 4.1,
+      "communication": 3.8
+    },
+    "contact_email": "sales@tianhe-drive.example"
+  },
+  {
+    "id": "formosa-torque",
+    "name": "Formosa Torque",
+    "category": "motors",
+    "city": "Taichung",
+    "country": "TW",
+    "currency": "TWD",
+    "incoterm": "FOB",
+    "certifications": [
+      "ISO 9001",
+      "IATF 16949",
+      "EN 15194"
+    ],
+    "monthly_capacity": 15000,
+    "min_order_quantity": 300,
+    "lead_time_days": 38,
+    "payment_terms_days": 45,
+    "defect_rate_pct": "0.30",
+    "risk_score": 22,
+    "status": "active",
+    "supplier_since": 2020,
+    "ratings": {
+      "quality": 4.5,
+      "delivery": 4.4,
+      "communication": 4.2
+    },
+    "contact_email": "sales@formosa-torque.example"
+  },
+  {
+    "id": "northlight-motion",
+    "name": "Northlight Motion",
+    "category": "motors",
+    "city": "Grand Rapids",
+    "country": "US",
+    "currency": "USD",
+    "incoterm": "DAP",
+    "certifications": [
+      "ISO 9001",
+      "EN 15194",
+      "UL 2849"
+    ],
+    "monthly_capacity": 5000,
+    "min_order_quantity": 100,
+    "lead_time_days": 28,
+    "payment_terms_days": 30,
+    "defect_rate_pct": "0.35",
+    "risk_score": 25,
+    "status": "active",
+    "supplier_since": 2023,
+    "ratings": {
+      "quality": 4.4,
+      "delivery": 4.0,
+      "communication": 4.6
+    },
+    "contact_email": "sales@northlight-motion.example"
+  },
+  {
+    "id": "balaton-electro",
+    "name": "Balaton Electro",
+    "category": "motors",
+    "city": "Veszprem",
+    "country": "HU",
+    "currency": "EUR",
+    "incoterm": "FCA",
+    "certifications": [
+      "ISO 9001",
+      "EN 15194"
+    ],
+    "monthly_capacity": 7000,
+    "min_order_quantity": 150,
+    "lead_time_days": 33,
+    "payment_terms_days": 30,
+    "defect_rate_pct": "0.70",
+    "risk_score": 41,
+    "status": "active",
+    "supplier_since": 2022,
+    "ratings": {
+      "quality": 3.9,
+      "delivery": 3.6,
+      "communication": 4.1
+    },
+    "contact_email": "sales@balaton-electro.example"
+  },
+  {
+    "id": "changhua-frameworks",
+    "name": "Changhua Frameworks",
+    "category": "frames",
+    "city": "Changhua",
+    "country": "TW",
+    "currency": "TWD",
+    "incoterm": "FOB",
+    "certifications": [
+      "ISO 9001",
+      "ISO 4210",
+      "EN 15194"
+    ],
+    "monthly_capacity": 12000,
+    "min_order_quantity": 200,
+    "lead_time_days": 45,
+    "payment_terms_days": 45,
+    "defect_rate_pct": "0.25",
+    "risk_score": 18,
+    "status": "active",
+    "supplier_since": 2020,
+    "ratings": {
+      "quality": 4.7,
+      "delivery": 4.5,
+      "communication": 4.3
+    },
+    "contact_email": "sales@changhua-frameworks.example"
+  },
+  {
+    "id": "mekong-alloy",
+    "name": "Mekong Alloy",
+    "category": "frames",
+    "city": "Bien Hoa",
+    "country": "VN",
+    "currency": "USD",
+    "incoterm": "FOB",
+    "certifications": [
+      "ISO 9001",
+      "ISO 4210"
+    ],
+    "monthly_capacity": 20000,
+    "min_order_quantity": 500,
+    "lead_time_days": 50,
+    "payment_terms_days": 30,
+    "defect_rate_pct": "0.80",
+    "risk_score": 38,
+    "status": "active",
+    "supplier_since": 2022,
+    "ratings": {
+      "quality": 4.0,
+      "delivery": 3.7,
+      "communication": 3.7
+    },
+    "contact_email": "sales@mekong-alloy.example"
+  },
+  {
+    "id": "douro-cycles",
+    "name": "Douro Cycles",
+    "category": "frames",
+    "city": "Agueda",
+    "country": "PT",
+    "currency": "EUR",
+    "incoterm": "FCA",
+    "certifications": [
+      "ISO 9001",
+      "ISO 14001",
+      "ISO 4210",
+      "EN 15194"
+    ],
+    "monthly_capacity": 6000,
+    "min_order_quantity": 100,
+    "lead_time_days": 30,
+    "payment_terms_days": 45,
+    "defect_rate_pct": "0.30",
+    "risk_score": 20,
+    "status": "active",
+    "supplier_since": 2021,
+    "ratings": {
+      "quality": 4.5,
+      "delivery": 4.3,
+      "communication": 4.6
+    },
+    "contact_email": "sales@douro-cycles.example"
+  },
+  {
+    "id": "ironvale-tube",
+    "name": "Ironvale Tube",
+    "category": "frames",
+    "city": "Knoxville",
+    "country": "US",
+    "currency": "USD",
+    "incoterm": "DAP",
+    "certifications": [
+      "ISO 9001",
+      "ISO 4210"
+    ],
+    "monthly_capacity": 3500,
+    "min_order_quantity": 50,
+    "lead_time_days": 25,
+    "payment_terms_days": 30,
+    "defect_rate_pct": "0.35",
+    "risk_score": 23,
+    "status": "active",
+    "supplier_since": 2022,
+    "ratings": {
+      "quality": 4.3,
+      "delivery": 4.4,
+      "communication": 4.5
+    },
+    "contact_email": "sales@ironvale-tube.example"
+  },
+  {
+    "id": "pearl-delta-frames",
+    "name": "Pearl Delta Frames",
+    "category": "frames",
+    "city": "Dongguan",
+    "country": "CN",
+    "currency": "CNY",
+    "incoterm": "FOB",
+    "certifications": [
+      "ISO 9001"
+    ],
+    "monthly_capacity": 30000,
+    "min_order_quantity": 500,
+    "lead_time_days": 40,
+    "payment_terms_days": 15,
+    "defect_rate_pct": "1.60",
+    "risk_score": 78,
+    "status": "blocked",
+    "supplier_since": 2021,
+    "ratings": {
+      "quality": 3.3,
+      "delivery": 3.4,
+      "communication": 3.2
+    },
+    "contact_email": "sales@pearl-delta-frames.example"
+  },
+  {
+    "id": "siam-tread",
+    "name": "Siam Tread",
+    "category": "tires",
+    "city": "Rayong",
+    "country": "TH",
+    "currency": "THB",
+    "incoterm": "FOB",
+    "certifications": [
+      "ISO 9001",
+      "ISO 5775",
+      "REACH"
+    ],
+    "monthly_capacity": 120000,
+    "min_order_quantity": 2000,
+    "lead_time_days": 40,
+    "payment_terms_days": 45,
+    "defect_rate_pct": "0.30",
+    "risk_score": 21,
+    "status": "active",
+    "supplier_since": 2020,
+    "ratings": {
+      "quality": 4.4,
+      "delivery": 4.3,
+      "communication": 4.0
+    },
+    "contact_email": "sales@siam-tread.example"
+  },
+  {
+    "id": "nordgrip",
+    "name": "Nordgrip",
+    "category": "tires",
+    "city": "Tampere",
+    "country": "FI",
+    "currency": "EUR",
+    "incoterm": "DAP",
+    "certifications": [
+      "ISO 9001",
+      "ISO 14001",
+      "ISO 5775",
+      "REACH"
+    ],
+    "monthly_capacity": 25000,
+    "min_order_quantity": 500,
+    "lead_time_days": 25,
+    "payment_terms_days": 30,
+    "defect_rate_pct": "0.10",
+    "risk_score": 11,
+    "status": "active",
+    "supplier_since": 2021,
+    "ratings": {
+      "quality": 4.8,
+      "delivery": 4.7,
+      "communication": 4.6
+    },
+    "contact_email": "sales@nordgrip.example"
+  },
+  {
+    "id": "bandung-rubber",
+    "name": "Bandung Rubber",
+    "category": "tires",
+    "city": "Bandung",
+    "country": "ID",
+    "currency": "USD",
+    "incoterm": "FOB",
+    "certifications": [
+      "ISO 9001",
+      "ISO 5775"
+    ],
+    "monthly_capacity": 150000,
+    "min_order_quantity": 5000,
+    "lead_time_days": 45,
+    "payment_terms_days": 30,
+    "defect_rate_pct": "0.90",
+    "risk_score": 44,
+    "status": "active",
+    "supplier_since": 2022,
+    "ratings": {
+      "quality": 3.8,
+      "delivery": 3.5,
+      "communication": 3.6
+    },
+    "contact_email": "sales@bandung-rubber.example"
+  },
+  {
+    "id": "qingdao-roadway",
+    "name": "Qingdao Roadway",
+    "category": "tires",
+    "city": "Qingdao",
+    "country": "CN",
+    "currency": "CNY",
+    "incoterm": "FOB",
+    "certifications": [
+      "ISO 9001",
+      "ISO 5775",
+      "REACH"
+    ],
+    "monthly_capacity": 200000,
+    "min_order_quantity": 3000,
+    "lead_time_days": 35,
+    "payment_terms_days": 30,
+    "defect_rate_pct": "0.75",
+    "risk_score": 39,
+    "status": "active",
+    "supplier_since": 2021,
+    "ratings": {
+      "quality": 3.9,
+      "delivery": 4.0,
+      "communication": 3.7
+    },
+    "contact_email": "sales@qingdao-roadway.example"
+  },
+  {
+    "id": "cascade-tire-works",
+    "name": "Cascade Tire Works",
+    "category": "tires",
+    "city": "Spokane",
+    "country": "US",
+    "currency": "USD",
+    "incoterm": "DAP",
+    "certifications": [
+      "ISO 9001",
+      "ISO 5775"
+    ],
+    "monthly_capacity": 18000,
+    "min_order_quantity": 250,
+    "lead_time_days": 18,
+    "payment_terms_days": 30,
+    "defect_rate_pct": "0.40",
+    "risk_score": 24,
+    "status": "active",
+    "supplier_since": 2023,
+    "ratings": {
+      "quality": 4.2,
+      "delivery": 4.4,
+      "communication": 4.7
+    },
+    "contact_email": "sales@cascade-tire-works.example"
+  },
+  {
+    "id": "great-lakes-carton",
+    "name": "Great Lakes Carton",
+    "category": "packaging",
+    "city": "Toledo",
+    "country": "US",
+    "currency": "USD",
+    "incoterm": "DAP",
+    "certifications": [
+      "ISO 9001",
+      "FSC",
+      "ISTA 3A"
+    ],
+    "monthly_capacity": 80000,
+    "min_order_quantity": 500,
+    "lead_time_days": 14,
+    "payment_terms_days": 30,
+    "defect_rate_pct": "0.20",
+    "risk_score": 13,
+    "status": "active",
+    "supplier_since": 2020,
+    "ratings": {
+      "quality": 4.4,
+      "delivery": 4.6,
+      "communication": 4.5
+    },
+    "contact_email": "sales@great-lakes-carton.example"
+  },
+  {
+    "id": "monterrey-empaque",
+    "name": "Monterrey Empaque",
+    "category": "packaging",
+    "city": "Monterrey",
+    "country": "MX",
+    "currency": "MXN",
+    "incoterm": "DAP",
+    "certifications": [
+      "ISO 9001",
+      "FSC"
+    ],
+    "monthly_capacity": 120000,
+    "min_order_quantity": 1000,
+    "lead_time_days": 18,
+    "payment_terms_days": 30,
+    "defect_rate_pct": "0.50",
+    "risk_score": 27,
+    "status": "active",
+    "supplier_since": 2021,
+    "ratings": {
+      "quality": 4.1,
+      "delivery": 4.0,
+      "communication": 4.1
+    },
+    "contact_email": "sales@monterrey-empaque.example"
+  },
+  {
+    "id": "cedar-and-crate",
+    "name": "Cedar and Crate",
+    "category": "packaging",
+    "city": "Portland",
+    "country": "US",
+    "currency": "USD",
+    "incoterm": "FCA",
+    "certifications": [
+      "FSC",
+      "ISTA 3A",
+      "UN 4G"
+    ],
+    "monthly_capacity": 20000,
+    "min_order_quantity": 200,
+    "lead_time_days": 12,
+    "payment_terms_days": 15,
+    "defect_rate_pct": "0.15",
+    "risk_score": 19,
+    "status": "active",
+    "supplier_since": 2022,
+    "ratings": {
+      "quality": 4.7,
+      "delivery": 4.3,
+      "communication": 4.8
+    },
+    "contact_email": "sales@cedar-and-crate.example"
+  },
+  {
+    "id": "hai-phong-pack",
+    "name": "Hai Phong Pack",
+    "category": "packaging",
+    "city": "Hai Phong",
+    "country": "VN",
+    "currency": "USD",
+    "incoterm": "FOB",
+    "certifications": [
+      "ISO 9001",
+      "FSC"
+    ],
+    "monthly_capacity": 250000,
+    "min_order_quantity": 5000,
+    "lead_time_days": 38,
+    "payment_terms_days": 30,
+    "defect_rate_pct": "0.95",
+    "risk_score": 43,
+    "status": "active",
+    "supplier_since": 2023,
+    "ratings": {
+      "quality": 3.7,
+      "delivery": 3.6,
+      "communication": 3.4
+    },
+    "contact_email": "sales@hai-phong-pack.example"
+  },
+  {
+    "id": "bluegrass-packaging",
+    "name": "Bluegrass Packaging",
+    "category": "packaging",
+    "city": "Louisville",
+    "country": "US",
+    "currency": "USD",
+    "incoterm": "DAP",
+    "certifications": [
+      "ISO 9001",
+      "FSC",
+      "UN 4G"
+    ],
+    "monthly_capacity": 60000,
+    "min_order_quantity": 500,
+    "lead_time_days": 15,
+    "payment_terms_days": 45,
+    "defect_rate_pct": "0.25",
+    "risk_score": 16,
+    "status": "active",
+    "supplier_since": 2021,
+    "ratings": {
+      "quality": 4.3,
+      "delivery": 4.5,
+      "communication": 4.3
+    },
+    "contact_email": "sales@bluegrass-packaging.example"
+  }
+]

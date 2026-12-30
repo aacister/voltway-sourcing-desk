@@ -1,0 +1,48 @@
+[
+  {
+    "id": "maya-lindqvist",
+    "name": "Maya Lindqvist",
+    "email": "maya.lindqvist@voltway.example",
+    "role": "category_manager",
+    "categories": [
+      "battery_cells"
+    ],
+    "approval_limit_usd": "50000.00"
+  },
+  {
+    "id": "tomas-rivera",
+    "name": "Tomas Rivera",
+    "email": "tomas.rivera@voltway.example",
+    "role": "category_manager",
+    "categories": [
+      "motors",
+      "frames"
+    ],
+    "approval_limit_usd": "50000.00"
+  },
+  {
+    "id": "priya-nair",
+    "name": "Priya Nair",
+    "email": "priya.nair@voltway.example",
+    "role": "category_manager",
+    "categories": [
+      "tires",
+      "packaging"
+    ],
+    "approval_limit_usd": "50000.00"
+  },
+  {
+    "id": "helen-okafor",
+    "name": "Helen Okafor",
+    "email": "helen.okafor@voltway.example",
+    "role": "procurement_director",
+    "categories": [
+      "battery_cells",
+      "motors",
+      "frames",
+      "tires",
+      "packaging"
+    ],
+    "approval_limit_usd": null
+  }
+]
