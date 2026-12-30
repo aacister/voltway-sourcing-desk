@@ -20,7 +20,10 @@ def get_engine() -> Engine:
     return create_database(database_url())
 
 
-def get_connection(engine: Annotated[Engine, Depends(get_engine)]) -> Iterator[Connection]:
+AppEngine = Annotated[Engine, Depends(get_engine)]
+
+
+def get_connection(engine: AppEngine) -> Iterator[Connection]:
     """Give a request one transaction, committed before its response is sent."""
     with engine.begin() as connection:
         yield connection
@@ -48,9 +51,10 @@ def get_signed_in_email(
         raise _refused() from error
 
 
-def get_signed_in_user(
-    email: Annotated[str, Depends(get_signed_in_email)], database: Database
-) -> User:
+SignedInEmail = Annotated[str, Depends(get_signed_in_email)]
+
+
+def get_signed_in_user(email: SignedInEmail, database: Database) -> User:
     """Return the user who made the request."""
     user = find_user(database, email)
     if user is None:
@@ -60,6 +64,12 @@ def get_signed_in_user(
 
 NEEDS_SIGN_IN = Depends(get_signed_in_user, scope="function")
 SignedIn = Annotated[User, NEEDS_SIGN_IN]
+
+
+def require_manager(user: User, category: str) -> None:
+    """Refuse anyone but the category's manager."""
+    if not user.manages(category):
+        raise HTTPException(status.HTTP_403_FORBIDDEN, "Only the category's manager may do this.")
 
 
 def get_requested_event(event_id: str, database: Database) -> Event:

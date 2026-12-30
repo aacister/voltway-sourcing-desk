@@ -14,6 +14,7 @@ from backend.dependencies import get_engine
 from backend.main import app
 from backend.seed import rebuild
 from backend.tests.sign_in import PROJECT, published_keys
+from backend.tests.supplier_sim import SECRET, SimStandIn
 
 
 @pytest.fixture
@@ -42,7 +43,16 @@ def seeded(tmp_path: Path, seeded_file: Path) -> Engine:
 def client(seeded: Engine, monkeypatch: pytest.MonkeyPatch) -> Iterator[TestClient]:
     """Return a client of the app, with a seeded database and a stand-in for Supabase's keys."""
     monkeypatch.setenv("VITE_SUPABASE_URL", PROJECT)
+    monkeypatch.setenv("SUPPLIER_WEBHOOK_SECRET", SECRET)
     monkeypatch.setattr(jwt.PyJWKClient, "fetch_data", lambda _: published_keys())
     app.dependency_overrides[get_engine] = lambda: seeded
     yield TestClient(app)
     app.dependency_overrides.clear()
+
+
+@pytest.fixture
+def sim(monkeypatch: pytest.MonkeyPatch) -> SimStandIn:
+    """Return a stand-in for the Supplier Sim that receives every message sent to it."""
+    stand_in = SimStandIn()
+    monkeypatch.setattr("backend.runtime_calls.httpx2.post", stand_in.post)
+    return stand_in

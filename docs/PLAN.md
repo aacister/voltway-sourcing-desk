@@ -60,15 +60,16 @@ Delivery comes after the commit because a fast reply could otherwise arrive befo
 | `users.py` | Finds a user by email address | `tables` |
 | `me.py` | Router: the signed-in user | `users` |
 | `clock.py` | The time. Real time for now; the sim clock joins in stage 2 | |
-| `event_records.py` | Events and their RFQs, read from the database | `tables` |
+| `event_records.py` | Events with their RFQs and threads, read from the database | `tables`, `thread_records` |
+| `thread_records.py` | Threads, messages and offers, read from the database | `tables` |
 | `supplier_records.py` | Suppliers, read from the database | `tables` |
 | `events.py` | Router: list events, get one event in full | `event_records` |
 | `rfqs.py` | Router: list an event's candidate suppliers, approve an RFQ | `eligibility`, `supplier_records`, `rfq_message`, `threads` |
 | `rfq_message.py` | The RFQ as a supplier sees it. The one place that decides what leaves Voltway | |
 | `eligibility.py` | Pure rules on who may be invited, each naming its policy section | |
-| `threads.py` | Router: open threads, deliver messages, send one again, receive a reply | `webhook`, `suppliers`, `supplier_service` |
+| `threads.py` | Router: open threads, deliver messages, send one again, receive a reply | `webhook`, `suppliers`, `supplier_service`, `rfq_message`, `thread_records` |
 | `webhook.py` | Checks the Sim's signature | `clock` |
-| `suppliers.py` | Router: list suppliers, get a profile. Also refuses a blocked supplier | `spend`, `supplier_records`, `tables` |
+| `suppliers.py` | Router: list suppliers, get a profile. Also refuses a blocked supplier | `spend`, `supplier_records`, `eligibility`, `tables` |
 | `spend.py` | Pure functions: spend by year, late deliveries, rejected units | |
 | `supplier_service.py` | `deliver_message`, the one way to the Sim | `runtime_calls` |
 | `runtime_calls.py` | Sends an operation to an AgentCore app's `/invocations` | |
@@ -113,7 +114,7 @@ Endpoints are plain `def` functions, since every database call is synchronous.
 |---|---|
 | 401 | No valid sign-in, or a webhook with a bad or old signature |
 | 403 | Signed in, but not the category manager for this event |
-| 409 | The RFQ is already approved, or the reply is already recorded |
+| 409 | The RFQ is already approved, the reply is already recorded, or the supplier to send to again has already answered |
 | 422 | A policy rule, with its section: not 3 to 5 suppliers (`POL-3.1`), lacking a certification (`POL-2.3`), not qualified in another way or no reason for a high-risk supplier (`POL-3.2`), blocked (`POL-3.3`) |
 | 502 | The Supplier Sim can't be reached when a message is sent again |
 
@@ -130,6 +131,7 @@ Approving and recording a reply are each a conditional update that checks its ro
 | Module | Its job |
 |---|---|
 | `entrypoint.py` | The `BedrockAgentCoreApp`: reads `deliver_message`, accepts it, and works on a thread registered with `add_async_task` |
+| `conversation.py` | The message it takes and the reply it gives, as models |
 | `personas.py` | The one reader of `personas.json` |
 | `profiles.py` | Each supplier's normal terms, from `data/suppliers.json` |
 | `concession.py` | The opening price: the reservation price plus the opening markup |
@@ -179,6 +181,7 @@ TypeScript stays at 6.0 because typescript-eslint doesn't support 7 yet. `@supab
 5. **Every supplier quotes the full quantity.** Real volume limits come with the personas in stage 4.
 6. **Lead time isn't checked when choosing suppliers.** It needs transit times from the market data. The candidate list shows each supplier's lead time for the manager to judge.
 7. **The procurement director can see every event but not approve an RFQ**, following `POL-2.2`.
+8. **The 14 days between sending an RFQ and its deadline aren't checked** (`POL-3.4`). Until the sim clock arrives in stage 2, an RFQ is sent on today's real date, which means nothing beside a 2027 deadline. Stage 2's plan should add the check.
 
 ## Phases
 
@@ -241,19 +244,21 @@ Sign-in and the four pages, reading only, with the end-to-end tests set up.
 
 **Success criteria**
 
-- [ ] With `npm run dev`, approving `evt-001` for Kestrel, Hanbit and Mizuho by API records three quotes within 5 seconds
-- [ ] Each quote equals the supplier's reservation price plus its markup: 3.01, 3.28 and 3.42 US dollars, to the cent
-- [ ] A test checks that what the Sim receives holds no budget, target, walk-away or floor, and no other supplier's name
-- [ ] Tests refuse 2 suppliers, 6 suppliers, a repeated supplier, a blocked one, one from another category, one below its minimum order, and Redwater Power with no reason, each with a 422 naming its policy section
-- [ ] Tests refuse approval by the director and by another category's manager with a 403, and a second approval with a 409
-- [ ] Tests refuse a webhook with a missing, wrong or old signature or a changed body with a 401, and a repeated reply with a 409 and no second message
-- [ ] With the Sim stopped, approving still succeeds, the messages show as not delivered, and sending one again after starting the Sim works
-- [ ] A test checks that nothing in `backend/` or `dashboard/` reads `personas.json` or imports `supplier_sim`
-- [ ] The group checks pass for `server` and `sim`
+- [x] With `npm run dev`, approving `evt-001` for Kestrel, Hanbit and Mizuho by API records three quotes within 5 seconds
+- [x] Each quote equals the supplier's reservation price plus its markup: 3.01, 3.28 and 3.42 US dollars, to the cent
+- [x] A test checks that what the Sim receives holds no budget, target, walk-away or floor, and no other supplier's name
+- [x] Tests refuse 2 suppliers, 6 suppliers, a repeated supplier, a blocked one, one from another category, one below its minimum order, and Redwater Power with no reason, each with a 422 naming its policy section
+- [x] Tests refuse approval by the director and by another category's manager with a 403, and a second approval with a 409
+- [x] Tests refuse a webhook with a missing, wrong or old signature or a changed body with a 401, and a repeated reply with a 409 and no second message
+- [x] With the Sim stopped, approving still succeeds, the messages show as not delivered, and sending one again after starting the Sim works
+- [x] A test checks that nothing in `backend/` or `dashboard/` reads `personas.json` or imports `supplier_sim`
+- [x] The group checks pass for `server` and `sim`
 
 ### Phase 5: Sending an RFQ from the dashboard
 
 The supplier picker, the approval and the supplier threads.
+
+- **Send again** is offered on any thread still waiting for its supplier, not only when the message wasn't delivered: a quote can also be lost on its way back.
 
 **Success criteria**
 

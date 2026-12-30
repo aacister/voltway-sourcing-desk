@@ -2,7 +2,7 @@
 import { get } from "./connection";
 import type { Amount } from "./format";
 
-export type EventStatus = "waiting_for_rfq_approval";
+export type EventStatus = "waiting_for_rfq_approval" | "negotiating";
 export type SupplierStatus = "active" | "blocked";
 
 export interface User {

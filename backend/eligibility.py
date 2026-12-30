@@ -5,7 +5,10 @@ from dataclasses import dataclass
 from backend.statuses import SupplierStatus
 from backend.supplier_records import Supplier
 
+MIN_SUPPLIERS = 3
+MAX_SUPPLIERS = 5
 HIGH_RISK_SCORE = 60
+HOW_MANY = "POL-3.1"
 CERTIFICATIONS = "POL-2.3"
 WHO_QUALIFIES = "POL-3.2"
 BLOCKED = "POL-3.3"
@@ -42,6 +45,15 @@ def refusals(supplier: Supplier, need: Need) -> list[Refusal]:
         ),
     ]
     return [Refusal(section, reason) for refused, section, reason in checks if refused]
+
+
+def number_refusals(supplier_ids: list[str]) -> list[Refusal]:
+    """Return what is wrong with the number of suppliers invited."""
+    if len(set(supplier_ids)) < len(supplier_ids):
+        return [Refusal(HOW_MANY, "Each supplier may be invited only once")]
+    if not MIN_SUPPLIERS <= len(supplier_ids) <= MAX_SUPPLIERS:
+        return [Refusal(HOW_MANY, f"Invite {MIN_SUPPLIERS} to {MAX_SUPPLIERS} suppliers")]
+    return []
 
 
 def needs_risk_reason(supplier: Supplier) -> bool:

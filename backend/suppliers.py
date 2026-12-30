@@ -8,7 +8,9 @@ from pydantic import BaseModel
 from sqlalchemy import Connection, select
 
 from backend.dependencies import NEEDS_SIGN_IN, Database
+from backend.eligibility import BLOCKED
 from backend.spend import late_pct, rejected_pct, spend_by_year
+from backend.statuses import SupplierStatus
 from backend.supplier_records import Supplier, all_suppliers, find_supplier
 from backend.tables import purchase_orders
 
@@ -71,6 +73,14 @@ def get_supplier(supplier_id: str, database: Database) -> SupplierProfile:
         rejected_pct=rejected_pct(past),
         recent_orders=past[:RECENT_ORDERS],
     )
+
+
+def refuse_blocked(connection: Connection, supplier_id: str) -> None:
+    """Refuse to deal with a supplier that is blocked now, whatever it was when invited."""
+    supplier = find_supplier(connection, supplier_id)
+    if supplier and supplier.status == SupplierStatus.BLOCKED:
+        reason = f"{supplier.name} is blocked ({BLOCKED})."
+        raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, reason)
 
 
 def _orders(connection: Connection, supplier_id: str) -> list[PurchaseOrder]:

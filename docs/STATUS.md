@@ -7,18 +7,18 @@ Stage 1 is in progress, from `docs/PLAN.md`.
 | 1 | Project setup, checks, tables and seeding | Done |
 | 2 | Sign-in and the read API | Done |
 | 3 | The dashboard | Done |
-| 4 | The Supplier Sim and the RFQ | Next |
-| 5 | Sending an RFQ from the dashboard | To do |
+| 4 | The Supplier Sim and the RFQ | Done |
+| 5 | Sending an RFQ from the dashboard | Next |
 
 ## Running it
 
-The dashboard shows events and suppliers. RFQs can't be sent yet.
+The dashboard shows events and suppliers. An RFQ can be approved and quoted through the API, but not from the dashboard yet.
 
 ```powershell
 uv sync
 npm install
 npm run seed     # rebuilds the database from data/ and sets up the users' sign-ins
-npm run dev      # the dashboard at http://localhost:5173, and the backend at port 8000
+npm run dev      # the dashboard at http://localhost:5173, the backend at port 8000 and the Supplier Sim at 8082
 npm run build    # builds the dashboard, which the backend then serves at port 8000
 npm run e2e      # the end-to-end tests alone
 npm run check    # every check

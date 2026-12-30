@@ -11,6 +11,8 @@ from jwt.algorithms import ECAlgorithm
 PROJECT = "https://project.supabase.test"
 KEY_ID = "test-key"
 MAYA = "maya.lindqvist@voltway.example"
+TOMAS = "tomas.rivera@voltway.example"
+HELEN = "helen.okafor@voltway.example"
 
 _key = ec.generate_private_key(ec.SECP256R1())
 

@@ -1,11 +1,32 @@
-"""Choosing who receives an event's RFQ."""
+"""Choosing who receives an event's RFQ, and approving it."""
 
-from fastapi import APIRouter
+from fastapi import APIRouter, BackgroundTasks, HTTPException, status
 from pydantic import BaseModel
+from sqlalchemy import Connection, update
 
-from backend.dependencies import NEEDS_SIGN_IN, Database, RequestedEvent
-from backend.eligibility import Need, Refusal, needs_risk_reason, refusals
-from backend.supplier_records import Supplier, suppliers_in
+from backend.clock import now
+from backend.dependencies import (
+    NEEDS_SIGN_IN,
+    AppEngine,
+    Database,
+    RequestedEvent,
+    SignedIn,
+    require_manager,
+)
+from backend.eligibility import (
+    WHO_QUALIFIES,
+    Need,
+    Refusal,
+    needs_risk_reason,
+    number_refusals,
+    refusals,
+)
+from backend.event_records import Event
+from backend.rfq_message import rfq_for_suppliers
+from backend.statuses import EventStatus
+from backend.supplier_records import Supplier, find_supplier, suppliers_in
+from backend.tables import events, rfqs
+from backend.threads import Invitation, deliver_all, open_threads
 
 router = APIRouter(dependencies=[NEEDS_SIGN_IN])
 
@@ -18,15 +39,88 @@ class Candidate(BaseModel):
     refusals: list[Refusal]
 
 
+class Approval(BaseModel):
+    """Who is to receive the RFQ."""
+
+    invitations: list[Invitation]
+
+
 @router.get("/events/{event_id}/candidates", operation_id="list_candidates")
 def list_candidates(event: RequestedEvent, database: Database) -> list[Candidate]:
     """List the suppliers in the event's category, with why any may not be invited."""
-    need = Need(event.category, event.rfq.quantity, event.rfq.required_certifications)
     return [
         Candidate(
             supplier=supplier,
             needs_risk_reason=needs_risk_reason(supplier),
-            refusals=refusals(supplier, need),
+            refusals=refusals(supplier, _need(event)),
         )
         for supplier in suppliers_in(database, event.category)
     ]
+
+
+@router.post(
+    "/events/{event_id}/approve-rfq",
+    operation_id="approve_rfq",
+    status_code=status.HTTP_204_NO_CONTENT,
+)
+def approve_rfq(
+    approval: Approval,
+    event: RequestedEvent,
+    user: SignedIn,
+    database: Database,
+    engine: AppEngine,
+    after_commit: BackgroundTasks,
+) -> None:
+    """Approve an event's RFQ and send it to the invited suppliers."""
+    require_manager(user, event.category)
+    _check_number(approval.invitations)
+    for invitation in approval.invitations:
+        _check_invitation(database, invitation, _need(event))
+    _start_negotiating(database, event.id)
+    database.execute(
+        update(rfqs)
+        .where(rfqs.c.event_id == event.id)
+        .values(approved_by=user.id, approved_at=now())
+    )
+    rfq = rfq_for_suppliers(event.rfq)
+    outgoing = open_threads(database, event.id, rfq, approval.invitations)
+    after_commit.add_task(deliver_all, engine, outgoing)
+
+
+def _need(event: Event) -> Need:
+    """Return what an event asks of a supplier."""
+    return Need(event.category, event.rfq.quantity, event.rfq.required_certifications)
+
+
+def _check_number(invitations: list[Invitation]) -> None:
+    """Refuse too few, too many or repeated suppliers."""
+    for refusal in number_refusals([invitation.supplier_id for invitation in invitations]):
+        raise _refused(refusal.reason, refusal.section)
+
+
+def _check_invitation(connection: Connection, invitation: Invitation, need: Need) -> None:
+    """Refuse a supplier that doesn't qualify, or a high-risk one invited with no reason."""
+    supplier = find_supplier(connection, invitation.supplier_id)
+    if supplier is None:
+        raise _refused(f"There is no supplier {invitation.supplier_id}", WHO_QUALIFIES)
+    for refusal in refusals(supplier, need):
+        raise _refused(f"{supplier.name}: {refusal.reason}", refusal.section)
+    if needs_risk_reason(supplier) and not invitation.risk_reason:
+        reason = f"{supplier.name}: Inviting a high-risk supplier needs a reason"
+        raise _refused(reason, WHO_QUALIFIES)
+
+
+def _refused(reason: str, section: str) -> HTTPException:
+    """Return the answer to an approval that breaks a policy section."""
+    return HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, f"{reason} ({section}).")
+
+
+def _start_negotiating(connection: Connection, event_id: str) -> None:
+    """Move the event on, which only the first approval can do."""
+    moved = (
+        update(events)
+        .where(events.c.id == event_id, events.c.status == EventStatus.WAITING_FOR_RFQ_APPROVAL)
+        .values(status=EventStatus.NEGOTIATING)
+    )
+    if connection.execute(moved).rowcount == 0:
+        raise HTTPException(status.HTTP_409_CONFLICT, "This RFQ is already approved.")

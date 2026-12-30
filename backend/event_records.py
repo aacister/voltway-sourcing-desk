@@ -9,6 +9,7 @@ from sqlalchemy import Connection, Select, select
 
 from backend.statuses import EventStatus
 from backend.tables import events, rfqs, users
+from backend.thread_records import Thread, threads_of
 
 
 class Rfq(BaseModel):
@@ -43,7 +44,7 @@ class EventSummary(BaseModel):
 
 
 class Event(BaseModel):
-    """An event in full, with its RFQ."""
+    """An event in full, with its RFQ and its suppliers' threads."""
 
     id: str
     title: str
@@ -57,6 +58,7 @@ class Event(BaseModel):
     walk_away_unit_price_usd: Decimal
     floor_unit_price_usd: Decimal
     rfq: Rfq
+    threads: list[Thread]
 
 
 def all_events(connection: Connection) -> list[EventSummary]:
@@ -72,13 +74,13 @@ def all_events(connection: Connection) -> list[EventSummary]:
 
 
 def find_event(connection: Connection, event_id: str) -> Event | None:
-    """Return an event with its RFQ, or None."""
+    """Return an event with its RFQ and threads, or None."""
     query = _events_with_manager().where(events.c.id == event_id)
     row = connection.execute(query).mappings().one_or_none()
     if row is None:
         return None
     rfq = connection.execute(select(rfqs).where(rfqs.c.event_id == event_id)).mappings().one()
-    return Event.model_validate({**row, "rfq": rfq})
+    return Event.model_validate({**row, "rfq": rfq, "threads": threads_of(connection, event_id)})
 
 
 def _events_with_manager() -> Select[Any]:

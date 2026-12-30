@@ -1,0 +1,94 @@
+"""The conversation with each invited supplier, read from the database."""
+
+from collections import defaultdict
+from datetime import datetime
+from decimal import Decimal
+from enum import StrEnum
+from typing import Any
+
+from pydantic import BaseModel
+from sqlalchemy import Connection, RowMapping, select
+
+from backend.statuses import ThreadStatus
+from backend.tables import messages, suppliers, threads
+
+OFFER_PREFIX = "offer_"
+
+
+class Sender(StrEnum):
+    """Which side wrote a message."""
+
+    VOLTWAY = "voltway"
+    SUPPLIER = "supplier"
+
+
+class Offer(BaseModel):
+    """What a supplier offers, beside the text that says it."""
+
+    unit_price: Decimal
+    currency: str
+    quantity: int
+    incoterm: str
+    lead_time_days: int
+    payment_terms_days: int
+
+
+class Message(BaseModel):
+    """One message. Delivered says whether it reached the other side."""
+
+    id: int
+    sender: Sender
+    text: str
+    sent_at: datetime
+    delivered: bool
+    offer: Offer | None
+
+
+class Thread(BaseModel):
+    """The conversation with one supplier, oldest message first."""
+
+    id: int
+    supplier_id: str
+    supplier_name: str
+    status: ThreadStatus
+    risk_reason: str | None
+    messages: list[Message]
+
+
+def threads_of(connection: Connection, event_id: str) -> list[Thread]:
+    """Return an event's threads by supplier name."""
+    query = (
+        select(threads, suppliers.c.name.label("supplier_name"))
+        .join(suppliers)
+        .where(threads.c.event_id == event_id)
+        .order_by(suppliers.c.name)
+    )
+    written = _messages_by_thread(connection, event_id)
+    return [
+        Thread.model_validate({**row, "messages": written[row["id"]]})
+        for row in connection.execute(query).mappings()
+    ]
+
+
+def offer_columns(offer: Offer) -> dict[str, Any]:
+    """Return an offer as values for the messages table."""
+    return {OFFER_PREFIX + name: value for name, value in offer}
+
+
+def _messages_by_thread(connection: Connection, event_id: str) -> dict[int, list[Message]]:
+    """Return an event's messages by thread, oldest first."""
+    query = (
+        select(messages).join(threads).where(threads.c.event_id == event_id).order_by(messages.c.id)
+    )
+    written = defaultdict(list)
+    for row in connection.execute(query).mappings():
+        message = Message.model_validate({**row, "offer": _offer_in(row)})
+        written[row["thread_id"]].append(message)
+    return written
+
+
+def _offer_in(row: RowMapping) -> dict[str, Any] | None:
+    """Return the offer in a message's row, or None."""
+    if row["offer_unit_price"] is None:
+        return None
+    return {name: row[OFFER_PREFIX + name] for name in Offer.model_fields}
