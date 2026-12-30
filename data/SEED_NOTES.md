@@ -12,7 +12,7 @@ All figures are plausible but made up. None are real market prices, exchange rat
 | 2 | Events and supplier personas | Done |
 | 3 | Market data | Done |
 | 4 | Purchase orders | Done |
-| 5 | Policy, playbook, clause library and glossary | To do |
+| 5 | Policy, playbook, clause library and glossary | Done |
 | 6 | Past contracts | To do |
 
 ## Suppliers and users
@@ -43,3 +43,13 @@ All figures are plausible but made up. None are real market prices, exchange rat
 - Lateness and rejected units follow each supplier's ratings. Redwater Power is late on 78% of orders and Hanbit Energy on 38%, counting even one day.
 - Orders to Pearl Delta Frames stop in June 2025, when it was blocked.
 - These are routine orders, about 500 a year. They aren't linked to sourcing events.
+
+## Policy, playbook, clause library and glossary
+
+- These are in `context/`: 27 policy sections, 24 playbook sections, 41 clauses and 41 glossary terms.
+- Each section has an id to cite, such as `POL-4.2`, `PB-2.3` or `CL-07`. Every section starts at a `###` heading, so it can be split there for search.
+- Rules in `docs/SPEC.md`, such as the $50,000 limit, 6 rounds and 3 to 5 suppliers, are repeated in the policy unchanged.
+- **Added, not from the spec:** net 30 to net 60 payment, at least 14 days to quote, a 24-month warranty, rejecting a delivery with over 1% failed units, and recording a reason to invite a supplier with a risk score of 60 or more.
+- **Total cost of ownership (`POL-6.1`), also added:** payment terms are valued at 8% a year, and quality risk is the supplier's listed defect rate times twice the unit price.
+- `POL-4.2` forbids any premium, so a supplier that claims otherwise is wrong.
+- **Open question:** `docs/SPEC.md` mentions a spec library that the planner cites, but no document describes one. For now the product specs are on each event.
