@@ -1,14 +1,16 @@
 /** The backend's operations, one function for each. */
-import { get } from "./connection";
+import { get, post } from "./connection";
 import type { Amount } from "./format";
 
 export type EventStatus = "waiting_for_rfq_approval" | "negotiating";
+export type ThreadStatus = "waiting_for_supplier" | "quoted";
 export type SupplierStatus = "active" | "blocked";
 
 export interface User {
   id: string;
   name: string;
   role: string;
+  categories: string[];
 }
 
 export interface EventSummary {
@@ -49,6 +51,45 @@ export interface SourcingEvent {
   walk_away_unit_price_usd: Amount;
   floor_unit_price_usd: Amount;
   rfq: Rfq;
+  threads: Thread[];
+}
+
+export interface Offer {
+  unit_price: Amount;
+  currency: string;
+  quantity: number;
+  incoterm: string;
+  lead_time_days: number;
+  payment_terms_days: number;
+}
+
+export interface Message {
+  id: number;
+  sender: "voltway" | "supplier";
+  text: string;
+  sent_at: string;
+  delivered: boolean;
+  offer: Offer | null;
+}
+
+export interface Thread {
+  id: number;
+  supplier_id: string;
+  supplier_name: string;
+  status: ThreadStatus;
+  risk_reason: string | null;
+  messages: Message[];
+}
+
+export interface Candidate {
+  supplier: Supplier;
+  needs_risk_reason: boolean;
+  refusals: { section: string; reason: string }[];
+}
+
+export interface Invitation {
+  supplier_id: string;
+  risk_reason: string | null;
 }
 
 export interface Supplier {
@@ -98,6 +139,11 @@ export const getMe = () => get<User>("/me");
 export const listEvents = () => get<EventSummary[]>("/events");
 export const getEvent = (eventId: string) =>
   get<SourcingEvent>(`/events/${encodeURIComponent(eventId)}`);
+export const listCandidates = (eventId: string) =>
+  get<Candidate[]>(`/events/${encodeURIComponent(eventId)}/candidates`);
+export const approveRfq = (eventId: string, invitations: Invitation[]) =>
+  post(`/events/${encodeURIComponent(eventId)}/approve-rfq`, { invitations });
+export const resendMessage = (messageId: number) => post(`/messages/${String(messageId)}/resend`);
 export const listSuppliers = () => get<Supplier[]>("/suppliers");
 export const getSupplier = (supplierId: string) =>
   get<SupplierProfile>(`/suppliers/${encodeURIComponent(supplierId)}`);

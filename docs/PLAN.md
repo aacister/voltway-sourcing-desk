@@ -114,6 +114,7 @@ Endpoints are plain `def` functions, since every database call is synchronous.
 |---|---|
 | 401 | No valid sign-in, or a webhook with a bad or old signature |
 | 403 | Signed in, but not the category manager for this event |
+| 404 | No such event, supplier or message |
 | 409 | The RFQ is already approved, the reply is already recorded, or the supplier to send to again has already answered |
 | 422 | A policy rule, with its section: not 3 to 5 suppliers (`POL-3.1`), lacking a certification (`POL-2.3`), not qualified in another way or no reason for a high-risk supplier (`POL-3.2`), blocked (`POL-3.3`) |
 | 502 | The Supplier Sim can't be reached when a message is sent again |
@@ -148,7 +149,9 @@ It shares no code with `backend/`. Each side writes its own half of the signatur
 | `connection.ts` | Sends a request with the token, and signs out on a 401 |
 | `api.ts` | One typed function for each operation |
 | `format.ts` | Money, dates and statuses as text. Money stays a string and is never calculated |
-| `useLoad.ts` | Loads data for a page. Polling joins in phase 5 |
+| `useLoad.ts` | Loads data for a page, and polls while the data says it is still changing |
+| `useAction.ts` | Runs a button's action, with its busy state and what went wrong |
+| `problem.ts` | What went wrong, in words |
 | `pages/` | `SignIn`, `Events`, `EventDetail`, `Suppliers`, `SupplierProfile` |
 | `components/` | The header, status icon, tables, lists of facts, the RFQ card, the supplier picker and the supplier thread |
 | `theme.css` | The colors, fonts and surfaces in `docs/BRAND.md`, light and dark by the system's setting |
@@ -262,14 +265,14 @@ The supplier picker, the approval and the supplier threads.
 
 **Success criteria**
 
-- [ ] In the browser: Maya opens `evt-001`, picks 3 suppliers, approves, and sees the quotes arrive without reloading
-- [ ] In the browser: suppliers that don't qualify can't be picked and show why. Picking Redwater Power asks for a reason
-- [ ] In the browser: **Approve and send** works only with 3 to 5 suppliers picked, and isn't shown to Helen or to another category's manager
-- [ ] In the browser: a message that wasn't delivered is marked, with a button to send it again
-- [ ] An end-to-end test covers the whole path, from sign-in to three quotes
-- [ ] The page stops polling once every supplier has answered
-- [ ] `README.md` and `docs/STATUS.md` say what is built and how to run it
-- [ ] The whole branch has been reviewed against `main`, and the findings are fixed
+- [x] In the browser: Maya opens `evt-001`, picks 3 suppliers, approves, and sees the quotes arrive without reloading
+- [x] In the browser: suppliers that don't qualify can't be picked and show why. Picking Redwater Power asks for a reason
+- [x] In the browser: **Approve and send** works only with 3 to 5 suppliers picked, and isn't shown to Helen or to another category's manager
+- [x] In the browser: a message that wasn't delivered is marked, with a button to send it again
+- [x] An end-to-end test covers the whole path, from sign-in to three quotes
+- [x] The page stops polling once every supplier has answered
+- [x] `README.md` and `docs/STATUS.md` say what is built and how to run it
+- [x] The whole branch has been reviewed against `main`, and the findings are fixed
 
 ## Needed from you
 

@@ -1,13 +1,16 @@
 import { useEffect, useState } from "react";
-import { BrowserRouter, Navigate, Route, Routes } from "react-router";
+import { BrowserRouter, Navigate, Outlet, Route, Routes } from "react-router";
 
+import { getMe } from "./api";
 import { watchSignIn } from "./auth";
 import { Header } from "./components/Header";
+import { Problem } from "./components/Problem";
 import { EventDetail } from "./pages/EventDetail";
 import { Events } from "./pages/Events";
 import { SignIn } from "./pages/SignIn";
 import { SupplierProfilePage } from "./pages/SupplierProfile";
 import { Suppliers } from "./pages/Suppliers";
+import { useLoad } from "./useLoad";
 
 /** The dashboard. Every page needs a signed-in user, and starts afresh for a different one. */
 export function App() {
@@ -18,14 +21,27 @@ export function App() {
   if (userId === null) return <SignIn />;
   return (
     <BrowserRouter key={userId}>
-      <Header />
       <Routes>
-        <Route path="/events" element={<Events />} />
-        <Route path="/events/:eventId" element={<EventDetail />} />
-        <Route path="/suppliers" element={<Suppliers />} />
-        <Route path="/suppliers/:supplierId" element={<SupplierProfilePage />} />
-        <Route path="*" element={<Navigate to="/events" replace />} />
+        <Route element={<Layout />}>
+          <Route path="/events" element={<Events />} />
+          <Route path="/events/:eventId" element={<EventDetail />} />
+          <Route path="/suppliers" element={<Suppliers />} />
+          <Route path="/suppliers/:supplierId" element={<SupplierProfilePage />} />
+          <Route path="*" element={<Navigate to="/events" replace />} />
+        </Route>
       </Routes>
     </BrowserRouter>
+  );
+}
+
+/** The header above every page, which each page shares the signed-in user with. */
+function Layout() {
+  const { data: user, error } = useLoad(getMe);
+  return (
+    <>
+      <Header user={user} />
+      <Problem text={error} />
+      <Outlet context={user} />
+    </>
   );
 }

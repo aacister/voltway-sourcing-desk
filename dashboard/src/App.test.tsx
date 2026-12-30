@@ -1,4 +1,4 @@
-import { act, cleanup, render, screen, within } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 
 import * as api from "./api";
@@ -31,6 +31,7 @@ const EVENT: api.SourcingEvent = {
     payment_terms_days: 45,
     currency: "USD",
   },
+  threads: [],
 };
 const SUPPLIER: api.Supplier = {
   id: "ardent-motors",
@@ -51,6 +52,42 @@ const SUPPLIER: api.Supplier = {
   supplier_since: 2020,
   ratings: { quality: 4.8, delivery: 4.5, communication: 4.5 },
   contact_email: "sales@ardent-motors.example",
+};
+const TOMAS = {
+  id: "tomas",
+  name: "Tomas Rivera",
+  role: "category_manager",
+  categories: ["motors"],
+};
+const CANDIDATES: api.Candidate[] = ["Ardent", "Balaton", "Formosa", "Risky", "Barred"].map(
+  (name) => ({
+    supplier: { ...SUPPLIER, id: name.toLowerCase(), name },
+    needs_risk_reason: name === "Risky",
+    refusals: name === "Barred" ? [{ section: "POL-3.3", reason: "Blocked" }] : [],
+  }),
+);
+const WAITING: api.SourcingEvent = {
+  ...EVENT,
+  status: "negotiating",
+  threads: [
+    {
+      id: 1,
+      supplier_id: "ardent",
+      supplier_name: "Ardent",
+      status: "waiting_for_supplier",
+      risk_reason: null,
+      messages: [
+        {
+          id: 11,
+          sender: "voltway",
+          text: "Please quote.",
+          sent_at: "2026-12-30T12:00:00Z",
+          delivered: false,
+          offer: null,
+        },
+      ],
+    },
+  ],
 };
 const PROFILE: api.SupplierProfile = {
   supplier: SUPPLIER,
@@ -85,18 +122,16 @@ function open(path: string, signedIn = true) {
 }
 
 beforeEach(() => {
-  vi.mocked(api.getMe).mockResolvedValue({
-    id: "t",
-    name: "Tomas Rivera",
-    role: "category_manager",
-  });
+  vi.mocked(api.getMe).mockResolvedValue(TOMAS);
   vi.mocked(api.listEvents).mockResolvedValue([{ ...EVENT, ...EVENT.rfq }]);
   vi.mocked(api.getEvent).mockResolvedValue(EVENT);
+  vi.mocked(api.listCandidates).mockResolvedValue(CANDIDATES);
   vi.mocked(api.listSuppliers).mockResolvedValue([SUPPLIER]);
   vi.mocked(api.getSupplier).mockResolvedValue(PROFILE);
 });
 afterEach(() => {
   cleanup();
+  vi.useRealTimers();
   vi.resetAllMocks();
 });
 
@@ -153,4 +188,157 @@ it("signs out", async () => {
     button.click();
   });
   expect(auth.signOut).toHaveBeenCalledOnce();
+});
+
+const invite = (name: string) =>
+  screen.getByRole<HTMLInputElement>("checkbox", { name: `Invite ${name}` });
+const sendButton = () =>
+  screen.getByRole<HTMLButtonElement>("button", { name: "Approve and send" });
+
+it("sends the RFQ only to 3 to 5 suppliers, with a reason for a risky one", async () => {
+  open("/events/evt-1");
+  await screen.findByRole("table", { name: "Suppliers to choose from" });
+  expect(invite("Barred").disabled).toBe(true);
+  expect(screen.getByText("Blocked (POL-3.3)")).toBeTruthy();
+
+  for (const name of ["Ardent", "Balaton"]) fireEvent.click(invite(name));
+  expect(sendButton().disabled).toBe(true);
+  fireEvent.click(invite("Risky"));
+  expect(sendButton().disabled).toBe(true);
+  const reason = screen.getByLabelText(/Reason for inviting Risky/);
+  fireEvent.change(reason, { target: { value: "  " } });
+  expect(sendButton().disabled).toBe(true);
+  fireEvent.change(reason, { target: { value: "Only source" } });
+
+  vi.mocked(api.getEvent).mockResolvedValue(WAITING);
+  fireEvent.click(sendButton());
+  expect(await screen.findByRole("region", { name: "Ardent" })).toBeTruthy();
+  expect(api.approveRfq).toHaveBeenCalledExactlyOnceWith("evt-1", [
+    { supplier_id: "ardent", risk_reason: null },
+    { supplier_id: "balaton", risk_reason: null },
+    { supplier_id: "risky", risk_reason: "Only source" },
+  ]);
+});
+
+it("keeps the choice when the RFQ is refused, and says why", async () => {
+  vi.mocked(api.approveRfq).mockRejectedValue(new Error("Refused (POL-3.1)."));
+  open("/events/evt-1");
+  await screen.findByRole("table", { name: "Suppliers to choose from" });
+  for (const name of ["Ardent", "Balaton", "Formosa"]) fireEvent.click(invite(name));
+  fireEvent.click(sendButton());
+  expect((await screen.findByRole("alert")).textContent).toBe("Refused (POL-3.1).");
+  await vi.waitFor(() => {
+    expect(sendButton().disabled).toBe(false);
+  });
+  expect(invite("Formosa").checked).toBe(true);
+});
+
+it.each([
+  ["the director", { ...TOMAS, role: "procurement_director" }],
+  ["another category's manager", { ...TOMAS, categories: ["tires"] }],
+])("offers %s nothing to send", async (_who, user) => {
+  vi.mocked(api.getMe).mockResolvedValue(user);
+  open("/events/evt-1");
+  await screen.findByRole("region", { name: "Request for quotation" });
+  await screen.findByText(/Tomas Rivera, /);
+  expect(screen.queryByRole("button", { name: "Approve and send" })).toBeNull();
+  cleanup();
+  vi.mocked(api.getEvent).mockResolvedValue(WAITING);
+  open("/events/evt-1");
+  await screen.findByRole("region", { name: "Ardent" });
+  await screen.findByText(/Tomas Rivera, /);
+  expect(screen.queryByRole("button", { name: "Send again" })).toBeNull();
+});
+
+it("marks a message that wasn't delivered, and sends it again", async () => {
+  vi.mocked(api.getEvent).mockResolvedValue(WAITING);
+  vi.mocked(api.resendMessage).mockRejectedValueOnce(new Error("Can't be reached."));
+  open("/events/evt-1");
+  const thread = await screen.findByRole("region", { name: "Ardent" });
+  expect(within(thread).getByText("Not delivered yet")).toBeTruthy();
+  const again = await within(thread).findByRole("button", { name: "Send again" });
+  fireEvent.click(again);
+  expect((await within(thread).findByRole("alert")).textContent).toBe("Can't be reached.");
+  await vi.waitFor(() => {
+    expect((again as HTMLButtonElement).disabled).toBe(false);
+  });
+  const loads = vi.mocked(api.getEvent).mock.calls.length;
+  fireEvent.click(again);
+  expect((again as HTMLButtonElement).disabled).toBe(true);
+  await vi.waitFor(() => {
+    expect(vi.mocked(api.getEvent).mock.calls.length).toBe(loads + 1);
+  });
+  expect(api.resendMessage).toHaveBeenLastCalledWith(11);
+});
+
+/** Opens the event and picks three suppliers. */
+async function pickThree() {
+  open("/events/evt-1");
+  await screen.findByRole("table", { name: "Suppliers to choose from" });
+  for (const name of ["Ardent", "Balaton", "Formosa"]) fireEvent.click(invite(name));
+}
+
+it("says so when it can't tell who is signed in", async () => {
+  vi.mocked(api.getMe).mockRejectedValue(new Error("Something went wrong."));
+  open("/events/evt-1");
+  expect((await screen.findByRole("alert")).textContent).toBe("Something went wrong.");
+});
+
+it("can't be sent twice while the event reloads", async () => {
+  await pickThree();
+  let show: (event: api.SourcingEvent) => void = () => undefined;
+  vi.mocked(api.getEvent).mockReturnValue(new Promise((resolve) => (show = resolve)));
+  const loads = vi.mocked(api.getEvent).mock.calls.length;
+  fireEvent.click(sendButton());
+  expect(sendButton().disabled).toBe(true);
+  await vi.waitFor(() => {
+    expect(vi.mocked(api.getEvent).mock.calls.length).toBe(loads + 1);
+  });
+  await act(() => Promise.resolve());
+  expect(sendButton().disabled).toBe(true);
+  act(() => {
+    show(WAITING);
+  });
+  expect(await screen.findByRole("region", { name: "Ardent" })).toBeTruthy();
+});
+
+it("shows what really happened when an approval fails", async () => {
+  await pickThree();
+  vi.mocked(api.approveRfq).mockRejectedValue(new Error("This RFQ is already approved."));
+  vi.mocked(api.getEvent).mockResolvedValue(WAITING);
+  fireEvent.click(sendButton());
+  expect(await screen.findByRole("region", { name: "Ardent" })).toBeTruthy();
+});
+
+it("invites no more than 5 suppliers", async () => {
+  const names = ["A", "B", "C", "D", "E", "F"];
+  vi.mocked(api.listCandidates).mockResolvedValue(
+    names.map((name) => ({
+      supplier: { ...SUPPLIER, id: name, name },
+      needs_risk_reason: false,
+      refusals: [],
+    })),
+  );
+  open("/events/evt-1");
+  await screen.findByRole("table", { name: "Suppliers to choose from" });
+  for (const name of names) fireEvent.click(invite(name));
+  expect(sendButton().disabled).toBe(true);
+  fireEvent.click(invite("F"));
+  expect(sendButton().disabled).toBe(false);
+});
+
+it("checks for quotes until every supplier has answered", async () => {
+  vi.useFakeTimers();
+  const wait = (ms: number) => act(() => vi.advanceTimersByTimeAsync(ms));
+  vi.mocked(api.getEvent).mockResolvedValue(WAITING);
+  open("/events/evt-1");
+  await wait(0);
+  expect(screen.getByRole("status").textContent).toBe("0 of 1 suppliers have quoted.");
+  const quoted = WAITING.threads.map((thread) => ({ ...thread, status: "quoted" as const }));
+  vi.mocked(api.getEvent).mockResolvedValue({ ...WAITING, threads: quoted });
+  await wait(2000);
+  expect(screen.getByRole("status").textContent).toBe("1 of 1 suppliers have quoted.");
+  const loads = vi.mocked(api.getEvent).mock.calls.length;
+  await wait(10000);
+  expect(vi.mocked(api.getEvent).mock.calls.length).toBe(loads);
 });

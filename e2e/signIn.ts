@@ -11,9 +11,14 @@ export async function submitSignIn(page: Page, email: string, password: string):
   await page.getByRole("button", { name: "Sign in" }).click();
 }
 
+/** Opens a page as one of the users, and waits until it knows who they are. */
+export async function openAs(page: Page, email: string, name: string, path: string): Promise<void> {
+  await page.goto(path);
+  await submitSignIn(page, email, PASSWORD);
+  await expect(page.getByRole("banner")).toContainText(name);
+}
+
 /** Opens a page as Maya, the battery cells manager. */
 export async function openAsMaya(page: Page, path: string): Promise<void> {
-  await page.goto(path);
-  await submitSignIn(page, MAYA, PASSWORD);
-  await expect(page.getByText("Maya Lindqvist, category manager")).toBeVisible();
+  await openAs(page, MAYA, "Maya Lindqvist, category manager", path);
 }

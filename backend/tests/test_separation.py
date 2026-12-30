@@ -6,14 +6,25 @@ ROOT = Path(__file__).parent.parent.parent
 SOURCES = {".py", ".ts", ".tsx"}
 
 
-def test_nothing_reads_the_personas_or_imports_the_sim() -> None:
-    files = [
+def _code_in(*folders: str) -> list[Path]:
+    """Return the source files in some folders, without the backend's own tests."""
+    return [
         file
-        for folder in ("backend", "dashboard/src", "e2e")
+        for folder in folders
         for file in (ROOT / folder).rglob("*")
-        if file.suffix in SOURCES and "tests" not in file.parts
+        if file.suffix in SOURCES and ROOT / "backend" / "tests" not in file.parents
     ]
+
+
+def test_nothing_reads_the_personas() -> None:
+    files = _code_in("backend", "dashboard/src", "e2e")
+    assert ROOT / "e2e" / "settings.ts" in files
+    for file in files:
+        assert "personas" not in file.read_text(encoding="utf-8"), file
+
+
+def test_nothing_imports_the_sim() -> None:
+    files = _code_in("backend", "dashboard/src")
     assert ROOT / "backend" / "supplier_service.py" in files
     for file in files:
-        text = file.read_text(encoding="utf-8")
-        assert "personas" not in text and "supplier_sim" not in text, file
+        assert "supplier_sim" not in file.read_text(encoding="utf-8"), file

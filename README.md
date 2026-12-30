@@ -1,6 +1,6 @@
 # Voltway Sourcing Desk
 
-**Work in progress.** Being built in stages. See [status](docs/STATUS.md).
+**Work in progress.** Stage 1 of 7 is built: sign in, send an RFQ to simulated suppliers and see their quotes arrive. The AI agents come next. See [status](docs/STATUS.md).
 
 A multi-agent AI application that negotiates with suppliers for Voltway, a fictional e-bike maker. It will be deployed to AWS, utilizing Amazon Bedrock AgentCore. People approve every RFQ and award via langgraph interrupts.
 
@@ -25,6 +25,19 @@ A multi-agent AI application that negotiates with suppliers for Voltway, a ficti
 - **AWS Bedrock AgentCore**: Runtime, Gateway, Memory and Identity, deployed with Terraform
 
 The app itself uses FastAPI, React with TypeScript, and Supabase Postgres, with models through OpenRouter.
+
+## Running it
+
+With [uv](https://docs.astral.sh/uv/) and Node installed, and `.env` filled in from `.env.example`:
+
+```powershell
+uv sync
+npm install
+npm run seed
+npm run dev
+```
+
+Open http://localhost:5173 and sign in as a user from `data/users.json`, with `USER_PASSWORD`.
 
 ## Process
 

@@ -1,15 +1,13 @@
 import { LogOut } from "lucide-react";
 import { NavLink } from "react-router";
 
-import { getMe } from "../api";
+import type { User } from "../api";
 import { signOut } from "../auth";
 import { formatName } from "../format";
-import { useLoad } from "../useLoad";
 import { Brand } from "./Brand";
 
 /** The band across the top of every page. */
-export function Header() {
-  const { data: user } = useLoad(getMe);
+export function Header({ user }: { user: User | undefined }) {
   return (
     <header>
       <Brand />

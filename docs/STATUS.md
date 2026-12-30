@@ -1,6 +1,6 @@
 # Status
 
-Stage 1 is in progress, from `docs/PLAN.md`.
+Stage 1 is built, from `docs/PLAN.md`. Stage 2, one negotiator from `docs/NEGOTIATOR.md`, is next.
 
 | Phase | What it adds | Status |
 |---|---|---|
@@ -8,11 +8,11 @@ Stage 1 is in progress, from `docs/PLAN.md`.
 | 2 | Sign-in and the read API | Done |
 | 3 | The dashboard | Done |
 | 4 | The Supplier Sim and the RFQ | Done |
-| 5 | Sending an RFQ from the dashboard | Next |
+| 5 | Sending an RFQ from the dashboard | Done |
 
 ## Running it
 
-The dashboard shows events and suppliers. An RFQ can be approved and quoted through the API, but not from the dashboard yet.
+A category manager signs in, opens an event, picks 3 to 5 suppliers and approves its RFQ. Each supplier's quote then arrives on the event's page. No model is called yet, and the simulated suppliers answer with fixed text.
 
 ```powershell
 uv sync

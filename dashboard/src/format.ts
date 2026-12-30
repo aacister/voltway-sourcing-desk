@@ -13,6 +13,13 @@ export function formatDate(date: string): string {
   );
 }
 
+/** Formats a moment in the reader's own time zone, such as Jan 25, 2027, 3:04 PM. */
+export function formatTime(moment: string): string {
+  return new Intl.DateTimeFormat("en-US", { dateStyle: "medium", timeStyle: "short" }).format(
+    new Date(moment),
+  );
+}
+
 /** Formats an amount in US dollars. */
 export function formatUsd(amount: Amount): string {
   return formatMoney(amount, "USD");
@@ -26,6 +33,11 @@ export function formatPaymentTerms(days: number): string {
 /** Formats a whole number, such as 300,000. */
 export function formatCount(count: number): string {
   return count.toLocaleString("en-US");
+}
+
+/** Formats a number of days. */
+export function formatDays(days: number): string {
+  return `${String(days)} days`;
 }
 
 /** Turns a name in the data, such as battery_cells, into words. */

@@ -9,7 +9,8 @@ import httpx2
 
 from supplier_sim.conversation import Reply
 
-WEBHOOK = "http://127.0.0.1:8000/api/webhooks/supplier"
+LOCAL_API = "http://127.0.0.1:8000"
+WEBHOOK_PATH = "/api/webhooks/supplier"
 SIGNATURE_HEADER = "X-Sourcing-Signature"
 
 
@@ -20,7 +21,8 @@ def send_reply(reply: Reply) -> None:
         "Content-Type": "application/json",
         SIGNATURE_HEADER: signature(body, int(time.time())),
     }
-    httpx2.post(WEBHOOK, content=body, headers=headers).raise_for_status()
+    webhook = os.environ.get("SOURCING_API", LOCAL_API) + WEBHOOK_PATH
+    httpx2.post(webhook, content=body, headers=headers).raise_for_status()
 
 
 def signature(body: bytes, signed_at: int) -> str:

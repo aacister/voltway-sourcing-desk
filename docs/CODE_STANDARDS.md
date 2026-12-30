@@ -21,7 +21,7 @@ The module names below are the intended design for Voltway's Sourcing Desk. A pl
    - The agents reach their memory only through `agents/memory.py`, the one place with `SOURCING_MEMORY_ID` and the `("suppliers", ...)`, `("categories", ...)` and `("managers", ...)` namespaces.
    - The agents reach AgentCore Identity only through `agents/identity.py`.
    - The backend reaches the buyer agents only through `backend/agent_service.py`, the Copilot only through `backend/copilot_service.py` and the Supplier Sim only through `backend/supplier_service.py`, one function per operation. All three send on `backend/runtime_calls.py`, the one place with `/invocations` and the `bedrock-agentcore` client.
-   - The Supplier Sim answers only through the backend's webhook. It signs each reply in `supplier_sim/webhook.py`, and the backend checks the signature in `backend/webhook.py`. These are the only two places with `SUPPLIER_WEBHOOK_SECRET`.
+   - The Supplier Sim answers only through the backend's webhook. It signs each reply in `supplier_sim/webhook.py`, and the backend checks the signature in `backend/webhook.py`. These are the only two places with `SUPPLIER_WEBHOOK_SECRET`. The Sim's `webhook.py` also reads `SOURCING_API` for the backend's address, as it shares no code with the agents.
    - RAG search is the Market Data server's alone: `market_data/search.py` is the one place that queries pgvector, and `market_data/embeddings.py` the one place that makes embeddings.
    - The dashboard reaches the backend only through `dashboard/src/api.ts`, on `dashboard/src/connection.ts`, and Supabase Auth only through `dashboard/src/auth.ts`.
    - The backend reaches the judge only through `backend/judge.py`.

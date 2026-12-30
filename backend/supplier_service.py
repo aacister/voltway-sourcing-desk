@@ -1,11 +1,13 @@
 """The one way to the Supplier Sim, one function for each operation."""
 
+import os
+
 from pydantic import BaseModel
 
 from backend.rfq_message import RfqForSuppliers
 from backend.runtime_calls import invoke
 
-ADDRESS = "http://127.0.0.1:8082"
+LOCAL_ADDRESS = "http://127.0.0.1:8082"
 
 
 class SupplierMessage(BaseModel):
@@ -19,4 +21,5 @@ class SupplierMessage(BaseModel):
 
 def deliver_message(message: SupplierMessage) -> None:
     """Deliver a message to a supplier, who replies later by webhook."""
-    invoke(ADDRESS, {"operation": "deliver_message", **message.model_dump(mode="json")})
+    address = os.environ.get("SUPPLIER_SIM_URL", LOCAL_ADDRESS)
+    invoke(address, {"operation": "deliver_message", **message.model_dump(mode="json")})

@@ -3,6 +3,7 @@ import { useActionState } from "react";
 
 import { signIn } from "../auth";
 import { Brand } from "../components/Brand";
+import { Problem } from "../components/Problem";
 
 interface Attempt {
   email: string;
@@ -39,11 +40,7 @@ export function SignIn() {
           Password
           <input name="password" type="password" autoComplete="current-password" required />
         </label>
-        {last.problem && (
-          <p role="alert" className="problem">
-            {last.problem}
-          </p>
-        )}
+        <Problem text={last.problem} />
         <button type="submit" disabled={busy}>
           <LogIn aria-hidden /> Sign in
         </button>

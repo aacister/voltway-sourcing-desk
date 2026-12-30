@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 
 import { signOut } from "./auth";
-import { get } from "./connection";
+import { get, post } from "./connection";
 
 vi.mock("./auth", () => ({ accessToken: () => Promise.resolve("a-token"), signOut: vi.fn() }));
 
@@ -22,10 +22,30 @@ it("sends the sign-in and returns the reply", async () => {
   expect(signOut).not.toHaveBeenCalled();
 });
 
+it("posts a body as JSON, or nothing", async () => {
+  fetched.mockImplementation(() => Promise.resolve(new Response(null, { status: 204 })));
+  await post("/approve", { id: 1 });
+  expect(fetched).toHaveBeenLastCalledWith("/api/approve", {
+    method: "POST",
+    body: '{"id":1}',
+    headers: { Authorization: "Bearer a-token", "Content-Type": "application/json" },
+  });
+  await post("/resend");
+  expect(fetched).toHaveBeenLastCalledWith("/api/resend", {
+    method: "POST",
+    headers: { Authorization: "Bearer a-token" },
+  });
+});
+
 it("signs out when the sign-in is refused", async () => {
   fetched.mockResolvedValue(Response.json({ detail: "Please sign in." }, { status: 401 }));
   await expect(get("/events")).rejects.toThrow("Please sign in.");
   expect(signOut).toHaveBeenCalledOnce();
+});
+
+it("explains in plain words that the backend can't be reached", async () => {
+  fetched.mockRejectedValue(new TypeError("Failed to fetch"));
+  await expect(get("/events")).rejects.toThrow("Something went wrong. Please try again.");
 });
 
 it("gives a general message when the backend gave none", async () => {
