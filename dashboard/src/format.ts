@@ -12,3 +12,51 @@ export function formatDate(date: string): string {
     new Date(date),
   );
 }
+
+/** Formats an amount in US dollars. */
+export function formatUsd(amount: Amount): string {
+  return formatMoney(amount, "USD");
+}
+
+/** Formats payment terms, such as Net 45 days. */
+export function formatPaymentTerms(days: number): string {
+  return `Net ${String(days)} days`;
+}
+
+/** Formats a whole number, such as 300,000. */
+export function formatCount(count: number): string {
+  return count.toLocaleString("en-US");
+}
+
+/** Turns a name in the data, such as battery_cells, into words. */
+export function formatName(name: string): string {
+  const words = name.replaceAll("_", " ");
+  return words.charAt(0).toUpperCase() + words.slice(1);
+}
+
+/** Returns a country's name from its code, such as KR. */
+export function formatCountry(code: string): string {
+  return new Intl.DisplayNames("en-US", { type: "region" }).of(code) ?? code;
+}
+
+const UNITS: Record<string, string> = {
+  a: "A",
+  cm: "cm",
+  in: "in",
+  kg: "kg",
+  kmh: "km/h",
+  mah: "mAh",
+  nm: "Nm",
+  v: "V",
+  w: "W",
+};
+
+/** Turns a spec such as capacity_mah: 5000 into a label and a value with its unit. */
+export function formatSpec(key: string, value: string | number | boolean): [string, string] {
+  const cut = key.lastIndexOf("_");
+  const unit = UNITS[key.slice(cut + 1)];
+  const label = formatName(unit && cut > 0 ? key.slice(0, cut) : key);
+  if (typeof value === "boolean") return [label, value ? "Yes" : "No"];
+  const text = typeof value === "number" ? formatCount(value) : value;
+  return [label, unit && cut > 0 ? `${text} ${unit}` : text];
+}

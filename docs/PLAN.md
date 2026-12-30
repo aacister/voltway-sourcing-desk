@@ -146,9 +146,9 @@ It shares no code with `backend/`. Each side writes its own half of the signatur
 | `connection.ts` | Sends a request with the token, and signs out on a 401 |
 | `api.ts` | One typed function for each operation |
 | `format.ts` | Money, dates and statuses as text. Money stays a string and is never calculated |
-| `useLoad.ts` | Loads data for a page, and polls when asked |
+| `useLoad.ts` | Loads data for a page. Polling joins in phase 5 |
 | `pages/` | `SignIn`, `Events`, `EventDetail`, `Suppliers`, `SupplierProfile` |
-| `components/` | The header, status icon, tables, the RFQ card, the supplier picker and the supplier thread |
+| `components/` | The header, status icon, tables, lists of facts, the RFQ card, the supplier picker and the supplier thread |
 | `theme.css` | The colors, fonts and surfaces in `docs/BRAND.md`, light and dark by the system's setting |
 
 ### `e2e/`
@@ -161,11 +161,12 @@ Checked on 2026-12-30. These are the latest versions, except TypeScript.
 
 | Part | Packages |
 |---|---|
-| Backend | FastAPI 0.170, SQLAlchemy 2.1, psycopg 3.3, PyJWT 2.15, httpx2 2.18, uvicorn 0.58 |
+| Backend | FastAPI 0.170, SQLAlchemy 2.1, psycopg 3.3, PyJWT 2.15, httpx2 2.18, uvicorn 0.58. In development `watchfiles` reloads it, because on Windows uvicorn's own reloader sends a Ctrl+C that also stops the dashboard |
 | Supplier Sim | bedrock-agentcore 1.30, httpx2 2.18 |
 | Python checks | ruff 0.17, pyright 1.1, pytest 9.2, pytest-cov 7.1, pytest-xdist 3.9 |
 | Dashboard | React 19.3, React Router 8.5, Vite 8.4, lucide-react 1.97, supabase-js 2.121 |
-| Dashboard checks | TypeScript 6.0, ESLint 10, typescript-eslint 8.79, Prettier 3.10, vitest 5.1, Playwright 1.66 |
+| Fonts | The brand's Google Fonts from Fontsource packages, so the app and its tests make no request to Google |
+| Dashboard checks | Testing Library 16.3, jsdom 31, TypeScript 6.0, ESLint 10, typescript-eslint 8.79, Prettier 3.10, vitest 5.1, Playwright 1.66 |
 
 TypeScript stays at 6.0 because typescript-eslint doesn't support 7 yet. `@supabase/ssr`, now in `package.json`, is removed: it is for server-rendered apps.
 
@@ -226,13 +227,13 @@ Sign-in and the four pages, reading only, with the end-to-end tests set up.
 
 **Success criteria**
 
-- [ ] `npm run dev` starts the backend and the dashboard, and both reload when their code changes
-- [ ] In the browser: with no sign-in, every page leads to the sign-in page. A wrong password shows a clear message
-- [ ] In the browser: Maya sees 6 events, opens `evt-001`, and sees its RFQ, with budget, target and walk-away marked confidential
-- [ ] In the browser: the supplier list marks Pearl Delta Frames as blocked, and Kestrel Cells' profile shows its terms, ratings, risk and three years of spend
-- [ ] Each page is checked in light and dark mode against `docs/BRAND.md`
-- [ ] `npm run build` succeeds, and the backend serves the dashboard at port 8000, including a page opened directly by its address
-- [ ] `npm run e2e` covers sign-in, sign-out and all four pages
+- [x] `npm run dev` starts the backend and the dashboard, and both reload when their code changes
+- [x] In the browser: with no sign-in, every page leads to the sign-in page. A wrong password shows a clear message
+- [x] In the browser: Maya sees 6 events, opens `evt-001`, and sees its RFQ, with budget, target and walk-away marked confidential
+- [x] In the browser: the supplier list marks Pearl Delta Frames as blocked, and Kestrel Cells' profile shows its terms, ratings, risk and three years of spend
+- [x] Each page is checked in light and dark mode against `docs/BRAND.md`
+- [x] `npm run build` succeeds, and the backend serves the dashboard at port 8000, including a page opened directly by its address
+- [x] `npm run e2e` covers sign-in, sign-out and all four pages
 
 ### Phase 4: The Supplier Sim and the RFQ
 

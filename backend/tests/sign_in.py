@@ -1,4 +1,4 @@
-"""A stand-in for Supabase Auth: signs tokens and publishes the key that checks them."""
+"""Signs tokens as Supabase Auth does, and publishes the key that checks them."""
 
 import json
 import time
