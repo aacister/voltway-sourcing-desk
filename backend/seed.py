@@ -1,6 +1,7 @@
 """Rebuild the database from data/. Run with npm run seed."""
 
 import json
+import os
 from datetime import date
 from decimal import Decimal
 from pathlib import Path
@@ -9,6 +10,7 @@ from typing import Any
 from sqlalchemy import Column, Connection, Date, Engine, Table, func, insert, select
 from sqlalchemy.schema import CreateSchema
 
+from backend.auth_users import admin_client, save_users
 from backend.database import SCHEMA, SQLITE, create_database, database_url
 from backend.statuses import EventStatus
 from backend.tables import Exact, events, metadata, purchase_orders, rfqs, suppliers, users
@@ -76,6 +78,15 @@ def _parse(column: Column[Any], value: Any) -> Any:
     return value
 
 
-if __name__ == "__main__":
+def main() -> None:
+    """Rebuild the database, then set up the users' sign-ins."""
     for name, count in rebuild(create_database(database_url())).items():
         print(f"{name}: {count}")
+    emails = [user["email"] for user in _read("users.json")]
+    with admin_client() as client:
+        save_users(client, emails, os.environ["USER_PASSWORD"])
+    print(f"sign-ins: {len(emails)}")
+
+
+if __name__ == "__main__":
+    main()

@@ -93,7 +93,7 @@ The Supplier Sim, an AgentCore app of its own that never imports from `agents/`.
 - **The personas.** `personas.py` reads `data/personas.json`, and `limits.py` gives the scorer each persona's reservation price.
 - **The replies.** `concession.py` computes a persona's next price from its opening markup, concession curve and reservation price, in code. `persona.py` asks the persona model to phrase the reply in the persona's style, with a Structured Output whose price must equal the computed one. A persona with tricks adds them from its data.
 - **Scripted mode.** With `SIM_MODE=scripted`, used in the tests, `scripted.py` replies with fixed text and the computed price, and calls no model.
-- **Delivery.** The app takes `deliver_message`, answers `{"accepted": true}`, and posts the reply to the backend's webhook through `webhook.py` with `httpx`, signed with `SUPPLIER_WEBHOOK_SECRET`.
+- **Delivery.** The app takes `deliver_message`, answers `{"accepted": true}`, and posts the reply to the backend's webhook through `webhook.py` with `httpx2`, signed with `SUPPLIER_WEBHOOK_SECRET`.
 
 ### `market_data/`
 

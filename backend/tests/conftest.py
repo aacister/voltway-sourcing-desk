@@ -1,13 +1,19 @@
 """Fixtures shared by the backend tests."""
 
 import shutil
+from collections.abc import Iterator
 from pathlib import Path
 
+import jwt
 import pytest
+from fastapi.testclient import TestClient
 from sqlalchemy import Engine
 
 from backend.database import create_database
+from backend.dependencies import get_engine
+from backend.main import app
 from backend.seed import rebuild
+from backend.tests.sign_in import PROJECT, published_keys
 
 
 @pytest.fixture
@@ -30,3 +36,13 @@ def seeded_file(tmp_path_factory: pytest.TempPathFactory) -> Path:
 def seeded(tmp_path: Path, seeded_file: Path) -> Engine:
     """Return a test's own SQLite database, loaded from data/."""
     return create_database(f"sqlite:///{shutil.copy(seeded_file, tmp_path)}")
+
+
+@pytest.fixture
+def client(seeded: Engine, monkeypatch: pytest.MonkeyPatch) -> Iterator[TestClient]:
+    """Return a client of the app, with a seeded database and a stand-in for Supabase's keys."""
+    monkeypatch.setenv("VITE_SUPABASE_URL", PROJECT)
+    monkeypatch.setattr(jwt.PyJWKClient, "fetch_data", lambda _: published_keys())
+    app.dependency_overrides[get_engine] = lambda: seeded
+    yield TestClient(app)
+    app.dependency_overrides.clear()

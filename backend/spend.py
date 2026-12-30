@@ -1,21 +1,26 @@
 """Voltway's history with a supplier, worked out from its purchase orders."""
 
 from collections.abc import Sequence
-from dataclasses import dataclass
 from datetime import date
 from decimal import Decimal
+from typing import Protocol
 
 
-@dataclass(frozen=True)
-class Order:
+class Order(Protocol):
     """The parts of a purchase order that the history needs."""
 
-    ordered_on: date
-    quantity: int
-    total_usd: Decimal
-    promised_on: date
-    delivered_on: date | None
-    units_rejected: int | None
+    @property
+    def ordered_on(self) -> date: ...
+    @property
+    def quantity(self) -> int: ...
+    @property
+    def total_usd(self) -> Decimal: ...
+    @property
+    def promised_on(self) -> date: ...
+    @property
+    def delivered_on(self) -> date | None: ...
+    @property
+    def units_rejected(self) -> int | None: ...
 
 
 def spend_by_year(orders: Sequence[Order]) -> dict[int, Decimal]:

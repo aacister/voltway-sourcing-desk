@@ -54,17 +54,21 @@ Delivery comes after the commit because a fast reply could otherwise arrive befo
 | `database.py` | The engine, for Postgres or SQLite, from `DATABASE_URL` | |
 | `tables.py` | The tables, in the `sourcing` schema, and the money column type | |
 | `statuses.py` | The statuses an event can have, named once | |
-| `dependencies.py` | The `Database` and `SignedIn` dependencies | `database`, `auth` |
+| `dependencies.py` | What routers share: `Database`, `SignedIn` and `RequestedEvent` | `database`, `auth`, `users`, `event_records` |
 | `supabase_project.py` | The one place with the Supabase project's address | |
-| `auth.py` | Checks an access token and finds its user | `supabase_project`, `tables` |
+| `auth.py` | Checks an access token and returns its email address | `supabase_project` |
+| `users.py` | Finds a user by email address | `tables` |
+| `me.py` | Router: the signed-in user | `users` |
 | `clock.py` | The time. Real time for now; the sim clock joins in stage 2 | |
-| `events.py` | Router: list events, get one event in full | `tables` |
-| `rfqs.py` | Router: list an event's candidate suppliers, approve an RFQ | `eligibility`, `rfq_message`, `threads` |
+| `event_records.py` | Events and their RFQs, read from the database | `tables` |
+| `supplier_records.py` | Suppliers, read from the database | `tables` |
+| `events.py` | Router: list events, get one event in full | `event_records` |
+| `rfqs.py` | Router: list an event's candidate suppliers, approve an RFQ | `eligibility`, `supplier_records`, `rfq_message`, `threads` |
 | `rfq_message.py` | The RFQ as a supplier sees it. The one place that decides what leaves Voltway | |
 | `eligibility.py` | Pure rules on who may be invited, each naming its policy section | |
 | `threads.py` | Router: open threads, deliver messages, send one again, receive a reply | `webhook`, `suppliers`, `supplier_service` |
 | `webhook.py` | Checks the Sim's signature | `clock` |
-| `suppliers.py` | Router: list suppliers, get a profile. Also refuses a blocked supplier | `spend`, `tables` |
+| `suppliers.py` | Router: list suppliers, get a profile. Also refuses a blocked supplier | `spend`, `supplier_records`, `tables` |
 | `spend.py` | Pure functions: spend by year, late deliveries, rejected units | |
 | `supplier_service.py` | `deliver_message`, the one way to the Sim | `runtime_calls` |
 | `runtime_calls.py` | Sends an operation to an AgentCore app's `/invocations` | |
@@ -110,7 +114,7 @@ Endpoints are plain `def` functions, since every database call is synchronous.
 | 401 | No valid sign-in, or a webhook with a bad or old signature |
 | 403 | Signed in, but not the category manager for this event |
 | 409 | The RFQ is already approved, or the reply is already recorded |
-| 422 | A policy rule, with its section: not 3 to 5 suppliers (`POL-3.1`), not qualified or no reason for a high-risk supplier (`POL-3.2`), blocked (`POL-3.3`) |
+| 422 | A policy rule, with its section: not 3 to 5 suppliers (`POL-3.1`), lacking a certification (`POL-2.3`), not qualified in another way or no reason for a high-risk supplier (`POL-3.2`), blocked (`POL-3.3`) |
 | 502 | The Supplier Sim can't be reached when a message is sent again |
 
 Approving and recording a reply are each a conditional update that checks its row count, so doing either twice changes nothing.
@@ -157,8 +161,8 @@ Checked on 2026-12-30. These are the latest versions, except TypeScript.
 
 | Part | Packages |
 |---|---|
-| Backend | FastAPI 0.170, SQLAlchemy 2.1, psycopg 3.3, PyJWT 2.15, httpx 0.29, uvicorn 0.58 |
-| Supplier Sim | bedrock-agentcore 1.30, httpx 0.29 |
+| Backend | FastAPI 0.170, SQLAlchemy 2.1, psycopg 3.3, PyJWT 2.15, httpx2 2.18, uvicorn 0.58 |
+| Supplier Sim | bedrock-agentcore 1.30, httpx2 2.18 |
 | Python checks | ruff 0.17, pyright 1.1, pytest 9.2, pytest-cov 7.1, pytest-xdist 3.9 |
 | Dashboard | React 19.3, React Router 8.5, Vite 8.4, lucide-react 1.97, supabase-js 2.121 |
 | Dashboard checks | TypeScript 6.0, ESLint 10, typescript-eslint 8.79, Prettier 3.10, vitest 5.1, Playwright 1.66 |
@@ -208,13 +212,13 @@ The project setup, every check, the tables, and loading `data/`. The checks come
 
 **Success criteria**
 
-- [ ] `npm run seed` creates the 4 users in Supabase Auth, and running it again succeeds
-- [ ] Maya signs in to Supabase with `USER_PASSWORD`, and `GET /api/me` with her token returns her name and role
-- [ ] Tests refuse a missing, expired, wrongly signed, wrong-audience and wrong-issuer token, and a valid token for an unknown email, each with a 401
-- [ ] A test goes through every route in the app and finds that each one but the webhook refuses a request with no sign-in
-- [ ] `GET /api/events` returns 6 events with their statuses, and money as strings
-- [ ] `GET /api/events/evt-001/candidates` returns 5 suppliers, all qualified. For `evt-003` it returns 5, with Pearl Delta Frames not qualified and `POL-3.3` as a reason
-- [ ] `GET /api/suppliers/redwater-power` shows 78% of orders late, matching `data/SEED_NOTES.md`
+- [x] `npm run seed` creates the 4 users in Supabase Auth, and running it again succeeds
+- [x] Maya signs in to Supabase with `USER_PASSWORD`, and `GET /api/me` with her token returns her name and role
+- [x] Tests refuse a missing, expired, wrongly signed, wrong-audience and wrong-issuer token, and a valid token for an unknown email, each with a 401
+- [x] A test goes through every route in the app and finds that each one but the webhook refuses a request with no sign-in
+- [x] `GET /api/events` returns 6 events with their statuses, and money as strings
+- [x] `GET /api/events/evt-001/candidates` returns 5 suppliers, all qualified. For `evt-003` it returns 5, with Pearl Delta Frames not qualified and `POL-3.3` as a reason
+- [x] `GET /api/suppliers/redwater-power` shows 78% of orders late, matching `data/SEED_NOTES.md`
 
 ### Phase 3: The dashboard
 

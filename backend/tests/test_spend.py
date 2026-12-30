@@ -1,11 +1,24 @@
 """Tests of a supplier's history."""
 
+from dataclasses import dataclass
 from datetime import date
 from decimal import Decimal
 
-from backend.spend import Order, late_pct, rejected_pct, spend_by_year
+from backend.spend import late_pct, rejected_pct, spend_by_year
 
 PROMISED = date(2026, 3, 1)
+
+
+@dataclass(frozen=True)
+class Order:
+    """A purchase order."""
+
+    ordered_on: date
+    quantity: int
+    total_usd: Decimal
+    promised_on: date
+    delivered_on: date | None
+    units_rejected: int | None
 
 
 def order(
