@@ -27,10 +27,10 @@ FastAPI with SQLAlchemy Core, so each query is written once for both databases.
 
   Each refusal is a 422 naming the policy section.
 - **Total cost of ownership** is `tco.py`: pure functions of the offer and the market data (price, freight, duties, payment terms and quality risk), with `Decimal` throughout.
-- **The sim clock** is `clock.py`. Each event has its own simulated time and speed, and every part reads the time only through it. A supplier's reply carries the simulated time it's due, and the clock releases it then.
+- **The sim clock** is `clock.py`. Each event has its own simulated time and speed, and every part reads the time only through it. The speed applies while a supplier's reply is on its way; otherwise the clock runs at real speed. A supplier's reply carries the simulated time it's due, and the clock releases it then.
 - **The Supplier Sim's webhook** is `POST /api/webhooks/supplier`, checked in `webhook.py`: an HMAC-SHA256 of the body and a timestamp with `SUPPLIER_WEBHOOK_SECRET`, in the `X-Sourcing-Signature` header, compared with `hmac.compare_digest`. A reply that fails the check is refused with a 401. A valid reply is recorded, then the backend asks the buyer agents to resume that supplier's thread.
 - **Reaching the other parts.** The backend reaches the buyer agents through `agent_service.py`, the Copilot through `copilot_service.py` and the Supplier Sim through `supplier_service.py`, one JSON payload per operation. All three send on `runtime_calls.py`, which uses one of two routes:
-  - on the laptop: the AgentCore app's `/invocations` at its local port, with the agents' key for the buyer agents and the Copilot. The Supplier Sim plays outside suppliers, so it is never sent the key
+  - on the laptop: the AgentCore app's `/invocations` at its local port, which only this computer can reach. None of them is sent the agents' key, which proves the agents' identity to the backend
   - on AWS: boto3's `invoke_agent_runtime`, when `SOURCING_AGENT_RUNTIME`, `SOURCING_COPILOT_RUNTIME` or `SOURCING_SIM_RUNTIME` names a runtime
 - **The Gateway's view of the app.** `agent_api.py` serves the OpenAPI document of the operations the agents may call (`get_event`, `get_rfq`, `send_supplier_message`, `get_thread`, `record_offer` and `record_recommendation`) at `GET /api/agent/openapi.json`, for the Gateway's Sourcing App target. `award_contract` is not in it.
 - **Who may call what:**
@@ -59,11 +59,11 @@ The buyer agents, in parts kept apart as `docs/CODE_STANDARDS.md` describes.
   - The negotiator's reply is a Structured Output: the message text and the structured offer.
   - A conditional edge chooses the next node in code: the round count, the walk-away limit and the guardrail results.
   - `wait_for_reply` holds only the `interrupt()`, resumed with `Command(resume=reply)` when the backend relays a supplier's reply.
-- **Each negotiator's input** is built by `negotiation_input(event, supplier)`. Its targets (target price, walk-away price and what it can trade) come from the backend, computed from `tco.py`.
+- **Each negotiator's input** is built by the backend's `negotiation_input.py`, so the budget and other suppliers' offers never reach the agents. Its target and walk-away prices are the ones recorded on the event.
 - **The guardrails:**
   - `check_outgoing` runs the code checks in `outgoing_rules.py` first, then a second model with a Structured Output verdict.
   - `screen_incoming` runs the check for hidden instructions on the screening model. A flagged reply goes to the backend's quarantine, and the subgraph pauses for a human.
-- **Checkpoints.** The graphs save their state after every step with `PostgresSaver` in the same Supabase database, with `durability="sync"`, on a shared `ConnectionPool` of at most 4 connections. The agents are synchronous throughout, since async Postgres connections don't work with Windows' default event loop.
+- **Checkpoints.** The graphs save their state after every step with `PostgresSaver` in the same Supabase database, in the `sourcing_agents` schema, with `durability="sync"`, on a shared `ConnectionPool` of at most 4 connections. The agents are synchronous throughout, since async Postgres connections don't work with Windows' default event loop.
 - **The models.** `models.py` builds each role's model with `langchain-openai`'s `ChatOpenAI` at OpenRouter's address. Each call's cost comes from OpenRouter's `usage.cost` on the reply. With `MODEL_NAME` set, every role uses that model.
 - **The tools.** `tool_route.py` chooses the route, and `tools.py` holds the tools and the context they read through `ToolRuntime`: the event, the supplier, the role and the route. The tools fill these in from the context and never take them from the model.
 - **Memory.** With `SOURCING_MEMORY_ID` set and a run that isn't an evaluation, `memory.py` gives the graphs `AgentCoreMemoryStore` from `langgraph-checkpoint-aws` as their store. A finished negotiation saves the supplier's behavior and outcome to `("suppliers", <id>)`, and an event's result to `("categories", <name>)`.

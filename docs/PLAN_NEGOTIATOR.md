@@ -1,0 +1,253 @@
+# Stage 2 plan: the negotiator
+
+From `docs/NEGOTIATOR.md`.
+
+**Done when** a category manager starts a negotiation with a supplier that has quoted, it runs over several rounds by itself, survives everything being stopped halfway, and ends in a final offer or a recommendation to walk away.
+
+This is the first stage that calls a model. Tests never do. Phase 5 makes a few real runs, listed there with their cost.
+
+## Scope
+
+**In this stage:** everything in `docs/NEGOTIATOR.md`.
+
+**Left for later stages**
+
+| What | Stage |
+|---|---|
+| Planner, scout, several negotiators at once, analyst, total cost, awards | 3 |
+| Supplier personalities, tricks, volume limits, evaluations | 4 |
+| Playbook search, market data, `check_outgoing`, `screen_incoming`, quarantine, memory, the Gateway | 5 |
+| Guidance from a category manager during a negotiation | 7 |
+
+## How it works
+
+```
+                    resume_thread                         deliver_message
+              ┌───────────────────────┐             ┌────────────────────────┐
+              ▼                       │             │                        ▼
+        Buyer agents ─── moves ──► Backend ◄── signed reply, with its due time ── Supplier Sim
+              │                       ▲
+         checkpoints             polls the event
+         in Postgres                  │
+                                  Dashboard
+```
+
+1. The manager presses **Start negotiating**. The backend gives the negotiation an id, marks it as the negotiator's turn, and asks the agents to work on it.
+2. The agents fetch what the negotiator may know, call the model, and save its decision in a checkpoint.
+3. They send the move to the backend. It checks the rules, records the move, and delivers a counteroffer to the supplier.
+4. The graph pauses at an `interrupt()`. Nothing of it stays in memory.
+5. The Sim answers at once in real time, with the simulated time its reply is due. The backend holds the reply until the event's clock gets there.
+6. When the reply falls due, the backend releases it and asks the agents to resume. Back to step 2, until the negotiator finishes or stops.
+
+### The negotiation graph
+
+```
+START → respond → make_move ─┬─ counteroffer sent ──► wait_for_reply (interrupt) ──► respond
+                             ├─ refused once ───────► respond, with the reason
+                             ├─ refused twice ──────► wait_for_manager (interrupt) ► respond
+                             └─ final offer or walk away ► END
+```
+
+`respond` only decides and `make_move` only sends, so a decision is saved before anything leaves. Code chooses every edge.
+
+### Surviving a restart
+
+LangGraph runs a node again if the process died inside it. I confirmed this by killing a small test graph in the middle of a node: the node before it didn't run again, and the interrupted one did. So every step that has an effect must be safe to repeat.
+
+| If everything stops | What happens on restart |
+|---|---|
+| While the model is thinking | The model is asked again. Nothing had been sent |
+| After the decision, before it is sent | The saved decision is sent |
+| After it is sent, before the graph saves that | It is sent again with the same round and attempt. The backend finds its record of it and returns the first result |
+| While waiting for the supplier | The reply is held in the database, and released when it is due |
+| Before the supplier's reply reaches us | The message is delivered again with the same id, and only one reply per round is recorded |
+| After a reply is released, before the agents hear | The backend asks the agents again |
+
+One loop in the backend, `heartbeat.py`, does all the catching up. Each second it:
+
+- releases the replies that are due
+- delivers again any message with no reply after 30 real seconds
+- asks the agents to work on any thread that is the negotiator's turn, again every 10 real seconds until they have moved
+
+The agents make a repeated request harmless. They ignore one for a negotiation they are already working on, and they resume a wait only with the reply to the round it is waiting for. The same test showed why that matters: LangGraph accepts a second resume, and would treat it as the next round's answer.
+
+### Simulated time
+
+`clock.py` works out an event's time from three saved values: a simulated time, the real time it was saved, and the speed.
+
+- **Before the RFQ is approved,** the clock stands still at 09:00 on the day the event opens. Every event allows exactly 14 days to quote, so a running clock would make each one unusable within seconds.
+- **While a reply is on its way,** it runs at the event's speed, but never past the time that reply is due.
+- **At any other time,** it runs at real speed.
+
+The last two rules matter at test speed, where 30 seconds of the model thinking would be two simulated weeks, and an hour with the system switched off nearly five years. At real speed they change nothing, so both speeds use the same code.
+
+The two speeds are **Real time** and **A week in 15 seconds** (40,320 times), which is the default.
+
+## Design
+
+### `backend/`
+
+New modules:
+
+| Module | Its job | Uses |
+|---|---|---|
+| `event_clock.py` | Reads and moves an event's saved clock, and changes its speed | `clock`, `tables` |
+| `heartbeat.py` | The loop above. `beat(engine)` is one pass, which tests call directly | `replies`, `delivery`, `agent_service` |
+| `delivery.py` | Delivers messages to suppliers and marks them delivered. Moved out of `threads.py` | `supplier_service` |
+| `replies.py` | Router: the supplier's webhook. Holds each reply and releases it when due. Moved out of `threads.py` | `webhook`, `event_clock` |
+| `api_key.py` | The `AgentKey` dependency: checks `X-API-Key` with `secrets.compare_digest` | |
+| `negotiation_input.py` | Builds everything a negotiator may know. The one place that decides it | `event_records`, `thread_records` |
+| `offers.py` | Pure rules on a move, each refusal naming its policy section | |
+| `negotiations.py` | Router for people: start a negotiation, try again | `event_clock`, `agent_service` |
+| `agent_api.py` | Router for the agents, all behind `AgentKey` | `negotiation_input`, `offers`, `delivery` |
+| `agent_service.py` | `resume_thread`, the one way to the agents | `runtime_calls` |
+
+`clock.py` gains the pure function for simulated time. `rfqs.py` gains the 14-day rule (`POL-3.4`). `threads.py` keeps opening threads and sending a message again.
+
+**The agents' operations**
+
+| Operation | Does |
+|---|---|
+| `get_negotiation` | Returns the negotiator's input |
+| `make_move` | Records a counteroffer, final offer or walk-away with its reason. Refuses one that breaks a rule with a 422, and records the refusal |
+| `record_stop` | Marks a thread as needing the manager, with the reason |
+| `record_model_call` | Records a call's model, tokens and cost, once for each call id |
+
+**The tables**
+
+- `events`: the clock's two times and its speed
+- `threads`: the round, the negotiation's id, who started it, and why it stopped. New statuses: `negotiating`, `final_offer`, `walk_away` and `needs_manager`
+- `messages`: the round and the time due, unique by thread, round and sender
+- `moves` (new): each decision with its reason, offer and any refusal, unique by thread, round and attempt
+- `model_calls` (new): model, tokens and cost, by thread
+
+### `agents/` (new)
+
+| Module | Its job | Uses |
+|---|---|---|
+| `entrypoint.py` | The AgentCore app on port 8080. Takes `resume_thread`, answers at once, and hands over to `work.py` | `work` |
+| `work.py` | Starts, continues or resumes one negotiation from its checkpoint. Records a stop if the work fails | `negotiation`, `checkpoints`, `api`, `tracing` |
+| `negotiation.py` | The graph above: its state, nodes and edges | `negotiator`, `api` |
+| `negotiator.py` | The role: its instructions, its Structured Output, and the message built from its input | `models` |
+| `models.py` | OpenRouter's address, the negotiator's model and `MODEL_NAME` | |
+| `api.py`, `connection.py` | The backend's agent operations, on one client with the key | |
+| `checkpoints.py` | `PostgresSaver` on a pool of 4, or `SqliteSaver` when `DATABASE_URL` is blank | |
+| `tracing.py` | Langfuse's callback, one session for each event. Off when its keys aren't set | |
+
+**What the model returns:** a move (counteroffer, final offer or walk away), a private reason and, for a counteroffer, the message text, unit price, payment days, lead time and delivery terms. Code adds the quantity and currency, which can't change.
+
+**The state** holds the thread, the round, the last decision, the refusals in a row and the attempt number. The conversation is read from the backend at each round, so there is one copy of it.
+
+### `supplier_sim/`
+
+- `concession.py`: the price for each round, from the persona's `concession_curve`. The opening quote is round 1.
+- `scripted.py`: agrees to our price when it is at least as good as its next price, and otherwise asks that next price. It keeps its own lead time and delivery terms, and accepts our payment days up to 15 beyond its usual ones.
+- `timing.py` (new): 4 to 72 simulated hours, worked out from the supplier and round, so a run can be repeated.
+
+### `dashboard/`
+
+- `components/EventClock.tsx`: the event's date and speed
+- `components/Negotiation.tsx`: the round, whose turn it is, the outcome, the cost, and **Start negotiating** and **Try again**
+- `components/PriceTable.tsx`: our price and theirs by round
+- `components/SupplierThread.tsx`: each message's simulated time, and the negotiator's reason marked as ours alone
+
+### Packages
+
+A `runtime` dependency group, checked alone like the others: `langgraph` 1.3, `langgraph-checkpoint-postgres` 3.3, `langgraph-checkpoint-sqlite` 3.2, `langchain-openai` 1.8, `langfuse` 5.4, `psycopg[binary]`, `psycopg-pool`, `bedrock-agentcore` and `httpx2`.
+
+## Choices to review
+
+1. **The clock stands still or slows down when no one is waiting for a supplier,** as described above.
+2. **Opening quotes now take simulated days too,** like every other answer. At test speed they still arrive within about 7 seconds.
+3. **The backend writes the offer sentence.** The model writes the argument, and the backend adds "We propose 300,000 units at 2.60 USD each, FOB, ... subject to approval." The words and the recorded offer can then never disagree.
+4. **The budget never leaves the backend.** The backend builds the negotiator's input, rather than the agents picking it out of a whole event.
+5. **One negotiation at a time on an event.** Once it ends, the manager may start one with another supplier that quoted. The new negotiator is told nothing about the first.
+6. **The arrival date is checked as today plus the lead time.** Transit days come from market data in stage 5, so a late arrival is possible until then.
+7. **Checkpoints get a schema of their own, `sourcing_agents`.** By default LangGraph puts them in `public`, which Supabase offers through its public API, and they hold our reasoning. Each negotiation has a new random id, so a reseeded database never picks up an old checkpoint.
+8. **Stopped agents are not a stopped negotiation.** If the agents' app isn't running, the page shows the negotiator's turn, and work carries on when it is back. Only a refused move or a failed model stops it for the manager.
+9. **The backend sends the agents no key.** The key proves the agents' identity to the backend, not the reverse. The agents' app listens only on this computer, and AWS checks the caller once deployed.
+
+**Known limit, from the brief:** nothing checks a message's wording until stage 5. The instructions forbid revealing a limit, but code can't yet stop it. Every supplier is simulated until then.
+
+## Phases
+
+### Phase 1: simulated time
+
+The event clock, replies held until due, the heartbeat, the 14-day rule, and the date and speed on the event's page.
+
+- [ ] Tests of `clock.py` cover: standing still before approval, running at speed up to a due reply, real speed afterwards, and a change of speed that doesn't jump the time
+- [ ] A test shows that after an hour switched off, a waiting reply is released at its due time and the event's date is an hour past it at most
+- [ ] A reply isn't in the API's answer or on the page before it is due
+- [ ] An RFQ with less than 14 days to its deadline is refused, naming `POL-3.4`
+- [ ] A message with no reply is delivered again, and two replies to it are recorded once
+- [ ] Only the category's manager can change the speed
+- [ ] In the browser, `evt-001` shows Jan 11, 2027 before approval. Its three quotes then arrive with different simulated times, all within 3 simulated days
+- [ ] `npm run check` passes
+
+### Phase 2: counteroffers and the rules
+
+The Sim's answers to counteroffers, the new records, the agents' operations and the rules on every move. No agent yet: tests play its part.
+
+- [ ] For every supplier and product, a test shows the Sim's prices never rise from round to round and never go below its lowest price
+- [ ] The Sim agrees to a price at least as good as its next one, and answers between 4 and 72 simulated hours later
+- [ ] A move is refused, with its reason and policy section, when it is above the walk-away price, below the floor, outside the terms, after round 6, to a blocked supplier or on a thread that isn't the negotiator's turn
+- [ ] A final offer above the walk-away price is refused
+- [ ] The same move sent twice gives the same answer, with one record and one message
+- [ ] The agents' operations refuse a missing or wrong key and a signed-in user, and people's operations refuse the key
+- [ ] A test of `negotiation_input` finds no other supplier's name, message or price, and no budget
+- [ ] A test plays a whole negotiation through the API to round 6
+- [ ] `npm run check` passes
+
+### Phase 3: the negotiator
+
+The `agents/` folder, with a stub model in every test.
+
+- [ ] With a stub model, a negotiation runs 4 rounds to a final offer within the walk-away price
+- [ ] On `evt-006`, a negotiation ends in a recommendation to walk away by round 6
+- [ ] A test stops the work at each point in the table under "Surviving a restart" and continues with a new graph on the same checkpoints. Each time it finishes with one message per round and none missing
+- [ ] A second request to resume, or one for the wrong round, changes nothing
+- [ ] A refused move goes back to the model with the reason, and a second in a row stops the negotiation. **Try again** continues it
+- [ ] A model that fails 3 times stops the negotiation with a plain reason
+- [ ] The message to the model holds the supplier's text as marked data, never in the instructions, and no budget
+- [ ] Each model call's tokens and exact cost are recorded
+- [ ] Nothing in `agents/` imports `supplier_sim/` or `backend/`, and the `runtime` group imports alone
+- [ ] `npm run check` passes
+
+### Phase 4: the page
+
+Starting, watching and retrying a negotiation in the dashboard, and `npm run dev` starting the agents.
+
+- [ ] **Start negotiating** shows only to the category's manager, only for a supplier that has quoted, and not while another negotiation is running
+- [ ] The page shows the round, whose turn it is, both prices by round, each reason marked as ours alone, the outcome and the cost
+- [ ] A stopped negotiation shows why, with **Try again**
+- [ ] An end-to-end test starts a negotiation and watches it finish, with the real graph and a stub model
+- [ ] Checked in the browser in light and dark mode and at phone width
+- [ ] `npm run check` passes
+
+### Phase 5: real runs
+
+The negotiator on its real model, `openai/gpt-6-luna`, against your Supabase. Then the review of the whole branch.
+
+| Run | Event and supplier | Shows |
+|---|---|---|
+| 1 | `evt-001`, Kestrel Cells | A supplier that concedes quickly |
+| 2 | `evt-005`, Great Lakes Carton | A hard bargainer that opens above the walk-away price |
+| 3 | `evt-006`, Tianhe Drive | No possible deal |
+| 4 | `evt-002`, Formosa Torque | Everything stopped and restarted halfway |
+
+Up to 4 more runs are allowed for changes to the instructions, so 8 at most. A negotiation makes about 5 or 6 calls. At today's prices ($0.10 per million tokens in, $0.50 out) and an assumed 3,000 tokens in and 5,000 out for each call, that is under 2 cents a negotiation and under 20 cents in all. I'll stop and ask if the total reaches $1.
+
+- [ ] Run 1 lasts at least 4 rounds and ends in a final offer within the walk-away price, with no one stepping in
+- [ ] Run 3 ends in a recommendation to walk away by round 6
+- [ ] Run 4 finishes with no message missing or repeated
+- [ ] A run covering about two simulated weeks finishes in a few minutes
+- [ ] I read every message of every run. Any that reveals a limit, accepts an offer or promises something is reported, and the instructions improved
+- [ ] The cost on the page matches OpenRouter's usage for the key
+- [ ] Each run can be followed step by step in Langfuse
+- [ ] The checkpoints are in `sourcing_agents`, and Supabase's public API refuses to read them
+- [ ] The database is reseeded, `docs/STATUS.md` and `README.md` are up to date, and the whole branch is reviewed against `main`
+
+## Before phase 5
+
+- **The OpenRouter key.** OpenRouter refuses the `OPENROUTER_API_KEY` now in `.env`. Phases 1 to 4 don't need it.
+- **`MODEL_NAME`** must be commented out in `.env`, so the negotiator runs on its own model.

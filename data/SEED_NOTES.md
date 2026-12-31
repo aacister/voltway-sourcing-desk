@@ -27,7 +27,7 @@ All figures are plausible but made up. None are real market prices, exchange rat
 - There are 12: `evt-001` to `evt-006` for evaluation, and `evt-007` to `evt-012` held out.
 - Every event has at least 3 active suppliers that hold the required certifications and accept the quantity.
 - Three events fall within a category manager's $50,000 limit at the walk-away price. The rest need the procurement director.
-- **Open question for the stage 2 plan:** target and walk-away prices are stored on each event, but `docs/TECH_STACK.md` says the backend computes them from `tco.py`. Decide whether these are its inputs or are replaced.
+- Target and walk-away prices are stored on each event, and the negotiators use them as they are.
 
 ## Market data
 
