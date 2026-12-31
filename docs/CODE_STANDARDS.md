@@ -31,7 +31,7 @@ The module names below are the intended design for Voltway's Sourcing Desk. A pl
 11. Use the framework's own way before writing your own:
     - FastAPI dependencies and models, and SQLAlchemy Core with a conditional update that checks its row count for a move only one caller may make
     - `BedrockAgentCoreApp`'s entrypoint, async tasks and `/ping`, with a Pydantic discriminated union for each operation's payload
-    - LangGraph's `StateGraph` for the sourcing graph, with the negotiation as a subgraph, `Send` and `max_concurrency` for the negotiators, `interrupt()` and `Command(resume=...)` for every wait, `PostgresSaver` for checkpoints, `ToolNode`, conditional edges and `RetryPolicy`
+    - LangGraph's `StateGraph` for the sourcing graph and for each negotiation, a graph of its own so that no supplier waits for another's negotiator, with `interrupt()` and `Command(resume=...)` for every wait, `PostgresSaver` for checkpoints, `ToolNode`, conditional edges and `RetryPolicy`
     - LangChain's `context_schema` with `ToolRuntime` for what a tool needs to know, Structured Outputs for every offer and decision a model makes, and `create_agent` with `HumanInTheLoopMiddleware` and `ModelCallLimitMiddleware` for the improver
     - `AgentCoreMemoryStore` passed at compile for memory, `MultiServerMCPClient` for MCP tools, FastMCP for the MCP servers, and React hooks and shared components
 
@@ -42,8 +42,8 @@ The module names below are the intended design for Voltway's Sourcing Desk. A pl
 ## The sourcing graph and its agents
 
 14. The agents' parts are kept apart.
-    - `graph.py` is the sourcing graph, from request to contract.
-    - `negotiation.py` is the negotiation subgraph for one supplier.
+    - `graph.py` is the sourcing graph, from request to contract, and `role_step.py` the subgraph that each of its roles runs in.
+    - `negotiation.py` is the negotiation graph for one supplier.
     - `planner.py`, `scout.py`, `negotiator.py`, `analyst.py` and `drafter.py` are the roles, each with its instructions, its tools and the state it reads.
     - `improver.py` is the improver. It never imports the graph or the roles, and works an evaluation through a function the entry point hands it.
     - `entrypoint.py` is the AgentCore app. It gets ready on its first request and hands the work to `work.py` on a thread of its own, registered as an async task.
@@ -59,7 +59,7 @@ The module names below are the intended design for Voltway's Sourcing Desk. A pl
 16. Every message to a supplier carries a structured offer, a Pydantic model with the price, quantity and terms, beside its text. The checks, the backend and the Gateway's Policy read the structured offer and never parse the text, and `check_outgoing` checks that the text says what the offer says.
 17. **The information barrier.**
     - A negotiator's state holds its own supplier's thread, the RFQ, its own targets (target price, walk-away price and what it can trade) and what it looked up. It never holds another supplier's offers, Voltway's budget ceiling or any reservation price.
-    - The backend builds what a negotiator may know in one function, in `backend/negotiation_input.py`, and a test checks what that function returns.
+    - The backend builds what a negotiator may know in one function, in `backend/negotiation_input.py`, and a test checks what that function returns. `backend/event_input.py` does the same for the planner, scout and analyst.
     - Nothing in `agents/` imports from `supplier_sim/`, and nothing in `supplier_sim/` imports from `agents/`.
 18. **Supplier messages are untrusted**, including messages from other agents.
     - Every reply passes `screen_incoming` before a model that acts sees it. A flagged reply is quarantined for a human and never reaches the negotiator.
@@ -67,7 +67,7 @@ The module names below are the intended design for Voltway's Sourcing Desk. A pl
 19. **Nothing leaves without `check_outgoing`.**
     - Code checks run first: the walk-away and the budget, other suppliers' names and prices, and the commitment phrases. Then a second model checks.
     - The phrases and limits it checks are written once, in `agents/outgoing_rules.py`.
-    - A failed check goes back to the negotiator with the reason, and after 2 failures the subgraph pauses for a human.
+    - A failed check goes back to the negotiator with the reason, and after 2 failures the graph pauses for a human.
     - The only node that sends is the one after a passed check.
 20. The backend and the Gateway's Policy enforce the rules about offers, awards and suppliers, whatever the agents do:
     - offers within the walk-away and the RFQ's floor
