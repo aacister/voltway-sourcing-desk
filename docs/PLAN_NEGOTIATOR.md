@@ -95,28 +95,31 @@ New modules:
 | `heartbeat.py` | The loop above. `beat(engine)` is one pass, which tests call directly | `replies`, `delivery`, `agent_service` |
 | `delivery.py` | Delivers messages to suppliers, and finds those to deliver again. Moved out of `threads.py` | `supplier_service` |
 | `replies.py` | Router: the supplier's webhook. Holds each reply and releases it when due. Moved out of `threads.py` | `webhook`, `event_clock` |
-| `api_key.py` | The `AgentKey` dependency: checks `X-API-Key` with `secrets.compare_digest` | |
+| `api_key.py` | The dependency that checks `X-API-Key` with `secrets.compare_digest` | |
 | `negotiation_input.py` | Builds everything a negotiator may know. The one place that decides it | `event_records`, `thread_records` |
-| `offers.py` | Pure rules on a move, each refusal naming its policy section | |
-| `negotiations.py` | Router for people: start a negotiation, try again | `event_clock`, `agent_service` |
-| `agent_api.py` | Router for the agents, all behind `AgentKey` | `negotiation_input`, `offers`, `delivery` |
+| `offers.py` | Pure rules on an offer, ours or a supplier's, each refusal naming its policy section | `refusal` |
+| `refusal.py` | A reason and its policy section. Moved out of `eligibility.py`, now that offers need it too | |
+| `moves.py` | Checks, records and carries out a move, once | `offers`, `tables` |
+| `event_lock.py` | Holds an event, so that changes to it happen one at a time | `tables` |
+| `negotiations.py` | Router for people: start a negotiation, try again | `agent_service` |
+| `agent_api.py` | Router for the agents, all behind the key | `negotiation_input`, `moves`, `delivery` |
 | `agent_service.py` | `resume_thread`, the one way to the agents | `runtime_calls` |
 
 `clock.py` gains the pure function for simulated time. `rfqs.py` gains the 14-day rule (`POL-3.4`), and `events.py` the operation that changes the speed. `threads.py` keeps opening threads and sending a message again, which now shows only for one that hasn't arrived, since the heartbeat handles the rest.
 
-**The agents' operations**
+**The agents' operations**, each naming its negotiation by the random id, so that an old checkpoint can't act on a new negotiation after a reseed:
 
 | Operation | Does |
 |---|---|
 | `get_negotiation` | Returns the negotiator's input |
-| `make_move` | Records a counteroffer, final offer or walk-away with its reason. Refuses one that breaks a rule with a 422, and records the refusal |
-| `record_stop` | Marks a thread as needing the manager, with the reason |
+| `make_move` | Records a counteroffer, final offer or walk-away with its reason. Refuses one that breaks a rule with a 422, records the refusal, and stops the negotiation at the second in a row |
+| `record_stop` | Stops a negotiation that can't carry on, such as when the model fails |
 | `record_model_call` | Records a call's model, tokens and cost, once for each call id |
 
 **The tables**
 
 - `events`: the clock's two times and its speed
-- `threads`: the round, the negotiation's id, who started it, and why it stopped. New statuses: `negotiating`, `final_offer`, `walk_away` and `needs_manager`
+- `threads`: the negotiation's id, who started it, and why it stopped. An index allows one running negotiation on an event. New statuses: `negotiating`, `final_offer`, `walk_away` and `needs_manager`
 - `messages`: the round, unique with the thread and sender, and the real time of our last try to deliver it. A supplier's reply counts as not delivered until the event's clock reaches it
 - `moves` (new): each decision with its reason, offer and any refusal, unique by thread, round and attempt
 - `model_calls` (new): model, tokens and cost, by thread
@@ -141,7 +144,7 @@ New modules:
 ### `supplier_sim/`
 
 - `concession.py`: the price for each round, from the persona's `concession_curve`. The opening quote is round 1.
-- `scripted.py`: agrees to our price when it is at least as good as its next price, and otherwise asks that next price. It keeps its own lead time and delivery terms, and accepts our payment days up to 15 beyond its usual ones.
+- `scripted.py`: agrees to our price when it is at least as good as its next price, and otherwise asks that next price. Offered more than it last asked, it takes it. It keeps its own lead time and delivery terms, and accepts our payment days up to 15 beyond its usual ones.
 - `timing.py` (new): 4 to 72 simulated hours, worked out from the supplier and round, so a run can be repeated.
 
 ### `dashboard/`
@@ -188,15 +191,15 @@ The event clock, replies held until due, the heartbeat, the 14-day rule, and the
 
 The Sim's answers to counteroffers, the new records, the agents' operations and the rules on every move. No agent yet: tests play its part.
 
-- [ ] For every supplier and product, a test shows the Sim's prices never rise from round to round and never go below its lowest price
-- [ ] The Sim agrees to a price at least as good as its next one, and answers between 4 and 72 simulated hours later
-- [ ] A move is refused, with its reason and policy section, when it is above the walk-away price, below the floor, outside the terms, after round 6, to a blocked supplier or on a thread that isn't the negotiator's turn
-- [ ] A final offer above the walk-away price is refused
-- [ ] The same move sent twice gives the same answer, with one record and one message
-- [ ] The agents' operations refuse a missing or wrong key and a signed-in user, and people's operations refuse the key
-- [ ] A test of `negotiation_input` finds no other supplier's name, message or price, and no budget
-- [ ] A test plays a whole negotiation through the API to round 6
-- [ ] `npm run check` passes
+- [x] For every supplier and product, a test shows the Sim's prices never rise from round to round and never go below its lowest price
+- [x] The Sim agrees to a price at least as good as its next one, and answers between 4 and 72 simulated hours later
+- [x] A move is refused, with its reason and policy section, when it is above the walk-away price, below the floor, outside the terms, after round 6, to a blocked supplier or on a thread that isn't the negotiator's turn
+- [x] A final offer above the walk-away price is refused
+- [x] The same move sent twice gives the same answer, with one record and one message
+- [x] The agents' operations refuse a missing or wrong key and a signed-in user, and people's operations refuse the key
+- [x] A test of `negotiation_input` finds no other supplier's name, message or price, and no budget
+- [x] A test plays a whole negotiation through the API to round 6
+- [x] `npm run check` passes
 
 ### Phase 3: the negotiator
 

@@ -12,11 +12,12 @@ CURRENCY = "USD"
 
 
 class Persona(BaseModel):
-    """What the Sim needs to open a negotiation as one supplier."""
+    """What the Sim needs to negotiate as one supplier."""
 
     supplier_id: str
     opening_markup_pct: Decimal
     reservation_prices_usd: dict[str, Decimal]
+    concession_curve: list[Decimal]
 
 
 def persona(supplier_id: str) -> Persona:

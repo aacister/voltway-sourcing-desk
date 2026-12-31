@@ -27,7 +27,7 @@ ON_ITS_WAY = and_(messages.c.sender == Sender.SUPPLIER, messages.c.delivered.is_
 
 
 class Offer(BaseModel):
-    """What a supplier offers, beside the text that says it."""
+    """What one side offers, beside the text that says it."""
 
     unit_price: Decimal
     currency: str
@@ -76,7 +76,7 @@ def threads_of(connection: Connection, event_id: str) -> list[Thread]:
 
 
 def offer_columns(offer: Offer) -> dict[str, Any]:
-    """Return an offer as values for the messages table."""
+    """Return an offer as values for a table that holds offers."""
     return {OFFER_PREFIX + name: value for name, value in offer}
 
 
@@ -90,13 +90,13 @@ def _messages_by_thread(connection: Connection, event_id: str) -> dict[int, list
     )
     written = defaultdict(list)
     for row in connection.execute(query).mappings():
-        message = Message.model_validate({**row, "offer": _offer_in(row)})
+        message = Message.model_validate({**row, "offer": offer_in(row)})
         written[row["thread_id"]].append(message)
     return written
 
 
-def _offer_in(row: RowMapping) -> dict[str, Any] | None:
-    """Return the offer in a message's row, or None."""
+def offer_in(row: RowMapping) -> dict[str, Any] | None:
+    """Return the offer in a row, or None."""
     if row["offer_unit_price"] is None:
         return None
     return {name: row[OFFER_PREFIX + name] for name in Offer.model_fields}

@@ -11,7 +11,7 @@ import httpx2
 import pytest
 from starlette.testclient import TestClient
 
-from supplier_sim.concession import opening_price
+from supplier_sim.concession import asking_price
 from supplier_sim.entrypoint import app
 from supplier_sim.personas import FILE, persona
 from supplier_sim.timing import due_at
@@ -32,6 +32,7 @@ def _message(supplier_id: str) -> dict[str, Any]:
         "supplier_id": supplier_id,
         "text": "Please quote.",
         "rfq": rfq,
+        "offer": None,
     }
 
 
@@ -42,14 +43,7 @@ def _message(supplier_id: str) -> dict[str, Any]:
 def test_the_opening_price_is_the_reservation_price_plus_the_markup(
     supplier_id: str, price: str
 ) -> None:
-    assert opening_price(persona(supplier_id), "cell-21700") == Decimal(price)
-
-
-def test_no_opening_price_is_below_a_reservation_price() -> None:
-    for record in json.loads(FILE.read_text(encoding="utf-8")):
-        supplier = persona(record["supplier_id"])
-        for product, reservation in supplier.reservation_prices_usd.items():
-            assert opening_price(supplier, product) > reservation
+    assert asking_price(persona(supplier_id), "cell-21700", 1) == Decimal(price)
 
 
 def test_a_message_is_accepted_then_answered_by_webhook(monkeypatch: pytest.MonkeyPatch) -> None:

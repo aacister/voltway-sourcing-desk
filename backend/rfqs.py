@@ -16,13 +16,13 @@ from backend.dependencies import (
 from backend.eligibility import (
     WHO_QUALIFIES,
     Need,
-    Refusal,
     needs_risk_reason,
     number_refusals,
     refusals,
 )
 from backend.event_clock import start_clock
 from backend.event_records import Event
+from backend.refusal import Refusal
 from backend.rfq_message import rfq_for_suppliers
 from backend.statuses import EventStatus
 from backend.supplier_records import Supplier, find_supplier, suppliers_in
@@ -103,30 +103,30 @@ def _check_deadline(event: Event) -> None:
     days = (event.rfq.quote_deadline - event.clock.time.date()).days
     if days < MIN_DAYS_TO_QUOTE:
         reason = f"Suppliers need at least {MIN_DAYS_TO_QUOTE} days to quote, and have {days}"
-        raise _refused(reason, SAME_FOR_ALL)
+        raise _refused(Refusal(SAME_FOR_ALL, reason))
 
 
 def _check_number(invitations: list[Invitation]) -> None:
     """Refuse too few, too many or repeated suppliers."""
     for refusal in number_refusals([invitation.supplier_id for invitation in invitations]):
-        raise _refused(refusal.reason, refusal.section)
+        raise _refused(refusal)
 
 
 def _check_invitation(connection: Connection, invitation: Invitation, need: Need) -> None:
     """Refuse a supplier that doesn't qualify, or a high-risk one invited with no reason."""
     supplier = find_supplier(connection, invitation.supplier_id)
     if supplier is None:
-        raise _refused(f"There is no supplier {invitation.supplier_id}", WHO_QUALIFIES)
+        raise _refused(Refusal(WHO_QUALIFIES, f"There is no supplier {invitation.supplier_id}"))
     for refusal in refusals(supplier, need):
-        raise _refused(f"{supplier.name}: {refusal.reason}", refusal.section)
+        raise _refused(Refusal(refusal.section, f"{supplier.name}: {refusal.reason}"))
     if needs_risk_reason(supplier) and not invitation.risk_reason:
         reason = f"{supplier.name}: Inviting a high-risk supplier needs a reason"
-        raise _refused(reason, WHO_QUALIFIES)
+        raise _refused(Refusal(WHO_QUALIFIES, reason))
 
 
-def _refused(reason: str, section: str) -> HTTPException:
+def _refused(refusal: Refusal) -> HTTPException:
     """Return the answer to an approval that breaks a policy section."""
-    return HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, f"{reason} ({section}).")
+    return HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, str(refusal))
 
 
 def _start_negotiating(connection: Connection, event_id: str) -> None:

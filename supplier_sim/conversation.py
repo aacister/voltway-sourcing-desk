@@ -14,8 +14,19 @@ class Rfq(BaseModel):
     quantity: int
 
 
+class Offer(BaseModel):
+    """What one side offers, beside the text that says it."""
+
+    unit_price: Decimal
+    currency: str
+    quantity: int
+    incoterm: str
+    lead_time_days: int
+    payment_terms_days: int
+
+
 class DeliverMessage(BaseModel):
-    """A message from Voltway to one supplier."""
+    """A message from Voltway to one supplier. An RFQ carries no offer."""
 
     operation: Literal["deliver_message"]
     thread_id: int
@@ -24,17 +35,7 @@ class DeliverMessage(BaseModel):
     supplier_id: str
     text: str
     rfq: Rfq
-
-
-class Offer(BaseModel):
-    """What the supplier offers, beside the text that says it."""
-
-    unit_price: Decimal
-    currency: str
-    quantity: int
-    incoterm: str
-    lead_time_days: int
-    payment_terms_days: int
+    offer: Offer | None
 
 
 class Reply(BaseModel):

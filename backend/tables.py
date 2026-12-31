@@ -12,6 +12,7 @@ from sqlalchemy import (
     DateTime,
     Dialect,
     ForeignKey,
+    Index,
     Integer,
     MetaData,
     Numeric,
@@ -20,10 +21,12 @@ from sqlalchemy import (
     Text,
     TypeDecorator,
     UniqueConstraint,
+    and_,
 )
 from sqlalchemy.types import TypeEngine
 
 from backend.database import SCHEMA, SQLITE
+from backend.statuses import RUNNING
 
 
 class Exact(TypeDecorator[Decimal]):
@@ -161,8 +164,33 @@ threads = Table(
     Column("supplier_id", ForeignKey(suppliers.c.id), nullable=False),
     Column("status", String, nullable=False),
     Column("risk_reason", Text),
+    Column("negotiation_id", String, unique=True),  # Empty until a negotiation starts
+    Column("started_by", ForeignKey(users.c.id)),
+    Column("stop_reason", Text),
     UniqueConstraint("event_id", "supplier_id"),
 )
+
+_runs = and_(threads.c.negotiation_id.is_not(None), threads.c.status.in_(RUNNING))
+Index(
+    "one_running_negotiation",
+    threads.c.event_id,
+    unique=True,
+    postgresql_where=_runs,
+    sqlite_where=_runs,
+)
+
+
+def _offer_columns() -> list[Column[Any]]:
+    """Return the columns that hold an offer."""
+    return [
+        Column("offer_unit_price", Exact),
+        Column("offer_currency", String),
+        Column("offer_quantity", Integer),
+        Column("offer_incoterm", String),
+        Column("offer_lead_time_days", Integer),
+        Column("offer_payment_terms_days", Integer),
+    ]
+
 
 # A supplier's reply isn't delivered until the event's clock reaches the time it was sent.
 messages = Table(
@@ -176,11 +204,33 @@ messages = Table(
     Column("sent_at", UtcTime, nullable=False),
     Column("tried_at", UtcTime),  # Real time of our last try to deliver it
     Column("delivered", Boolean, nullable=False),
-    Column("offer_unit_price", Exact),
-    Column("offer_currency", String),
-    Column("offer_quantity", Integer),
-    Column("offer_incoterm", String),
-    Column("offer_lead_time_days", Integer),
-    Column("offer_payment_terms_days", Integer),
+    *_offer_columns(),
     UniqueConstraint("thread_id", "round", "sender"),
+)
+
+# What a negotiator decided after each round's answer, and any refusal, after which it tries again.
+moves = Table(
+    "moves",
+    metadata,
+    Column("id", Integer, primary_key=True),
+    Column("thread_id", ForeignKey(threads.c.id), nullable=False),
+    Column("round", Integer, nullable=False),
+    Column("attempt", Integer, nullable=False),
+    Column("kind", String, nullable=False),
+    Column("reason", Text, nullable=False),
+    Column("refusal", Text),
+    Column("decided_at", UtcTime, nullable=False),
+    *_offer_columns(),
+    UniqueConstraint("thread_id", "round", "attempt"),
+)
+
+model_calls = Table(
+    "model_calls",
+    metadata,
+    Column("id", String, primary_key=True),
+    Column("thread_id", ForeignKey(threads.c.id), nullable=False, index=True),
+    Column("model", String, nullable=False),
+    Column("input_tokens", Integer, nullable=False),
+    Column("output_tokens", Integer, nullable=False),
+    Column("cost_usd", Exact, nullable=False),
 )

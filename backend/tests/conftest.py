@@ -13,6 +13,7 @@ from backend.database import create_database
 from backend.dependencies import get_engine
 from backend.main import app
 from backend.seed import rebuild
+from backend.tests.negotiating import AGENT_KEY
 from backend.tests.real_time import RealTime
 from backend.tests.sign_in import PROJECT, published_keys
 from backend.tests.supplier_sim import SECRET, SimStandIn
@@ -45,6 +46,7 @@ def client(seeded: Engine, monkeypatch: pytest.MonkeyPatch) -> Iterator[TestClie
     """Return a client of the app, with a seeded database and a stand-in for Supabase's keys."""
     monkeypatch.setenv("VITE_SUPABASE_URL", PROJECT)
     monkeypatch.setenv("SUPPLIER_WEBHOOK_SECRET", SECRET)
+    monkeypatch.setenv("SOURCING_API_KEY", AGENT_KEY)
     monkeypatch.setattr(jwt.PyJWKClient, "fetch_data", lambda _: published_keys())
     app.dependency_overrides[get_engine] = lambda: seeded
     yield TestClient(app)

@@ -6,6 +6,7 @@ from pydantic import BaseModel
 from sqlalchemy import Connection, func, select, update
 
 from backend.clock import SavedClock, Speed, now, simulated_time
+from backend.event_lock import lock_event
 from backend.tables import events, messages, threads
 from backend.thread_records import ON_ITS_WAY
 
@@ -33,14 +34,12 @@ def settle_clock(connection: Connection, event_id: str) -> datetime:
 
     Holds the event until the transaction ends, so that such changes happen one at a time.
     """
-    this_event = events.c.id == event_id
-    held = select(events.c.clock_saved_at).where(this_event).with_for_update()
-    is_running = connection.execute(held).scalar_one() is not None
+    lock_event(connection, event_id)
     real_time = now()  # Read once, so that no time is lost between working it out and saving it
     time = _clock_at(connection, event_id, real_time).time
-    if is_running:
-        saved = update(events).where(this_event).values(clock_time=time, clock_saved_at=real_time)
-        connection.execute(saved)
+    is_running = (events.c.id == event_id, events.c.clock_saved_at.is_not(None))
+    saved = {"clock_time": time, "clock_saved_at": real_time}
+    connection.execute(update(events).where(*is_running).values(saved))
     return time
 
 

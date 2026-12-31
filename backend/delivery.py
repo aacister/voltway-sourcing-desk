@@ -12,7 +12,7 @@ from backend.runtime_calls import Unreachable
 from backend.statuses import SupplierStatus
 from backend.supplier_service import SupplierMessage, deliver_message
 from backend.tables import messages, suppliers, threads
-from backend.thread_records import Sender
+from backend.thread_records import Sender, offer_in
 
 RETRY_AFTER = timedelta(seconds=30)  # Real time. The Sim answers at once, with a time it is due
 
@@ -72,4 +72,4 @@ def _message(connection: Connection, message_id: int) -> SupplierMessage:
     query = select(messages, threads.c.event_id, threads.c.supplier_id).join(threads)
     sent = connection.execute(query.where(messages.c.id == message_id)).mappings().one()
     rfq = rfq_for_suppliers(find_rfq(connection, sent["event_id"]))
-    return SupplierMessage.model_validate({**sent, "rfq": rfq})
+    return SupplierMessage.model_validate({**sent, "rfq": rfq, "offer": offer_in(sent)})

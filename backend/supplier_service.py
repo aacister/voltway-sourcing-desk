@@ -7,6 +7,7 @@ from pydantic import BaseModel
 
 from backend.rfq_message import RfqForSuppliers
 from backend.runtime_calls import invoke
+from backend.thread_records import Offer
 
 LOCAL_ADDRESS = "http://127.0.0.1:8082"
 
@@ -20,6 +21,7 @@ class SupplierMessage(BaseModel):
     supplier_id: str
     text: str
     rfq: RfqForSuppliers
+    offer: Offer | None
 
 
 def deliver_message(message: SupplierMessage) -> None:
