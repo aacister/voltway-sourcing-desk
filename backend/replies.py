@@ -84,7 +84,9 @@ def release_due(connection: Connection, event_id: str) -> None:
             (threads.c.negotiation_id.is_(None), ThreadStatus.QUOTED),
             else_=ThreadStatus.NEGOTIATING,
         )
-        connection.execute(update(threads).where(threads.c.id == thread_id).values(status=turn))
+        connection.execute(
+            update(threads).where(threads.c.id == thread_id).values(status=turn, asked_at=None)
+        )
 
 
 def _message_answered(connection: Connection, reply: Reply) -> int:

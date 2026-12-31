@@ -11,8 +11,9 @@ from backend import heartbeat
 from backend.heartbeat import beat, beating
 from backend.tables import suppliers
 from backend.tests.approvals import THREE_CELL_SUPPLIERS, approve, event
+from backend.tests.apps import AppStandIn
 from backend.tests.real_time import RealTime
-from backend.tests.supplier_sim import SimStandIn, answer, answer_all
+from backend.tests.supplier_sim import answer, answer_all
 
 
 def _statuses(client: TestClient) -> set[str]:
@@ -21,7 +22,7 @@ def _statuses(client: TestClient) -> set[str]:
 
 
 def test_a_reply_is_unseen_until_it_is_due(
-    client: TestClient, sim: SimStandIn, seeded: Engine, real_time: RealTime
+    client: TestClient, sim: AppStandIn, seeded: Engine, real_time: RealTime
 ) -> None:
     approve(client, THREE_CELL_SUPPLIERS)
     answer(client, sim.received[0], "2027-01-12T09:00:00Z", unit_price="3.01")
@@ -38,7 +39,7 @@ def test_a_reply_is_unseen_until_it_is_due(
 
 
 def test_replies_that_fell_due_while_switched_off_all_arrive(
-    client: TestClient, sim: SimStandIn, seeded: Engine, real_time: RealTime
+    client: TestClient, sim: AppStandIn, seeded: Engine, real_time: RealTime
 ) -> None:
     approve(client, THREE_CELL_SUPPLIERS)
     due = ["2027-01-12T09:00:00Z", "2027-01-13T09:00:00Z", "2027-01-14T09:00:00Z"]
@@ -55,7 +56,7 @@ def test_replies_that_fell_due_while_switched_off_all_arrive(
 
 
 def test_a_beat_stops_trying_once_the_sim_is_unreachable(
-    client: TestClient, sim: SimStandIn, seeded: Engine, real_time: RealTime
+    client: TestClient, sim: AppStandIn, seeded: Engine, real_time: RealTime
 ) -> None:
     sim.stopped = True
     approve(client, THREE_CELL_SUPPLIERS)
@@ -66,7 +67,7 @@ def test_a_beat_stops_trying_once_the_sim_is_unreachable(
 
 
 def test_a_message_without_a_reply_is_delivered_again(
-    client: TestClient, sim: SimStandIn, seeded: Engine, real_time: RealTime
+    client: TestClient, sim: AppStandIn, seeded: Engine, real_time: RealTime
 ) -> None:
     sim.stopped = True
     approve(client, THREE_CELL_SUPPLIERS)
@@ -87,7 +88,7 @@ def test_a_message_without_a_reply_is_delivered_again(
 
 
 def test_a_supplier_blocked_since_is_not_sent_it_again(
-    client: TestClient, sim: SimStandIn, seeded: Engine, real_time: RealTime
+    client: TestClient, sim: AppStandIn, seeded: Engine, real_time: RealTime
 ) -> None:
     approve(client, THREE_CELL_SUPPLIERS)
     with seeded.begin() as connection:
@@ -118,7 +119,7 @@ def test_a_failed_beat_is_not_the_last(
 
 
 def test_the_app_beats_while_it_runs(
-    client: TestClient, sim: SimStandIn, monkeypatch: pytest.MonkeyPatch, seeded: Engine
+    client: TestClient, sim: AppStandIn, monkeypatch: pytest.MonkeyPatch, seeded: Engine
 ) -> None:
     monkeypatch.setattr("backend.main.get_engine", lambda: seeded)
     monkeypatch.setattr(heartbeat, "SECONDS", 0.01)

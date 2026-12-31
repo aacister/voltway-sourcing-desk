@@ -31,6 +31,7 @@ class Negotiation(NamedTuple):
 class Stop(BaseModel):
     """Why a negotiation can't carry on by itself."""
 
+    round: int
     reason: str
 
 
@@ -90,8 +91,9 @@ def make_move(
 
 @router.post("/stop", operation_id="record_stop", status_code=status.HTTP_204_NO_CONTENT)
 def record_stop(stop: Stop, negotiation: RequestedNegotiation, database: Database) -> None:
-    """Stop a negotiation until the category manager lets it carry on."""
-    moves.stop(database, negotiation.thread.id, stop.reason)
+    """Stop a negotiation until the category manager lets it carry on, unless it has moved on."""
+    if stop.round == negotiation.thread.messages[-1].round:
+        moves.stop(database, negotiation.thread.id, stop.reason)
 
 
 @router.post(

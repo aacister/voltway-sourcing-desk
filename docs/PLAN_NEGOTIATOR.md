@@ -42,13 +42,13 @@ This is the first stage that calls a model. Tests never do. Phase 5 makes a few 
 ### The negotiation graph
 
 ```
-START → respond → make_move ─┬─ counteroffer sent ──► wait_for_reply (interrupt) ──► respond
-                             ├─ refused once ───────► respond, with the reason
-                             ├─ refused twice ──────► wait_for_manager (interrupt) ► respond
-                             └─ final offer or walk away ► END
+START → respond → record_call → make_move ─┬─ counteroffer sent ──► wait_for_reply (interrupt) ──► respond
+                                           ├─ refused once ───────► respond, with the reason
+                                           ├─ refused twice ──────► wait_for_manager (interrupt) ► respond
+                                           └─ final offer or walk away ► END
 ```
 
-`respond` only decides and `make_move` only sends, so a decision is saved before anything leaves. Code chooses every edge.
+`respond` only decides, so the model's answer is saved before its cost is recorded or anything leaves. After an answer that isn't a move, `record_call` goes back to `respond`, and after the third in a row, or when the model can't be reached, the negotiation stops for the manager. Code chooses every edge.
 
 ### Surviving a restart
 
@@ -56,7 +56,7 @@ LangGraph runs a node again if the process died inside it. I confirmed this by k
 
 | If everything stops | What happens on restart |
 |---|---|
-| While the model is thinking | The model is asked again. Nothing had been sent |
+| While the model is thinking | The model is asked again. Nothing had been sent. The first call's cost, if OpenRouter charged for it, shows only in OpenRouter |
 | After the decision, before it is sent | The saved decision is sent |
 | After it is sent, before the graph saves that | It is sent again with the same round and attempt. The backend finds its record of it and returns the first result |
 | While waiting for the supplier | The reply is held in the database, and released when it is due |
@@ -69,7 +69,9 @@ One loop in the backend, `heartbeat.py`, does all the catching up. Each second i
 - delivers again any message with no reply after 30 real seconds
 - asks the agents to work on any thread that is the negotiator's turn, again every 10 real seconds until they have moved
 
-The agents make a repeated request harmless. They ignore one for a negotiation they are already working on, and they resume a wait only with the reply to the round it is waiting for. The same test showed why that matters: LangGraph accepts a second resume, and would treat it as the next round's answer.
+The agents make a repeated request harmless. They ignore one for a negotiation they are already working on, and they first check that it is the negotiator's turn, and resume a wait only with the reply to the round it is waiting for. The same test showed why that matters: LangGraph accepts a second resume, and would treat it as the next round's answer.
+
+Two copies of the agents may overlap for a moment, as when a new version starts. Only one move for each attempt counts, and the backend, not the checkpoint, says which round it is, so the other copy's checkpoint can't hold the negotiation up.
 
 ### Simulated time
 
@@ -92,7 +94,8 @@ New modules:
 | Module | Its job | Uses |
 |---|---|---|
 | `event_clock.py` | Reads and moves an event's saved clock, and changes its speed | `clock`, `tables`, `thread_records` |
-| `heartbeat.py` | The loop above. `beat(engine)` is one pass, which tests call directly | `replies`, `delivery`, `agent_service` |
+| `heartbeat.py` | The loop above. `beat(engine)` is one pass, which tests call directly | `replies`, `delivery`, `turns` |
+| `turns.py` | Finds the threads that are the negotiator's turn, and asks the agents to work on them | `agent_service` |
 | `delivery.py` | Delivers messages to suppliers, and finds those to deliver again. Moved out of `threads.py` | `supplier_service` |
 | `replies.py` | Router: the supplier's webhook. Holds each reply and releases it when due. Moved out of `threads.py` | `webhook`, `event_clock` |
 | `api_key.py` | The dependency that checks `X-API-Key` with `secrets.compare_digest` | |
@@ -101,7 +104,7 @@ New modules:
 | `refusal.py` | A reason and its policy section. Moved out of `eligibility.py`, now that offers need it too | |
 | `moves.py` | Checks, records and carries out a move, once | `offers`, `tables` |
 | `event_lock.py` | Holds an event, so that changes to it happen one at a time | `tables` |
-| `negotiations.py` | Router for people: start a negotiation, try again | `agent_service` |
+| `negotiations.py` | Router for people: start a negotiation, try again. The heartbeat then asks the agents | `tables` |
 | `agent_api.py` | Router for the agents, all behind the key | `negotiation_input`, `moves`, `delivery` |
 | `agent_service.py` | `resume_thread`, the one way to the agents | `runtime_calls` |
 
@@ -113,13 +116,13 @@ New modules:
 |---|---|
 | `get_negotiation` | Returns the negotiator's input |
 | `make_move` | Records a counteroffer, final offer or walk-away with its reason. Refuses one that breaks a rule with a 422, records the refusal, and stops the negotiation at the second in a row |
-| `record_stop` | Stops a negotiation that can't carry on, such as when the model fails |
+| `record_stop` | Stops a negotiation that can't carry on in a round, such as when the model fails |
 | `record_model_call` | Records a call's model, tokens and cost, once for each call id |
 
 **The tables**
 
 - `events`: the clock's two times and its speed
-- `threads`: the negotiation's id, who started it, and why it stopped. An index allows one running negotiation on an event. New statuses: `negotiating`, `final_offer`, `walk_away` and `needs_manager`
+- `threads`: the negotiation's id, who started it, why it stopped, and when the agents were last asked to work on it. An index allows one running negotiation on an event. New statuses: `negotiating`, `final_offer`, `walk_away` and `needs_manager`
 - `messages`: the round, unique with the thread and sender, and the real time of our last try to deliver it. A supplier's reply counts as not delivered until the event's clock reaches it
 - `moves` (new): each decision with its reason, offer and any refusal, unique by thread, round and attempt
 - `model_calls` (new): model, tokens and cost, by thread
@@ -132,7 +135,7 @@ New modules:
 | `work.py` | Starts, continues or resumes one negotiation from its checkpoint. Records a stop if the work fails | `negotiation`, `checkpoints`, `api`, `tracing` |
 | `negotiation.py` | The graph above: its state, nodes and edges | `negotiator`, `api` |
 | `negotiator.py` | The role: its instructions, its Structured Output, and the message built from its input | `models` |
-| `models.py` | OpenRouter's address, the negotiator's model and `MODEL_NAME` | |
+| `models.py` | OpenRouter's address, the negotiator's model and `MODEL_NAME`, and what each call used | |
 | `api.py`, `connection.py` | The backend's agent operations, on one client with the key | |
 | `checkpoints.py` | `PostgresSaver` on a pool of 4, or `SqliteSaver` when `DATABASE_URL` is blank | |
 | `tracing.py` | Langfuse's callback, one session for each event. Off when its keys aren't set | |
@@ -140,6 +143,8 @@ New modules:
 **What the model returns:** a move (counteroffer, final offer or walk away), a private reason and, for a counteroffer, the message text, unit price, payment days, lead time and delivery terms. Code adds the quantity and currency, which can't change.
 
 **The state** holds the thread, the round, the last decision, the refusals in a row and the attempt number. The conversation is read from the backend at each round, so there is one copy of it.
+
+**Tests of the parts together** are in `tests/`: the real graph, backend and Supplier Sim, with a stand-in for OpenRouter. `agents/tests/` never imports the backend.
 
 ### `supplier_sim/`
 
@@ -205,16 +210,16 @@ The Sim's answers to counteroffers, the new records, the agents' operations and 
 
 The `agents/` folder, with a stub model in every test.
 
-- [ ] With a stub model, a negotiation runs 4 rounds to a final offer within the walk-away price
-- [ ] On `evt-006`, a negotiation ends in a recommendation to walk away by round 6
-- [ ] A test stops the work at each point in the table under "Surviving a restart" and continues with a new graph on the same checkpoints. Each time it finishes with one message per round and none missing
-- [ ] A second request to resume, or one for the wrong round, changes nothing
-- [ ] A refused move goes back to the model with the reason, and a second in a row stops the negotiation. **Try again** continues it
-- [ ] A model that fails 3 times stops the negotiation with a plain reason
-- [ ] The message to the model holds the supplier's text as marked data, never in the instructions, and no budget
-- [ ] Each model call's tokens and exact cost are recorded
-- [ ] Nothing in `agents/` imports `supplier_sim/` or `backend/`, and the `runtime` group imports alone
-- [ ] `npm run check` passes
+- [x] With a stub model, a negotiation runs 4 rounds to a final offer within the walk-away price
+- [x] On `evt-006`, a negotiation ends in a recommendation to walk away by round 6
+- [x] A test stops the work at each point in the table under "Surviving a restart" and continues with a new graph on the same checkpoints. Each time it finishes with one message per round and none missing
+- [x] A second request to resume, or one for the wrong round, changes nothing
+- [x] A refused move goes back to the model with the reason, and a second in a row stops the negotiation. **Try again** continues it
+- [x] A model that fails 3 times stops the negotiation with a plain reason
+- [x] The message to the model holds the supplier's text as marked data, never in the instructions, and no budget
+- [x] Each model call's tokens and exact cost are recorded
+- [x] Nothing in `agents/` imports `supplier_sim/` or `backend/`, and the `runtime` group imports alone
+- [x] `npm run check` passes
 
 ### Phase 4: the page
 

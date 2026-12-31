@@ -167,6 +167,7 @@ threads = Table(
     Column("negotiation_id", String, unique=True),  # Empty until a negotiation starts
     Column("started_by", ForeignKey(users.c.id)),
     Column("stop_reason", Text),
+    Column("asked_at", UtcTime),  # Real time. Empty when the agents haven't heard of this turn
     UniqueConstraint("event_id", "supplier_id"),
 )
 

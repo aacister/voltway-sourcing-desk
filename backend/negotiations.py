@@ -55,7 +55,7 @@ def _hand_over(
     handed_over = (
         update(threads)
         .where(threads.c.id == thread_id, threads.c.status == expected)
-        .values(status=ThreadStatus.NEGOTIATING, **changes)
+        .values(status=ThreadStatus.NEGOTIATING, asked_at=None, **changes)
     )
     try:
         is_ready = connection.execute(handed_over).rowcount == 1

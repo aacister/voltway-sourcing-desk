@@ -191,7 +191,7 @@ All models run through OpenRouter. This is a starting point; the evaluations con
 
   Optionally, it also holds `MODEL_NAME`, `SIM_MODE`, `SOURCING_GATEWAY_URL` and `SOURCING_MEMORY_ID`.
 
-  The end-to-end tests set `SOURCING_API` and `SUPPLIER_SIM_URL` to reach the parts on ports of their own, and `DASHBOARD_DIST` to serve a build of their own. On the laptop, the ports above are the defaults.
+  The end-to-end tests set `SOURCING_API`, `BUYER_AGENTS_URL` and `SUPPLIER_SIM_URL` to reach the parts on ports of their own, and `DASHBOARD_DIST` to serve a build of their own. On the laptop, the ports above are the defaults.
 
 ## Deployment
 

@@ -10,9 +10,10 @@ from sqlalchemy import Engine, update
 from backend.heartbeat import beat
 from backend.tables import rfqs
 from backend.tests.approvals import THREE_CELL_SUPPLIERS, approve, event
+from backend.tests.apps import AppStandIn
 from backend.tests.real_time import RealTime
 from backend.tests.sign_in import HELEN, MAYA, TOMAS, signed_in
-from backend.tests.supplier_sim import SimStandIn, answer_all
+from backend.tests.supplier_sim import answer_all
 
 OPENS = datetime.fromisoformat("2027-01-11T09:00:00Z")
 
@@ -43,7 +44,7 @@ def test_changing_the_speed_does_not_start_the_clock(
 
 
 def test_everything_sent_with_an_rfq_has_the_events_time(
-    client: TestClient, sim: SimStandIn, real_time: RealTime
+    client: TestClient, sim: AppStandIn, real_time: RealTime
 ) -> None:
     approve(client, THREE_CELL_SUPPLIERS)
     sent = event(client)
@@ -53,7 +54,7 @@ def test_everything_sent_with_an_rfq_has_the_events_time(
 
 
 def test_the_time_does_not_jump_when_the_speed_changes(
-    client: TestClient, sim: SimStandIn, real_time: RealTime
+    client: TestClient, sim: AppStandIn, real_time: RealTime
 ) -> None:
     approve(client, THREE_CELL_SUPPLIERS)
     answer_all(client, sim, "2027-01-18T09:00:00Z")
@@ -67,7 +68,7 @@ def test_the_time_does_not_jump_when_the_speed_changes(
 
 
 def test_saving_the_time_loses_none_of_it(
-    client: TestClient, sim: SimStandIn, seeded: Engine, real_time: RealTime
+    client: TestClient, sim: AppStandIn, seeded: Engine, real_time: RealTime
 ) -> None:
     approve(client, THREE_CELL_SUPPLIERS)
     started = real_time.time
@@ -90,7 +91,7 @@ def test_there_are_only_two_speeds(client: TestClient) -> None:
 
 
 def test_an_hour_switched_off_adds_an_hour_at_most(
-    client: TestClient, sim: SimStandIn, seeded: Engine, real_time: RealTime
+    client: TestClient, sim: AppStandIn, seeded: Engine, real_time: RealTime
 ) -> None:
     approve(client, THREE_CELL_SUPPLIERS)
     due = "2027-01-12T09:00:00Z"
@@ -105,7 +106,7 @@ def test_an_hour_switched_off_adds_an_hour_at_most(
 
 
 def test_suppliers_must_have_14_days_to_quote(
-    client: TestClient, sim: SimStandIn, seeded: Engine
+    client: TestClient, sim: AppStandIn, seeded: Engine
 ) -> None:
     with seeded.begin() as connection:
         deadline = date(2027, 1, 24)

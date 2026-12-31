@@ -9,6 +9,7 @@ from sqlalchemy import Engine
 
 from backend.delivery import claim_unanswered, deliver_all
 from backend.replies import events_with_replies, release_due
+from backend.turns import ask_agents, claim_turns
 
 SECONDS = 1
 
@@ -27,13 +28,16 @@ def beating(engine: Engine) -> Iterator[None]:
 
 
 def beat(engine: Engine) -> None:
-    """Let in the replies that are due, and deliver again what went unanswered."""
+    """Let in the replies that are due, deliver again what went unanswered, and ask the agents."""
     with engine.begin() as connection:
         waiting = events_with_replies(connection)
         unanswered = claim_unanswered(connection)
     for event_id in waiting:
         with engine.begin() as connection:
             release_due(connection, event_id)
+    with engine.begin() as connection:
+        turns = claim_turns(connection)
+    ask_agents(turns)
     deliver_all(engine, unanswered)
 
 

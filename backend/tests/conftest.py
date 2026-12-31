@@ -13,10 +13,11 @@ from backend.database import create_database
 from backend.dependencies import get_engine
 from backend.main import app
 from backend.seed import rebuild
+from backend.tests.apps import AppStandIn, AppStandIns
 from backend.tests.negotiating import AGENT_KEY
 from backend.tests.real_time import RealTime
 from backend.tests.sign_in import PROJECT, published_keys
-from backend.tests.supplier_sim import SECRET, SimStandIn
+from backend.tests.supplier_sim import SECRET
 
 
 @pytest.fixture
@@ -54,11 +55,23 @@ def client(seeded: Engine, monkeypatch: pytest.MonkeyPatch) -> Iterator[TestClie
 
 
 @pytest.fixture
-def sim(monkeypatch: pytest.MonkeyPatch) -> SimStandIn:
+def apps(monkeypatch: pytest.MonkeyPatch) -> AppStandIns:
+    """Return stand-ins for the apps that the backend sends work to."""
+    stand_ins = AppStandIns()
+    monkeypatch.setattr("backend.runtime_calls.httpx2.post", stand_ins.post)
+    return stand_ins
+
+
+@pytest.fixture
+def sim(apps: AppStandIns) -> AppStandIn:
     """Return a stand-in for the Supplier Sim that receives every message sent to it."""
-    stand_in = SimStandIn()
-    monkeypatch.setattr("backend.runtime_calls.httpx2.post", stand_in.post)
-    return stand_in
+    return apps.sim
+
+
+@pytest.fixture
+def agents(apps: AppStandIns) -> AppStandIn:
+    """Return a stand-in for the buyer agents that is told of every turn."""
+    return apps.agents
 
 
 @pytest.fixture

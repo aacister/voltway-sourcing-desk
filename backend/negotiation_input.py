@@ -14,6 +14,7 @@ from backend.offers import (
     PREFERRED_PAYMENT_DAYS,
 )
 from backend.rfq_message import RfqForSuppliers, rfq_for_suppliers
+from backend.statuses import ThreadStatus
 from backend.thread_records import Offer, Sender, Thread
 
 
@@ -48,7 +49,9 @@ class NegotiationInput(BaseModel):
 
     event_id: str
     supplier_name: str
+    is_negotiators_turn: bool
     today: date
+    round: int  # The one the supplier has answered
     last_round: int = LAST_ROUND
     rfq: RfqForSuppliers
     targets: Targets
@@ -61,7 +64,9 @@ def negotiation_input(event: Event, thread: Thread) -> NegotiationInput:
     return NegotiationInput(
         event_id=event.id,
         supplier_name=thread.supplier_name,
+        is_negotiators_turn=thread.status == ThreadStatus.NEGOTIATING,
         today=event.clock.time.date(),
+        round=thread.messages[-1].round,
         rfq=rfq_for_suppliers(event.rfq),
         targets=Targets(
             target_unit_price=event.target_unit_price_usd,

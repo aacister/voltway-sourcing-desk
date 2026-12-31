@@ -13,6 +13,7 @@ from backend.heartbeat import beat
 from backend.main import app
 from backend.tables import suppliers, threads
 from backend.tests.approvals import THREE_CELL_SUPPLIERS, approve, event
+from backend.tests.apps import AppStandIn
 from backend.tests.negotiating import (
     AGENT_KEY,
     FINAL_OFFER,
@@ -26,19 +27,19 @@ from backend.tests.negotiating import (
 )
 from backend.tests.real_time import RealTime
 from backend.tests.sign_in import HELEN, TOMAS, signed_in
-from backend.tests.supplier_sim import SimStandIn, answer
+from backend.tests.supplier_sim import answer
 
 AGENT_PATHS = "/api/agent/"
 
 
-def test_a_negotiation_needs_a_quote(client: TestClient, sim: SimStandIn) -> None:
+def test_a_negotiation_needs_a_quote(client: TestClient, sim: AppStandIn) -> None:
     approve(client, THREE_CELL_SUPPLIERS)
     assert start(client).status_code == 409
 
 
 @pytest.mark.parametrize("email", [TOMAS, HELEN])
 def test_only_the_category_manager_starts_one(
-    client: TestClient, sim: SimStandIn, seeded: Engine, real_time: RealTime, email: str
+    client: TestClient, sim: AppStandIn, seeded: Engine, real_time: RealTime, email: str
 ) -> None:
     quote_all(client, sim, seeded, real_time)
     assert start(client, email=email).status_code == 403
@@ -47,7 +48,7 @@ def test_only_the_category_manager_starts_one(
 
 
 def test_one_negotiation_runs_at_a_time(
-    client: TestClient, sim: SimStandIn, seeded: Engine, real_time: RealTime
+    client: TestClient, sim: AppStandIn, seeded: Engine, real_time: RealTime
 ) -> None:
     quote_all(client, sim, seeded, real_time)
     assert start(client).status_code == 204
@@ -58,11 +59,11 @@ def test_one_negotiation_runs_at_a_time(
 
 
 def test_a_blocked_supplier_is_not_negotiated_with(
-    client: TestClient, sim: SimStandIn, seeded: Engine, real_time: RealTime
+    client: TestClient, sim: AppStandIn, seeded: Engine, real_time: RealTime
 ) -> None:
     quote_all(client, sim, seeded, real_time)
     start(client)
-    Negotiator(client, seeded).tell("stop", {"reason": "The model failed."})
+    Negotiator(client, seeded).tell("stop", {"round": 1, "reason": "The model failed."})
     with seeded.begin() as connection:
         connection.execute(update(suppliers).values(status="blocked"))
     for refused in (try_again(client), start(client, "hanbit-energy")):
@@ -72,18 +73,18 @@ def test_a_blocked_supplier_is_not_negotiated_with(
 
 @pytest.mark.parametrize("email", [TOMAS, HELEN])
 def test_only_the_category_manager_tries_again(
-    client: TestClient, sim: SimStandIn, seeded: Engine, real_time: RealTime, email: str
+    client: TestClient, sim: AppStandIn, seeded: Engine, real_time: RealTime, email: str
 ) -> None:
     quote_all(client, sim, seeded, real_time)
     start(client)
-    Negotiator(client, seeded).tell("stop", {"reason": "The model failed."})
+    Negotiator(client, seeded).tell("stop", {"round": 1, "reason": "The model failed."})
     assert try_again(client, email=email).status_code == 403
     assert start(client, "hanbit-energy").status_code == 204
     assert try_again(client).status_code == 409
 
 
 def test_the_database_itself_allows_one_running_negotiation(
-    client: TestClient, sim: SimStandIn, seeded: Engine, real_time: RealTime
+    client: TestClient, sim: AppStandIn, seeded: Engine, real_time: RealTime
 ) -> None:
     quote_all(client, sim, seeded, real_time)
     both = update(threads).values(status="negotiating", negotiation_id=threads.c.supplier_id)
@@ -92,7 +93,7 @@ def test_the_database_itself_allows_one_running_negotiation(
 
 
 def test_a_negotiator_knows_nothing_of_other_suppliers_or_the_budget(
-    client: TestClient, sim: SimStandIn, seeded: Engine, real_time: RealTime
+    client: TestClient, sim: AppStandIn, seeded: Engine, real_time: RealTime
 ) -> None:
     approve(client, THREE_CELL_SUPPLIERS)
     prices = {"kestrel-cells": "3.01", "hanbit-energy": "3.28", "mizuho-ridge-cells": "3.42"}
@@ -142,7 +143,7 @@ def test_agents_and_people_cannot_stand_in_for_each_other(
 
 
 def test_a_whole_negotiation_runs_to_the_last_round(
-    client: TestClient, sim: SimStandIn, seeded: Engine, real_time: RealTime
+    client: TestClient, sim: AppStandIn, seeded: Engine, real_time: RealTime
 ) -> None:
     quote_all(client, sim, seeded, real_time)
     start(client)

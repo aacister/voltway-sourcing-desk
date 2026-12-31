@@ -8,6 +8,7 @@ from sqlalchemy import Engine, func, select, update
 
 from backend.heartbeat import beat
 from backend.tables import model_calls, moves, suppliers, threads
+from backend.tests.apps import AppStandIn
 from backend.tests.negotiating import (
     FINAL_OFFER,
     WALK_AWAY,
@@ -18,12 +19,12 @@ from backend.tests.negotiating import (
     try_again,
 )
 from backend.tests.real_time import RealTime
-from backend.tests.supplier_sim import SimStandIn, answer
+from backend.tests.supplier_sim import answer
 
 
 @pytest.fixture
 def negotiator(
-    client: TestClient, sim: SimStandIn, seeded: Engine, real_time: RealTime
+    client: TestClient, sim: AppStandIn, seeded: Engine, real_time: RealTime
 ) -> Negotiator:
     """Return a negotiator whose turn it is with Kestrel Cells, which quoted 3.01."""
     quote_all(client, sim, seeded, real_time)
@@ -39,7 +40,7 @@ def _count(engine: Engine, table: Any) -> int:
 
 
 def test_a_counteroffer_reaches_the_supplier_with_its_offer(
-    negotiator: Negotiator, sim: SimStandIn
+    negotiator: Negotiator, sim: AppStandIn
 ) -> None:
     assert negotiator.move(1, counteroffer(unit_price="2.5")).status_code == 204
     thread = negotiator.thread()
@@ -60,7 +61,7 @@ def test_a_counteroffer_reaches_the_supplier_with_its_offer(
 def test_a_reply_gives_the_negotiator_its_turn_again(
     client: TestClient,
     negotiator: Negotiator,
-    sim: SimStandIn,
+    sim: AppStandIn,
     seeded: Engine,
     real_time: RealTime,
 ) -> None:
@@ -75,7 +76,7 @@ def test_a_reply_gives_the_negotiator_its_turn_again(
 
 
 def test_the_same_move_twice_is_made_once(
-    negotiator: Negotiator, sim: SimStandIn, seeded: Engine
+    negotiator: Negotiator, sim: AppStandIn, seeded: Engine
 ) -> None:
     for _ in range(2):
         assert negotiator.move(1, counteroffer()).status_code == 204
@@ -84,7 +85,7 @@ def test_the_same_move_twice_is_made_once(
 
 
 def test_a_refused_move_is_recorded_and_not_sent(
-    negotiator: Negotiator, sim: SimStandIn, seeded: Engine
+    negotiator: Negotiator, sim: AppStandIn, seeded: Engine
 ) -> None:
     reason = "The unit price is above the walk-away price of 2.95 (POL-4.2)."
     for _ in range(2):
@@ -103,7 +104,7 @@ def test_a_refused_move_is_recorded_and_not_sent(
 def test_a_final_offer_must_be_within_the_walk_away_price(
     client: TestClient,
     negotiator: Negotiator,
-    sim: SimStandIn,
+    sim: AppStandIn,
     seeded: Engine,
     real_time: RealTime,
 ) -> None:
@@ -120,7 +121,7 @@ def test_a_final_offer_must_be_within_the_walk_away_price(
 
 
 def test_walking_away_sends_nothing_and_leaves_the_event_open(
-    client: TestClient, negotiator: Negotiator, sim: SimStandIn
+    client: TestClient, negotiator: Negotiator, sim: AppStandIn
 ) -> None:
     assert negotiator.move(1, WALK_AWAY).status_code == 204
     assert negotiator.thread()["status"] == "walk_away"
@@ -129,7 +130,7 @@ def test_walking_away_sends_nothing_and_leaves_the_event_open(
 
 
 def test_a_blocked_supplier_can_only_be_walked_away_from(
-    negotiator: Negotiator, sim: SimStandIn, seeded: Engine
+    negotiator: Negotiator, sim: AppStandIn, seeded: Engine
 ) -> None:
     with seeded.begin() as connection:
         connection.execute(update(suppliers).values(status="blocked"))
@@ -165,7 +166,7 @@ def test_what_no_record_could_hold_is_not_a_move(
 
 
 def test_a_price_is_offered_and_checked_to_the_cent(
-    negotiator: Negotiator, sim: SimStandIn
+    negotiator: Negotiator, sim: AppStandIn
 ) -> None:
     assert negotiator.move(1, counteroffer(unit_price="2.956")).status_code == 422
     assert negotiator.move(1, counteroffer(unit_price="2.954"), attempt=2).status_code == 204
@@ -173,7 +174,7 @@ def test_a_price_is_offered_and_checked_to_the_cent(
 
 
 def test_the_second_refusal_in_a_row_stops_the_negotiation(
-    client: TestClient, negotiator: Negotiator, sim: SimStandIn, seeded: Engine
+    client: TestClient, negotiator: Negotiator, sim: AppStandIn, seeded: Engine
 ) -> None:
     too_high = counteroffer(unit_price="2.96")
     stops = []
@@ -196,7 +197,7 @@ def test_the_second_refusal_in_a_row_stops_the_negotiation(
 def test_a_move_repeated_late_still_changes_nothing(
     client: TestClient,
     negotiator: Negotiator,
-    sim: SimStandIn,
+    sim: AppStandIn,
     seeded: Engine,
     real_time: RealTime,
 ) -> None:
@@ -212,14 +213,14 @@ def test_a_move_repeated_late_still_changes_nothing(
     real_time.pass_by(minutes=1)
     beat(seeded)
     repeat()
-    negotiator.tell("stop", {"reason": "The model failed."})
+    negotiator.tell("stop", {"round": 1, "reason": "The model failed."})
     repeat()
     try_again(client)
     repeat()
 
 
 def test_a_counteroffer_that_did_not_arrive_is_delivered_as_it_was_written(
-    negotiator: Negotiator, sim: SimStandIn, seeded: Engine, real_time: RealTime
+    negotiator: Negotiator, sim: AppStandIn, seeded: Engine, real_time: RealTime
 ) -> None:
     sim.stopped = True
     negotiator.move(1, counteroffer())
@@ -237,7 +238,12 @@ def test_a_stopped_negotiation_carries_on_when_the_manager_says(
 ) -> None:
     assert try_again(client).status_code == 409
     for _ in range(2):
-        assert negotiator.tell("stop", {"reason": "The model can't be reached."}).status_code == 204
+        assert (
+            negotiator.tell(
+                "stop", {"round": 1, "reason": "The model can't be reached."}
+            ).status_code
+            == 204
+        )
     assert negotiator.thread()["status"] == "needs_manager"
     with seeded.connect() as connection:
         stopped = select(threads.c.stop_reason).where(threads.c.id == negotiator.thread_id)
@@ -258,7 +264,7 @@ def _negotiation_id(negotiator: Negotiator) -> Any:
 
 def test_a_move_already_made_is_not_undone_by_a_stop(negotiator: Negotiator) -> None:
     negotiator.move(1, counteroffer())
-    negotiator.tell("stop", {"reason": "Too late."})
+    negotiator.tell("stop", {"round": 1, "reason": "Too late."})
     assert negotiator.thread()["status"] == "waiting_for_supplier"
 
 
@@ -278,5 +284,22 @@ def test_a_model_call_is_recorded_once_with_its_exact_cost(
 def test_an_old_negotiation_cannot_act_on_a_new_one(negotiator: Negotiator, seeded: Engine) -> None:
     negotiator.negotiation_id = "from-before-the-reseed"
     assert negotiator.move(1, counteroffer()).status_code == 404
-    assert negotiator.tell("stop", {"reason": "No."}).status_code == 404
+    assert negotiator.tell("stop", {"round": 1, "reason": "No."}).status_code == 404
     assert _count(seeded, moves) == 0
+
+
+def test_a_late_stop_cannot_reach_a_later_round(
+    client: TestClient,
+    negotiator: Negotiator,
+    sim: AppStandIn,
+    seeded: Engine,
+    real_time: RealTime,
+) -> None:
+    negotiator.move(1, counteroffer())
+    answer(client, sim.received[0], "2027-01-15T09:00:00Z", unit_price="2.83")
+    real_time.pass_by(minutes=1)
+    beat(seeded)
+    assert negotiator.tell("stop", {"round": 1, "reason": "Too late."}).status_code == 204
+    assert negotiator.thread()["status"] == "negotiating"
+    negotiator.tell("stop", {"round": 2, "reason": "In time."})
+    assert negotiator.thread()["status"] == "needs_manager"

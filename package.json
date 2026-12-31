@@ -17,6 +17,7 @@
     "check:python:pyright": "pyright",
     "check:python:pytest": "uv run pytest",
     "groups:server": "uv run --offline --isolated --no-default-groups --group server python -c \"import backend.main, backend.seed\"",
+    "groups:runtime": "uv run --offline --isolated --no-default-groups --group runtime python -c \"import agents.entrypoint\"",
     "groups:sim": "uv run --offline --isolated --no-default-groups --group sim python -c \"import supplier_sim.entrypoint\"",
     "check:typescript:eslint": "eslint .",
     "check:typescript:prettier": "prettier --check .",

@@ -1,39 +1,19 @@
-"""A stand-in for the Supplier Sim: it receives messages, and signs replies."""
+"""Suppliers' signed replies, as the Supplier Sim sends them."""
 
 import hashlib
 import hmac
 import json
 import time
-from collections.abc import Callable
 from typing import Any
 
 import httpx2
 from fastapi.testclient import TestClient
 
+from backend.tests.apps import AppStandIn
+
 SECRET = "webhook-secret"
 WEBHOOK = "/api/webhooks/supplier"
 DUE = "2027-01-12T09:00:00Z"  # A day after evt-001 opens
-
-
-class SimStandIn:
-    """Accepts each message, or refuses every connection when stopped."""
-
-    def __init__(self) -> None:
-        """Start with nothing received."""
-        self.received: list[dict[str, Any]] = []
-        self.stopped = False
-        self.refused = 0
-        self.on_receipt: Callable[[dict[str, Any]], object] = lambda _: None
-
-    def post(self, url: str, json: dict[str, Any], timeout: float) -> httpx2.Response:
-        """Take the place of httpx2.post."""
-        request = httpx2.Request("POST", url)
-        if self.stopped:
-            self.refused += 1
-            raise httpx2.ConnectError("refused", request=request)
-        self.received.append(json)
-        self.on_receipt(json)
-        return httpx2.Response(200, json={"accepted": True}, request=request)
 
 
 def reply_to(
@@ -60,7 +40,7 @@ def answer(
     return client.post(WEBHOOK, content=body, headers=signed(body))
 
 
-def answer_all(client: TestClient, sim: SimStandIn, due_at: str = DUE) -> None:
+def answer_all(client: TestClient, sim: AppStandIn, due_at: str = DUE) -> None:
     """Answer every message that the Sim received."""
     for message in sim.received:
         assert answer(client, message, due_at).status_code == 204

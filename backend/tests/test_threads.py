@@ -6,8 +6,8 @@ from sqlalchemy import Engine, QueuePool, update
 
 from backend.tables import suppliers
 from backend.tests.approvals import THREE_CELL_SUPPLIERS, approve, event
+from backend.tests.apps import AppStandIn
 from backend.tests.sign_in import TOMAS, signed_in
-from backend.tests.supplier_sim import SimStandIn
 
 
 def _resend(client: TestClient, message_id: int, email: str = "") -> Response:
@@ -17,7 +17,7 @@ def _resend(client: TestClient, message_id: int, email: str = "") -> Response:
 
 
 def test_no_database_connection_is_held_while_a_supplier_is_reached(
-    client: TestClient, sim: SimStandIn, seeded: Engine
+    client: TestClient, sim: AppStandIn, seeded: Engine
 ) -> None:
     held = []
 
@@ -31,7 +31,7 @@ def test_no_database_connection_is_held_while_a_supplier_is_reached(
 
 
 def test_a_message_that_was_not_delivered_can_be_sent_again(
-    client: TestClient, sim: SimStandIn
+    client: TestClient, sim: AppStandIn
 ) -> None:
     sim.stopped = True
     assert approve(client, THREE_CELL_SUPPLIERS).status_code == 204
@@ -50,7 +50,7 @@ def test_a_message_that_was_not_delivered_can_be_sent_again(
     assert [(m["thread_id"], m["text"]) for m in sim.received] == [(first["id"], sent[0]["text"])]
 
 
-def test_only_the_category_manager_sends_again(client: TestClient, sim: SimStandIn) -> None:
+def test_only_the_category_manager_sends_again(client: TestClient, sim: AppStandIn) -> None:
     sim.stopped = True
     approve(client, THREE_CELL_SUPPLIERS)
     sim.stopped = False
@@ -61,7 +61,7 @@ def test_only_the_category_manager_sends_again(client: TestClient, sim: SimStand
 
 
 def test_a_supplier_blocked_since_is_sent_nothing(
-    client: TestClient, sim: SimStandIn, seeded: Engine
+    client: TestClient, sim: AppStandIn, seeded: Engine
 ) -> None:
     sim.stopped = True
     approve(client, THREE_CELL_SUPPLIERS)

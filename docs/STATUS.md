@@ -6,7 +6,7 @@ Stage 1 is built, from `docs/PLAN.md`. Stage 2, one negotiator, is being built f
 |---|---|---|
 | 1 | Simulated time | Done |
 | 2 | Counteroffers and the rules | Done |
-| 3 | The negotiator | Next |
+| 3 | The negotiator | Done |
 | 4 | The page | |
 | 5 | Real runs | |
 

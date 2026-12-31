@@ -7,8 +7,9 @@ from sqlalchemy import Engine
 
 from backend.heartbeat import beat
 from backend.tests.approvals import THREE_CELL_SUPPLIERS, approve, event
+from backend.tests.apps import AppStandIn
 from backend.tests.real_time import RealTime
-from backend.tests.supplier_sim import WEBHOOK, SimStandIn, answer, reply_to, signed
+from backend.tests.supplier_sim import WEBHOOK, answer, reply_to, signed
 
 
 def _first_thread(client: TestClient) -> int:
@@ -18,7 +19,7 @@ def _first_thread(client: TestClient) -> int:
 
 
 def test_a_signed_reply_is_recorded_once(
-    client: TestClient, sim: SimStandIn, seeded: Engine, real_time: RealTime
+    client: TestClient, sim: AppStandIn, seeded: Engine, real_time: RealTime
 ) -> None:
     body = reply_to(_first_thread(client))
     assert client.post(WEBHOOK, content=body, headers=signed(body)).status_code == 204
@@ -40,7 +41,7 @@ def test_a_signed_reply_is_recorded_once(
 
 
 def test_a_reply_that_is_not_properly_signed_is_refused(
-    client: TestClient, sim: SimStandIn, seeded: Engine, real_time: RealTime
+    client: TestClient, sim: AppStandIn, seeded: Engine, real_time: RealTime
 ) -> None:
     thread_id = _first_thread(client)
     body = reply_to(thread_id)
@@ -67,7 +68,7 @@ def test_a_signed_reply_must_still_be_a_reply(client: TestClient) -> None:
 
 
 def test_a_reply_can_arrive_while_the_rfq_is_still_being_sent(
-    client: TestClient, sim: SimStandIn, seeded: Engine, real_time: RealTime
+    client: TestClient, sim: AppStandIn, seeded: Engine, real_time: RealTime
 ) -> None:
     answers = []
 
@@ -82,7 +83,7 @@ def test_a_reply_can_arrive_while_the_rfq_is_still_being_sent(
     assert {t["status"] for t in event(client)["threads"]} == {"quoted"}
 
 
-def test_a_reply_proves_that_the_message_was_delivered(client: TestClient, sim: SimStandIn) -> None:
+def test_a_reply_proves_that_the_message_was_delivered(client: TestClient, sim: AppStandIn) -> None:
     sim.stopped = True
     body = reply_to(_first_thread(client))
     client.post(WEBHOOK, content=body, headers=signed(body))
@@ -90,7 +91,7 @@ def test_a_reply_proves_that_the_message_was_delivered(client: TestClient, sim: 
     assert delivered == [True, False, False]
 
 
-def test_a_reply_to_nothing_is_refused(client: TestClient, sim: SimStandIn) -> None:
+def test_a_reply_to_nothing_is_refused(client: TestClient, sim: AppStandIn) -> None:
     thread_id = _first_thread(client)
     for body in (reply_to(999), reply_to(thread_id, round_number=2)):
         assert client.post(WEBHOOK, content=body, headers=signed(body)).status_code == 409
