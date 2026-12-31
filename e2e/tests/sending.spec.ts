@@ -1,9 +1,7 @@
 import { expect, test } from "@playwright/test";
 
-import { openAs, openAsMaya } from "../signIn";
-
-const QUOTES_ARRIVE_MS = 20_000; // The slowest takes 3 simulated days, about 7 seconds
-const TOMAS = "tomas.rivera@voltway.example";
+import { openAs, openAsMaya, TOMAS } from "../signIn";
+import { QUOTES_ARRIVE_MS } from "../waits";
 
 test("the manager sends an RFQ and sees every quote arrive", async ({ page }) => {
   await openAsMaya(page, "/events/evt-001");
@@ -31,7 +29,7 @@ test("the manager sends an RFQ and sees every quote arrive", async ({ page }) =>
     await expect(thread).toContainText("Quoted", { timeout: QUOTES_ARRIVE_MS });
     await expect(thread).toContainText(`Unit price${price}`);
   }
-  await expect(page.getByText("Negotiating")).toBeVisible();
+  await expect(page.getByText("Negotiating", { exact: true })).toBeVisible();
   await expect(clock).toContainText(/Jan 1[234], 2027/);
   await expect(send).toHaveCount(0);
   await expect(page.getByRole("button", { name: "Send again" })).toHaveCount(0);

@@ -28,7 +28,7 @@ def desk(
     monkeypatch: pytest.MonkeyPatch,
 ) -> Iterator[Desk]:
     """Return the whole Sourcing Desk, on one SQLite file."""
-    monkeypatch.setenv("DATABASE_URL", str(seeded.url))
+    monkeypatch.setenv("DATABASE_URL", f"sqlite:///{seeded.url.database}")
     agents_client = TestClient(app, headers={"X-API-Key": AGENT_KEY})
     monkeypatch.setattr("agents.connection.client", lambda: agents_client)
     restart()

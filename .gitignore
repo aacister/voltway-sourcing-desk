@@ -75,5 +75,5 @@ Thumbs.db
 *.tfstate
 *.tfstate.*
 *.tfvars
-
-
+*.db-shm
+*.db-wal

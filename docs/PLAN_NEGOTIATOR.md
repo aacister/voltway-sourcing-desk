@@ -102,6 +102,7 @@ New modules:
 | `negotiation_input.py` | Builds everything a negotiator may know. The one place that decides it | `event_records`, `thread_records` |
 | `offers.py` | Pure rules on an offer, ours or a supplier's, each refusal naming its policy section | `refusal` |
 | `refusal.py` | A reason and its policy section. Moved out of `eligibility.py`, now that offers need it too | |
+| `negotiation_records.py` | Each negotiation as people follow it: its moves, why it stopped and its cost. Kept apart from the threads, which feed the negotiator's input | `tables`, `thread_records` |
 | `moves.py` | Checks, records and carries out a move, once | `offers`, `tables` |
 | `event_lock.py` | Holds an event, so that changes to it happen one at a time | `tables` |
 | `negotiations.py` | Router for people: start a negotiation, try again. The heartbeat then asks the agents | `tables` |
@@ -144,7 +145,9 @@ New modules:
 
 **The state** holds the thread, the round, the last decision, the refusals in a row and the attempt number. The conversation is read from the backend at each round, so there is one copy of it.
 
-**Tests of the parts together** are in `tests/`: the real graph, backend and Supplier Sim, with a stand-in for OpenRouter. `agents/tests/` never imports the backend.
+**`windows_wmi.py`**, at the root, is imported by the backend, the agents and the Supplier Sim. Python 3.12 can crash when it asks Windows' WMI service about the computer, which many libraries set off, and this makes it find out another way. It does nothing on Linux, but each deployed package must include it.
+
+**Tests of the parts together** are in `tests/`: the real graph, backend and Supplier Sim, with a stand-in for OpenRouter. `agents/tests/` never imports the backend. The end-to-end tests run the same agents from `e2e/agents.py`, with the same stand-in.
 
 ### `supplier_sim/`
 
@@ -157,6 +160,7 @@ New modules:
 - `components/EventClock.tsx`: the event's date and speed
 - `components/Negotiation.tsx`: the round, whose turn it is, the outcome, the cost, and **Start negotiating** and **Try again**
 - `components/PriceTable.tsx`: our price and theirs by round
+- `components/ActionButton.tsx` and `components/OfferLine.tsx`: small parts they share
 - `components/SupplierThread.tsx`: each message's simulated time, and the negotiator's reason marked as ours alone
 
 ### Packages
@@ -225,12 +229,12 @@ The `agents/` folder, with a stub model in every test.
 
 Starting, watching and retrying a negotiation in the dashboard, and `npm run dev` starting the agents.
 
-- [ ] **Start negotiating** shows only to the category's manager, only for a supplier that has quoted, and not while another negotiation is running
-- [ ] The page shows the round, whose turn it is, both prices by round, each reason marked as ours alone, the outcome and the cost
-- [ ] A stopped negotiation shows why, with **Try again**
-- [ ] An end-to-end test starts a negotiation and watches it finish, with the real graph and a stub model
-- [ ] Checked in the browser in light and dark mode and at phone width
-- [ ] `npm run check` passes
+- [x] **Start negotiating** shows only to the category's manager, only for a supplier that has quoted, and not while another negotiation is running
+- [x] The page shows the round, whose turn it is, both prices by round, each reason marked as ours alone, the outcome and the cost
+- [x] A stopped negotiation shows why, with **Try again**
+- [x] An end-to-end test starts a negotiation and watches it finish, with the real graph and a stub model
+- [x] Checked in the browser in light and dark mode and at phone width
+- [x] `npm run check` passes
 
 ### Phase 5: real runs
 
@@ -257,5 +261,4 @@ Up to 4 more runs are allowed for changes to the instructions, so 8 at most. A n
 
 ## Before phase 5
 
-- **The OpenRouter key.** OpenRouter refuses the `OPENROUTER_API_KEY` now in `.env`. Phases 1 to 4 don't need it.
 - **`MODEL_NAME`** must be commented out in `.env`, so the negotiator runs on its own model.

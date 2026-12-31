@@ -56,7 +56,7 @@ select = ["E", "F", "I", "UP", "B", "SIM", "DTZ", "TID251"]
 "backend/clock.py" = ["TID251"]
 
 [tool.pyright]
-include = ["agents", "backend", "supplier_sim", "tests", "e2e"]
+include = ["agents", "backend", "supplier_sim", "tests", "e2e", "windows_wmi.py"]
 venvPath = "."
 venv = ".venv"
 typeCheckingMode = "standard"

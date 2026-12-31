@@ -11,10 +11,10 @@ from sqlalchemy import select
 
 from agents import api, work
 from agents.negotiation import MODEL_FAILED
-from agents.tests.open_router import counteroffer, decision
+from agents.tests.open_router import counteroffer, decision, steady_buyer
 from backend.heartbeat import beat
 from backend.tables import model_calls, moves
-from tests.desk import Desk, Killed, every_round_to, restart, rounds, steady_buyer
+from tests.desk import Desk, Killed, every_round_to, restart, rounds
 
 TOO_HIGH = "2.96"  # On evt-001, a cent above the walk-away price
 
@@ -33,6 +33,9 @@ def test_a_negotiation_runs_four_rounds_to_a_final_offer(desk: Desk) -> None:
     assert made[-1]["reason"] == "A reason to final_offer."
     assert len(calls) == len(desk.open_router.requests) == 4
     assert sum(c["cost_usd"] for c in calls) == 4 * Decimal("0.0000107")
+    record = desk.record()
+    assert Decimal(record["cost_usd"]) == 4 * Decimal("0.0000107")
+    assert [m["kind"] for m in record["moves"]] == [m["kind"] for m in made]
 
 
 def test_a_supplier_that_stays_too_high_is_walked_away_from(desk: Desk) -> None:
@@ -70,7 +73,7 @@ def test_a_second_refusal_waits_for_the_manager(desk: Desk) -> None:
     desk.open_router.answer = lambda _: counteroffer(TOO_HIGH)
     desk.start("evt-001", "kestrel-cells")
     assert desk.run()["status"] == "needs_manager"
-    assert "POL-4.2" in desk.saved()["stop_reason"]
+    assert "POL-4.2" in desk.record()["stop_reason"]
     work.carry_on(desk.saved()["negotiation_id"])
     assert len(desk.open_router.requests) == 2
 

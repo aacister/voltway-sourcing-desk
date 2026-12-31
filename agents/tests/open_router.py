@@ -2,6 +2,7 @@
 
 import json
 from collections.abc import Callable
+from decimal import Decimal
 from typing import Any
 
 import httpx2
@@ -63,3 +64,16 @@ def counteroffer(unit_price: str) -> dict[str, Any]:
         lead_time_days=45,
         payment_terms_days=45,
     )
+
+
+def steady_buyer(document: dict[str, Any], final_from: int = 4) -> dict[str, Any]:
+    """Play a model that raises its offer a little each round, then takes or leaves the last."""
+    known = document["negotiation"]
+    limit = Decimal(known["targets"]["walk_away_unit_price"])
+    asked = Decimal(known["messages"][-1]["offer"]["unit_price"])
+    if known["round"] >= final_from and asked <= limit:
+        return decision("final_offer")
+    if known["round"] == known["last_round"]:
+        return decision("walk_away")
+    price = limit * (Decimal("0.80") + Decimal("0.02") * known["round"])
+    return counteroffer(str(price.quantize(Decimal("0.01"))))

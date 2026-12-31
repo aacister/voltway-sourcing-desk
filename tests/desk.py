@@ -1,13 +1,12 @@
 """The whole Sourcing Desk in one process, moved on by hand."""
 
-from decimal import Decimal
 from typing import Any
 
 from fastapi.testclient import TestClient
 from sqlalchemy import Engine, select
 
 from agents import work
-from agents.tests.open_router import OpenRouterStandIn, counteroffer, decision
+from agents.tests.open_router import OpenRouterStandIn
 from backend.heartbeat import beat
 from backend.tables import model_calls, threads
 from backend.tests.approvals import THREE_CELL_SUPPLIERS, approve, event
@@ -91,6 +90,11 @@ class Desk:
         found = event(self.client, self.event_id)["threads"]
         return next(t for t in found if t["id"] == self.thread_id)
 
+    def record(self) -> dict[str, Any]:
+        """Return the negotiation as people follow it."""
+        found = event(self.client, self.event_id)["negotiations"]
+        return next(n for n in found if n["thread_id"] == self.thread_id)
+
     def calls_recorded(self) -> int:
         """Return how many model calls have their cost recorded."""
         with self.engine.connect() as connection:
@@ -106,19 +110,6 @@ class Desk:
 def restart() -> None:
     """Give the agents a new graph, which knows only what was saved."""
     work.get_graph.cache_clear()
-
-
-def steady_buyer(document: dict[str, Any], final_from: int = 4) -> dict[str, Any]:
-    """Play a model that raises its offer a little each round, then takes or leaves the last."""
-    known = document["negotiation"]
-    limit = Decimal(known["targets"]["walk_away_unit_price"])
-    asked = Decimal(known["messages"][-1]["offer"]["unit_price"])
-    if known["round"] >= final_from and asked <= limit:
-        return decision("final_offer")
-    if known["round"] == known["last_round"]:
-        return decision("walk_away")
-    price = limit * (Decimal("0.80") + Decimal("0.02") * known["round"])
-    return counteroffer(str(price.quantize(Decimal("0.01"))))
 
 
 def rounds(thread: dict[str, Any]) -> list[tuple[int, str]]:

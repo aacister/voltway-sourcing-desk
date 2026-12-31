@@ -142,6 +142,30 @@ def test_agents_and_people_cannot_stand_in_for_each_other(
     assert blank.status_code == 401
 
 
+def test_people_can_follow_every_move_and_its_cost(
+    client: TestClient, sim: AppStandIn, seeded: Engine, real_time: RealTime
+) -> None:
+    quote_all(client, sim, seeded, real_time)
+    assert event(client)["negotiations"] == []
+    start(client)
+    negotiator = Negotiator(client, seeded)
+    for call_id, cost in (("a", "0.0021"), ("b", "0.00004")):
+        used = {"id": call_id, "model": "m", "input_tokens": 1, "output_tokens": 1}
+        negotiator.tell("model-calls", used | {"cost_usd": cost})
+    negotiator.move(1, counteroffer(unit_price="2.96"))
+    negotiator.move(1, counteroffer(), attempt=2)
+
+    [followed] = event(client)["negotiations"]
+    assert followed["thread_id"] == negotiator.thread_id
+    assert followed["last_round"] == 6
+    assert followed["stop_reason"] is None
+    assert Decimal(followed["cost_usd"]) == Decimal("0.00214")
+    refused, sent = followed["moves"]
+    assert "POL-4.2" in refused["refusal"]
+    assert (sent["refusal"], sent["reason"]) == (None, "Private.")
+    assert sent["offer"]["unit_price"] == "2.50"
+
+
 def test_a_whole_negotiation_runs_to_the_last_round(
     client: TestClient, sim: AppStandIn, seeded: Engine, real_time: RealTime
 ) -> None:

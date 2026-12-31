@@ -8,6 +8,7 @@ from pydantic import BaseModel
 from sqlalchemy import Connection, Select, select
 
 from backend.event_clock import EventClock, read_clock
+from backend.negotiation_records import NegotiationRecord, negotiations_of
 from backend.statuses import EventStatus
 from backend.tables import events, rfqs, users
 from backend.thread_records import Thread, threads_of
@@ -45,7 +46,7 @@ class EventSummary(BaseModel):
 
 
 class Event(BaseModel):
-    """An event in full, with its RFQ and its suppliers' threads."""
+    """An event in full, with its RFQ, its suppliers' threads and any negotiations on them."""
 
     id: str
     title: str
@@ -61,6 +62,7 @@ class Event(BaseModel):
     floor_unit_price_usd: Decimal
     rfq: Rfq
     threads: list[Thread]
+    negotiations: list[NegotiationRecord]
 
 
 def all_events(connection: Connection) -> list[EventSummary]:
@@ -85,6 +87,7 @@ def find_event(connection: Connection, event_id: str) -> Event | None:
         "rfq": find_rfq(connection, event_id),
         "clock": read_clock(connection, event_id),
         "threads": threads_of(connection, event_id),
+        "negotiations": negotiations_of(connection, event_id),
     }
     return Event.model_validate({**row, **parts})
 

@@ -27,6 +27,15 @@ export function formatUsd(amount: Amount): string {
   return formatMoney(amount, "USD");
 }
 
+/** Formats what model calls cost, which is often less than a cent, such as $0.0123. */
+export function formatCost(amount: Amount): string {
+  return new Intl.NumberFormat("en-US", {
+    style: "currency",
+    currency: "USD",
+    minimumFractionDigits: 4,
+  }).format(amount);
+}
+
 /** Formats payment terms, such as Net 45 days. */
 export function formatPaymentTerms(days: number): string {
   return `Net ${String(days)} days`;
