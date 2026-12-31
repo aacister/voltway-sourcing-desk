@@ -92,6 +92,12 @@ button:disabled {
   cursor: default;
 }
 
+button.minor {
+  padding: 3px 9px;
+  background: var(--row);
+  color: var(--ink);
+}
+
 header {
   display: flex;
   flex-wrap: wrap;

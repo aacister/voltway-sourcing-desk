@@ -7,6 +7,7 @@ from typing import Any
 from pydantic import BaseModel
 from sqlalchemy import Connection, Select, select
 
+from backend.event_clock import EventClock, read_clock
 from backend.statuses import EventStatus
 from backend.tables import events, rfqs, users
 from backend.thread_records import Thread, threads_of
@@ -53,6 +54,7 @@ class Event(BaseModel):
     manager_name: str
     request: str
     opens_on: date
+    clock: EventClock
     budget_usd: Decimal
     target_unit_price_usd: Decimal
     walk_away_unit_price_usd: Decimal
@@ -79,8 +81,18 @@ def find_event(connection: Connection, event_id: str) -> Event | None:
     row = connection.execute(query).mappings().one_or_none()
     if row is None:
         return None
-    rfq = connection.execute(select(rfqs).where(rfqs.c.event_id == event_id)).mappings().one()
-    return Event.model_validate({**row, "rfq": rfq, "threads": threads_of(connection, event_id)})
+    parts = {
+        "rfq": find_rfq(connection, event_id),
+        "clock": read_clock(connection, event_id),
+        "threads": threads_of(connection, event_id),
+    }
+    return Event.model_validate({**row, **parts})
+
+
+def find_rfq(connection: Connection, event_id: str) -> Rfq:
+    """Return an event's RFQ."""
+    query = select(rfqs).where(rfqs.c.event_id == event_id)
+    return Rfq.model_validate(connection.execute(query).mappings().one())
 
 
 def _events_with_manager() -> Select[Any]:

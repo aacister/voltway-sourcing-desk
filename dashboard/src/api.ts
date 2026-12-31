@@ -4,6 +4,10 @@ import type { Amount } from "./format";
 
 export type EventStatus = "waiting_for_rfq_approval" | "negotiating";
 export type ThreadStatus = "waiting_for_supplier" | "quoted";
+/** How many times faster than real time an event waits for its suppliers. */
+export const REAL_TIME = 1;
+export const A_WEEK_IN_15_SECONDS = 40320;
+export type ClockSpeed = typeof REAL_TIME | typeof A_WEEK_IN_15_SECONDS;
 export type SupplierStatus = "active" | "blocked";
 
 export interface User {
@@ -38,6 +42,12 @@ export interface Rfq {
   currency: string;
 }
 
+/** An event's simulated time, and how many times faster than real time it waits. */
+export interface Clock {
+  time: string;
+  speed: ClockSpeed;
+}
+
 export interface SourcingEvent {
   id: string;
   title: string;
@@ -46,6 +56,7 @@ export interface SourcingEvent {
   manager_name: string;
   request: string;
   opens_on: string;
+  clock: Clock;
   budget_usd: Amount;
   target_unit_price_usd: Amount;
   walk_away_unit_price_usd: Amount;
@@ -143,6 +154,8 @@ export const listCandidates = (eventId: string) =>
   get<Candidate[]>(`/events/${encodeURIComponent(eventId)}/candidates`);
 export const approveRfq = (eventId: string, invitations: Invitation[]) =>
   post(`/events/${encodeURIComponent(eventId)}/approve-rfq`, { invitations });
+export const setClockSpeed = (eventId: string, speed: ClockSpeed) =>
+  post(`/events/${encodeURIComponent(eventId)}/clock-speed`, { speed });
 export const resendMessage = (messageId: number) => post(`/messages/${String(messageId)}/resend`);
 export const listSuppliers = () => get<Supplier[]>("/suppliers");
 export const getSupplier = (supplierId: string) =>

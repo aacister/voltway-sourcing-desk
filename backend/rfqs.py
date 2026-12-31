@@ -4,7 +4,7 @@ from fastapi import APIRouter, BackgroundTasks, HTTPException, status
 from pydantic import BaseModel
 from sqlalchemy import Connection, update
 
-from backend.clock import now
+from backend.delivery import deliver_all
 from backend.dependencies import (
     NEEDS_SIGN_IN,
     AppEngine,
@@ -21,12 +21,16 @@ from backend.eligibility import (
     number_refusals,
     refusals,
 )
+from backend.event_clock import start_clock
 from backend.event_records import Event
 from backend.rfq_message import rfq_for_suppliers
 from backend.statuses import EventStatus
 from backend.supplier_records import Supplier, find_supplier, suppliers_in
 from backend.tables import events, rfqs
-from backend.threads import Invitation, deliver_all, open_threads
+from backend.threads import Invitation, open_threads
+
+MIN_DAYS_TO_QUOTE = 14
+SAME_FOR_ALL = "POL-3.4"
 
 router = APIRouter(dependencies=[NEEDS_SIGN_IN])
 
@@ -73,23 +77,33 @@ def approve_rfq(
 ) -> None:
     """Approve an event's RFQ and send it to the invited suppliers."""
     require_manager(user, event.category)
+    _check_deadline(event)
     _check_number(approval.invitations)
     for invitation in approval.invitations:
         _check_invitation(database, invitation, _need(event))
     _start_negotiating(database, event.id)
+    time = start_clock(database, event.id)
     database.execute(
         update(rfqs)
         .where(rfqs.c.event_id == event.id)
-        .values(approved_by=user.id, approved_at=now())
+        .values(approved_by=user.id, approved_at=time)
     )
     rfq = rfq_for_suppliers(event.rfq)
-    outgoing = open_threads(database, event.id, rfq, approval.invitations)
+    outgoing = open_threads(database, event.id, rfq, approval.invitations, time)
     after_commit.add_task(deliver_all, engine, outgoing)
 
 
 def _need(event: Event) -> Need:
     """Return what an event asks of a supplier."""
     return Need(event.category, event.rfq.quantity, event.rfq.required_certifications)
+
+
+def _check_deadline(event: Event) -> None:
+    """Refuse to send an RFQ that leaves suppliers too little time to quote."""
+    days = (event.rfq.quote_deadline - event.clock.time.date()).days
+    if days < MIN_DAYS_TO_QUOTE:
+        reason = f"Suppliers need at least {MIN_DAYS_TO_QUOTE} days to quote, and have {days}"
+        raise _refused(reason, SAME_FOR_ALL)
 
 
 def _check_number(invitations: list[Invitation]) -> None:

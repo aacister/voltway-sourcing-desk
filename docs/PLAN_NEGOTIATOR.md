@@ -79,7 +79,7 @@ The agents make a repeated request harmless. They ignore one for a negotiation t
 - **While a reply is on its way,** it runs at the event's speed, but never past the time that reply is due.
 - **At any other time,** it runs at real speed.
 
-The last two rules matter at test speed, where 30 seconds of the model thinking would be two simulated weeks, and an hour with the system switched off nearly five years. At real speed they change nothing, so both speeds use the same code.
+The last two rules matter at test speed, where 30 seconds of the model thinking would be two simulated weeks, and an hour with the system switched off nearly five years. At real speed they change nothing, so both speeds use the same code. At test speed, an RFQ delivered a moment after the others can bring a quote that is already overdue. It is let in at once, with the time it was due.
 
 The two speeds are **Real time** and **A week in 15 seconds** (40,320 times), which is the default.
 
@@ -91,9 +91,9 @@ New modules:
 
 | Module | Its job | Uses |
 |---|---|---|
-| `event_clock.py` | Reads and moves an event's saved clock, and changes its speed | `clock`, `tables` |
+| `event_clock.py` | Reads and moves an event's saved clock, and changes its speed | `clock`, `tables`, `thread_records` |
 | `heartbeat.py` | The loop above. `beat(engine)` is one pass, which tests call directly | `replies`, `delivery`, `agent_service` |
-| `delivery.py` | Delivers messages to suppliers and marks them delivered. Moved out of `threads.py` | `supplier_service` |
+| `delivery.py` | Delivers messages to suppliers, and finds those to deliver again. Moved out of `threads.py` | `supplier_service` |
 | `replies.py` | Router: the supplier's webhook. Holds each reply and releases it when due. Moved out of `threads.py` | `webhook`, `event_clock` |
 | `api_key.py` | The `AgentKey` dependency: checks `X-API-Key` with `secrets.compare_digest` | |
 | `negotiation_input.py` | Builds everything a negotiator may know. The one place that decides it | `event_records`, `thread_records` |
@@ -102,7 +102,7 @@ New modules:
 | `agent_api.py` | Router for the agents, all behind `AgentKey` | `negotiation_input`, `offers`, `delivery` |
 | `agent_service.py` | `resume_thread`, the one way to the agents | `runtime_calls` |
 
-`clock.py` gains the pure function for simulated time. `rfqs.py` gains the 14-day rule (`POL-3.4`). `threads.py` keeps opening threads and sending a message again.
+`clock.py` gains the pure function for simulated time. `rfqs.py` gains the 14-day rule (`POL-3.4`), and `events.py` the operation that changes the speed. `threads.py` keeps opening threads and sending a message again, which now shows only for one that hasn't arrived, since the heartbeat handles the rest.
 
 **The agents' operations**
 
@@ -117,7 +117,7 @@ New modules:
 
 - `events`: the clock's two times and its speed
 - `threads`: the round, the negotiation's id, who started it, and why it stopped. New statuses: `negotiating`, `final_offer`, `walk_away` and `needs_manager`
-- `messages`: the round and the time due, unique by thread, round and sender
+- `messages`: the round, unique with the thread and sender, and the real time of our last try to deliver it. A supplier's reply counts as not delivered until the event's clock reaches it
 - `moves` (new): each decision with its reason, offer and any refusal, unique by thread, round and attempt
 - `model_calls` (new): model, tokens and cost, by thread
 
@@ -175,14 +175,14 @@ A `runtime` dependency group, checked alone like the others: `langgraph` 1.3, `l
 
 The event clock, replies held until due, the heartbeat, the 14-day rule, and the date and speed on the event's page.
 
-- [ ] Tests of `clock.py` cover: standing still before approval, running at speed up to a due reply, real speed afterwards, and a change of speed that doesn't jump the time
-- [ ] A test shows that after an hour switched off, a waiting reply is released at its due time and the event's date is an hour past it at most
-- [ ] A reply isn't in the API's answer or on the page before it is due
-- [ ] An RFQ with less than 14 days to its deadline is refused, naming `POL-3.4`
-- [ ] A message with no reply is delivered again, and two replies to it are recorded once
-- [ ] Only the category's manager can change the speed
-- [ ] In the browser, `evt-001` shows Jan 11, 2027 before approval. Its three quotes then arrive with different simulated times, all within 3 simulated days
-- [ ] `npm run check` passes
+- [x] Tests of `clock.py` cover: standing still before approval, running at speed up to a due reply, real speed afterwards, and a change of speed that doesn't jump the time
+- [x] A test shows that after an hour switched off, a waiting reply is released at its due time and the event's date is an hour past it at most
+- [x] A reply isn't in the API's answer or on the page before it is due
+- [x] An RFQ with less than 14 days to its deadline is refused, naming `POL-3.4`
+- [x] A message with no reply is delivered again, and two replies to it are recorded once
+- [x] Only the category's manager can change the speed
+- [x] In the browser, `evt-001` shows Jan 11, 2027 before approval. Its three quotes then arrive with different simulated times, all within 3 simulated days
+- [x] `npm run check` passes
 
 ### Phase 2: counteroffers and the rules
 

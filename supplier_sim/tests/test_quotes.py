@@ -2,6 +2,7 @@
 
 import json
 import time
+from datetime import datetime, timedelta
 from decimal import Decimal
 from pathlib import Path
 from typing import Any
@@ -13,9 +14,11 @@ from starlette.testclient import TestClient
 from supplier_sim.concession import opening_price
 from supplier_sim.entrypoint import app
 from supplier_sim.personas import FILE, persona
+from supplier_sim.timing import due_at
 from supplier_sim.webhook import signature
 
 PACKAGE = Path(__file__).parent.parent
+SENT_AT = "2027-01-11T09:00:00Z"
 
 
 def _message(supplier_id: str) -> dict[str, Any]:
@@ -24,6 +27,8 @@ def _message(supplier_id: str) -> dict[str, Any]:
     return {
         "operation": "deliver_message",
         "thread_id": 7,
+        "round": 1,
+        "sent_at": SENT_AT,
         "supplier_id": supplier_id,
         "text": "Please quote.",
         "rfq": rfq,
@@ -68,7 +73,8 @@ def test_a_message_is_accepted_then_answered_by_webhook(monkeypatch: pytest.Monk
     signed_at = int(headers["X-Sourcing-Signature"].split(",")[0].removeprefix("t="))
     assert headers["X-Sourcing-Signature"] == signature(content, signed_at)
     reply = json.loads(content)
-    assert reply["thread_id"] == 7
+    assert (reply["thread_id"], reply["round"]) == (7, 1)
+    assert datetime.fromisoformat(reply["due_at"]) > datetime.fromisoformat(SENT_AT)
     assert reply["offer"] == {
         "unit_price": "3.01",
         "currency": "USD",
@@ -90,3 +96,12 @@ def test_the_sim_imports_nothing_from_the_buyers_side() -> None:
     for file in PACKAGE.glob("*.py"):
         text = file.read_text(encoding="utf-8")
         assert "from backend" not in text and "from agents" not in text, file
+
+
+def test_suppliers_take_4_to_72_hours_and_differ() -> None:
+    sent_at = datetime.fromisoformat(SENT_AT)
+    suppliers = [record["supplier_id"] for record in json.loads(FILE.read_text(encoding="utf-8"))]
+    waits = {(s, r): due_at(s, r, sent_at) - sent_at for s in suppliers for r in range(1, 7)}
+    assert all(timedelta(hours=4) <= wait <= timedelta(hours=72) for wait in waits.values())
+    assert len(set(waits.values())) > 40
+    assert waits["kestrel-cells", 1] == due_at("kestrel-cells", 1, sent_at) - sent_at

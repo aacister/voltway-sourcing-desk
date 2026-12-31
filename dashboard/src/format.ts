@@ -13,11 +13,13 @@ export function formatDate(date: string): string {
   );
 }
 
-/** Formats a moment in the reader's own time zone, such as Jan 25, 2027, 3:04 PM. */
+/** Formats an event's simulated time, such as Jan 25, 2027, 3:04 PM, alike for every reader. */
 export function formatTime(moment: string): string {
-  return new Intl.DateTimeFormat("en-US", { dateStyle: "medium", timeStyle: "short" }).format(
-    new Date(moment),
-  );
+  return new Intl.DateTimeFormat("en-US", {
+    dateStyle: "medium",
+    timeStyle: "short",
+    timeZone: "UTC",
+  }).format(new Date(moment));
 }
 
 /** Formats an amount in US dollars. */

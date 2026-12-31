@@ -4,6 +4,7 @@ from supplier_sim.concession import opening_price
 from supplier_sim.conversation import DeliverMessage, Offer, Reply
 from supplier_sim.personas import CURRENCY, persona
 from supplier_sim.profiles import profile
+from supplier_sim.timing import due_at
 
 
 def opening_reply(message: DeliverMessage) -> Reply:
@@ -23,4 +24,10 @@ def opening_reply(message: DeliverMessage) -> Reply:
         f"with a lead time of {offer.lead_time_days} days "
         f"and payment net {offer.payment_terms_days} days."
     )
-    return Reply(thread_id=message.thread_id, text=text, offer=offer)
+    return Reply(
+        thread_id=message.thread_id,
+        round=message.round,
+        due_at=due_at(message.supplier_id, message.round, message.sent_at),
+        text=text,
+        offer=offer,
+    )

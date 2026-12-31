@@ -1,18 +1,18 @@
 # Status
 
-Stage 1 is built, from `docs/PLAN.md`. Stage 2, one negotiator from `docs/NEGOTIATOR.md`, is next.
+Stage 1 is built, from `docs/PLAN.md`. Stage 2, one negotiator, is being built from `docs/PLAN_NEGOTIATOR.md`.
 
-| Phase | What it adds | Status |
+| Stage 2 phase | What it adds | Status |
 |---|---|---|
-| 1 | Project setup, checks, tables and seeding | Done |
-| 2 | Sign-in and the read API | Done |
-| 3 | The dashboard | Done |
-| 4 | The Supplier Sim and the RFQ | Done |
-| 5 | Sending an RFQ from the dashboard | Done |
+| 1 | Simulated time | Done |
+| 2 | Counteroffers and the rules | Next |
+| 3 | The negotiator | |
+| 4 | The page | |
+| 5 | Real runs | |
 
 ## Running it
 
-A category manager signs in, opens an event, picks 3 to 5 suppliers and approves its RFQ. Each supplier's quote then arrives on the event's page. No model is called yet, and the simulated suppliers answer with fixed text.
+A category manager signs in, opens an event, picks 3 to 5 suppliers and approves its RFQ. Each supplier's quote then arrives on the event's page, after a few hours to three days of the event's own simulated time. That is a few seconds at the usual speed, which the manager can switch to real time. No model is called yet, and the simulated suppliers answer with fixed text.
 
 ```powershell
 uv sync

@@ -30,9 +30,7 @@ export function SupplierThread({ thread, canSend, reload }: Props) {
       {thread.messages.map((message) => (
         <Said key={message.id} message={message} supplierName={thread.supplier_name} />
       ))}
-      {canSend && asked && thread.status === "waiting_for_supplier" && (
-        <SendAgain messageId={asked.id} reload={reload} />
-      )}
+      {canSend && asked && !asked.delivered && <SendAgain messageId={asked.id} reload={reload} />}
     </section>
   );
 }

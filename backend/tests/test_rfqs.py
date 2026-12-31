@@ -40,7 +40,15 @@ def test_suppliers_are_told_nothing_confidential(client: TestClient, sim: SimSta
     assert len(limits) == 4
     names = {"kestrel-cells": "Kestrel", "hanbit-energy": "Hanbit", "mizuho-ridge-cells": "Mizuho"}
     for message in sim.received:
-        assert message.keys() == {"operation", "thread_id", "supplier_id", "text", "rfq"}
+        assert message.keys() == {
+            "operation",
+            "thread_id",
+            "round",
+            "sent_at",
+            "supplier_id",
+            "text",
+            "rfq",
+        }
         sent = json.dumps(message)
         others = [n for s, n in names.items() if s != message["supplier_id"]]
         other_ids = [s for s in names if s != message["supplier_id"]]

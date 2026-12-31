@@ -2,7 +2,7 @@
 
 import json
 import os
-from datetime import date
+from datetime import UTC, date, datetime, time
 from decimal import Decimal
 from pathlib import Path
 from typing import Any
@@ -11,6 +11,7 @@ from sqlalchemy import Column, Connection, Date, Engine, Table, func, insert, se
 from sqlalchemy.schema import CreateSchema
 
 from backend.auth_users import admin_client, save_users
+from backend.clock import Speed
 from backend.database import SCHEMA, SQLITE, create_database, database_url
 from backend.statuses import EventStatus
 from backend.tables import Exact, events, metadata, purchase_orders, rfqs, suppliers, users
@@ -18,6 +19,7 @@ from backend.tables import Exact, events, metadata, purchase_orders, rfqs, suppl
 DATA = Path(__file__).parent.parent / "data"
 RFQ_PAYMENT_TERMS_DAYS = 45  # The preferred terms in POL-5.1
 RFQ_CURRENCY = "USD"
+OPENING_TIME = time(9, tzinfo=UTC)
 
 Row = dict[str, Any]
 
@@ -44,8 +46,14 @@ def _load_data(connection: Connection) -> None:
     _insert(connection, users, _read("users.json"))
     _insert(connection, suppliers, _read("suppliers.json"))
     _insert(connection, purchase_orders, _read("spend.json"))
-    _insert(connection, events, [event | waiting for event in seeded_events])
+    _insert(connection, events, [event | waiting | _clock(event) for event in seeded_events])
     _insert(connection, rfqs, [e | terms | {"event_id": e["id"]} for e in seeded_events])
+
+
+def _clock(event: Row) -> Row:
+    """Return an event's clock, standing still on the morning it opens."""
+    opens = datetime.combine(date.fromisoformat(event["opens_on"]), OPENING_TIME)
+    return {"clock_time": opens, "clock_speed": Speed.A_WEEK_IN_15_SECONDS}
 
 
 def _read(name: str) -> list[Row]:

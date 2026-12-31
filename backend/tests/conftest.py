@@ -13,6 +13,7 @@ from backend.database import create_database
 from backend.dependencies import get_engine
 from backend.main import app
 from backend.seed import rebuild
+from backend.tests.real_time import RealTime
 from backend.tests.sign_in import PROJECT, published_keys
 from backend.tests.supplier_sim import SECRET, SimStandIn
 
@@ -56,3 +57,9 @@ def sim(monkeypatch: pytest.MonkeyPatch) -> SimStandIn:
     stand_in = SimStandIn()
     monkeypatch.setattr("backend.runtime_calls.httpx2.post", stand_in.post)
     return stand_in
+
+
+@pytest.fixture
+def real_time(monkeypatch: pytest.MonkeyPatch) -> RealTime:
+    """Return a stand-in for real time that passes only when a test says so."""
+    return RealTime(monkeypatch)

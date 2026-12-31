@@ -7,7 +7,7 @@ from enum import StrEnum
 from typing import Any
 
 from pydantic import BaseModel
-from sqlalchemy import Connection, RowMapping, select
+from sqlalchemy import Connection, RowMapping, and_, select
 
 from backend.statuses import ThreadStatus
 from backend.tables import messages, suppliers, threads
@@ -20,6 +20,10 @@ class Sender(StrEnum):
 
     VOLTWAY = "voltway"
     SUPPLIER = "supplier"
+
+
+# A reply that the event's clock hasn't reached. Nobody at Voltway may see it yet.
+ON_ITS_WAY = and_(messages.c.sender == Sender.SUPPLIER, messages.c.delivered.is_(False))
 
 
 class Offer(BaseModel):
@@ -37,6 +41,7 @@ class Message(BaseModel):
     """One message. Delivered says whether it reached the other side."""
 
     id: int
+    round: int
     sender: Sender
     text: str
     sent_at: datetime
@@ -76,9 +81,12 @@ def offer_columns(offer: Offer) -> dict[str, Any]:
 
 
 def _messages_by_thread(connection: Connection, event_id: str) -> dict[int, list[Message]]:
-    """Return an event's messages by thread, oldest first."""
+    """Return an event's messages by thread, oldest first, without replies on their way."""
     query = (
-        select(messages).join(threads).where(threads.c.event_id == event_id).order_by(messages.c.id)
+        select(messages)
+        .join(threads)
+        .where(threads.c.event_id == event_id, ~ON_ITS_WAY)
+        .order_by(messages.c.id)
     )
     written = defaultdict(list)
     for row in connection.execute(query).mappings():

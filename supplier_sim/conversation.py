@@ -1,5 +1,6 @@
 """The messages that pass between the Sourcing Desk and a supplier."""
 
+from datetime import datetime
 from decimal import Decimal
 from typing import Literal
 
@@ -18,6 +19,8 @@ class DeliverMessage(BaseModel):
 
     operation: Literal["deliver_message"]
     thread_id: int
+    round: int
+    sent_at: datetime
     supplier_id: str
     text: str
     rfq: Rfq
@@ -35,8 +38,10 @@ class Offer(BaseModel):
 
 
 class Reply(BaseModel):
-    """A supplier's reply on its thread."""
+    """A supplier's reply to one round, with the simulated time it is due."""
 
     thread_id: int
+    round: int
+    due_at: datetime
     text: str
     offer: Offer

@@ -16,6 +16,7 @@ const EVENT: api.SourcingEvent = {
   manager_name: "Tomas Rivera",
   request: "2,500 hub motors, please.",
   opens_on: "2027-01-18",
+  clock: { time: "2027-01-18T09:00:00Z", speed: 40320 },
   budget_usd: "295000.00",
   target_unit_price_usd: "95.00",
   walk_away_unit_price_usd: "112.00",
@@ -341,4 +342,21 @@ it("checks for quotes until every supplier has answered", async () => {
   const loads = vi.mocked(api.getEvent).mock.calls.length;
   await wait(10000);
   expect(vi.mocked(api.getEvent).mock.calls.length).toBe(loads);
+});
+
+it("shows the event's own date, and lets only its manager change the speed", async () => {
+  open("/events/evt-1");
+  const clock = await screen.findByRole("region", { name: "Event clock" });
+  expect(within(clock).getByText("Jan 18, 2027, 9:00 AM")).toBeTruthy();
+  const slower = await within(clock).findByRole("button", { name: "Switch to real time" });
+  vi.mocked(api.getEvent).mockResolvedValue({ ...EVENT, clock: { ...EVENT.clock, speed: 1 } });
+  fireEvent.click(slower);
+  await within(clock).findByRole("button", { name: "Switch to a week in 15 seconds" });
+  expect(api.setClockSpeed).toHaveBeenCalledExactlyOnceWith("evt-1", 1);
+  cleanup();
+  vi.mocked(api.getMe).mockResolvedValue({ ...TOMAS, role: "procurement_director" });
+  open("/events/evt-1");
+  await screen.findByText("Waits for suppliers at real time");
+  await screen.findByText(/Tomas Rivera, procurement director/);
+  expect(screen.queryByRole("button", { name: /Switch to/ })).toBeNull();
 });

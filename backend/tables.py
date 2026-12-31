@@ -130,6 +130,9 @@ events = Table(
     Column("walk_away_unit_price_usd", Exact, nullable=False),
     Column("floor_unit_price_usd", Exact, nullable=False),
     Column("chargeable_weight_kg", Exact, nullable=False),
+    Column("clock_time", UtcTime, nullable=False),
+    Column("clock_saved_at", UtcTime),  # Real time. Empty until the clock starts
+    Column("clock_speed", Integer, nullable=False),
 )
 
 # What suppliers are told. One for each event, so every supplier gets the same RFQ and deadline.
@@ -161,14 +164,17 @@ threads = Table(
     UniqueConstraint("event_id", "supplier_id"),
 )
 
+# A supplier's reply isn't delivered until the event's clock reaches the time it was sent.
 messages = Table(
     "messages",
     metadata,
     Column("id", Integer, primary_key=True),
     Column("thread_id", ForeignKey(threads.c.id), nullable=False, index=True),
+    Column("round", Integer, nullable=False),
     Column("sender", String, nullable=False),
     Column("text", Text, nullable=False),
     Column("sent_at", UtcTime, nullable=False),
+    Column("tried_at", UtcTime),  # Real time of our last try to deliver it
     Column("delivered", Boolean, nullable=False),
     Column("offer_unit_price", Exact),
     Column("offer_currency", String),
@@ -176,4 +182,5 @@ messages = Table(
     Column("offer_incoterm", String),
     Column("offer_lead_time_days", Integer),
     Column("offer_payment_terms_days", Integer),
+    UniqueConstraint("thread_id", "round", "sender"),
 )
