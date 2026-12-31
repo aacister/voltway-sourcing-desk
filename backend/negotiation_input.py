@@ -1,0 +1,81 @@
+"""Everything a negotiator may know. The one place that decides it."""
+
+from datetime import date
+from decimal import Decimal
+
+from pydantic import BaseModel
+
+from backend.event_records import Event
+from backend.offers import (
+    INCOTERMS,
+    LAST_ROUND,
+    MAX_PAYMENT_DAYS,
+    MIN_PAYMENT_DAYS,
+    PREFERRED_PAYMENT_DAYS,
+)
+from backend.rfq_message import RfqForSuppliers, rfq_for_suppliers
+from backend.statuses import ThreadStatus
+from backend.thread_records import Offer, Sender, Thread
+
+
+class Said(BaseModel):
+    """One message on the thread."""
+
+    round: int
+    sender: Sender
+    text: str
+    offer: Offer | None
+
+
+class Targets(BaseModel):
+    """The prices to negotiate within. A supplier may never learn them."""
+
+    target_unit_price: Decimal
+    walk_away_unit_price: Decimal
+    floor_unit_price: Decimal
+
+
+class TradingRoom(BaseModel):
+    """The terms that may be traded."""
+
+    min_payment_days: int = MIN_PAYMENT_DAYS
+    preferred_payment_days: int = PREFERRED_PAYMENT_DAYS
+    max_payment_days: int = MAX_PAYMENT_DAYS
+    incoterms: tuple[str, ...] = INCOTERMS
+
+
+class NegotiationInput(BaseModel):
+    """What one negotiator knows. It never holds the budget, or anything of another supplier's."""
+
+    event_id: str
+    supplier_name: str
+    is_negotiators_turn: bool
+    today: date
+    round: int  # The one the supplier has answered
+    last_round: int = LAST_ROUND
+    rfq: RfqForSuppliers
+    targets: Targets
+    trading_room: TradingRoom
+    messages: list[Said]
+
+
+def negotiation_input(event: Event, thread: Thread) -> NegotiationInput:
+    """Return what the negotiator on one thread may know."""
+    return NegotiationInput(
+        event_id=event.id,
+        supplier_name=thread.supplier_name,
+        is_negotiators_turn=thread.status == ThreadStatus.NEGOTIATING,
+        today=event.clock.time.date(),
+        round=thread.messages[-1].round,
+        rfq=rfq_for_suppliers(event.rfq),
+        targets=Targets(
+            target_unit_price=event.target_unit_price_usd,
+            walk_away_unit_price=event.walk_away_unit_price_usd,
+            floor_unit_price=event.floor_unit_price_usd,
+        ),
+        trading_room=TradingRoom(),
+        messages=[
+            Said.model_validate(message.model_dump(include=set(Said.model_fields)))
+            for message in thread.messages
+        ],
+    )

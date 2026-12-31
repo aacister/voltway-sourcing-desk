@@ -1,6 +1,6 @@
 # Voltway Sourcing Desk
 
-**Work in progress.** Stage 1 of 7 is built: sign in, send an RFQ to simulated suppliers and see their quotes arrive. The AI agents come next. See [status](docs/STATUS.md).
+**Work in progress.** Stage 2 of 7 is built: send an RFQ to simulated suppliers, then watch the first AI agent negotiate with one of them over several rounds. See [status](docs/STATUS.md).
 
 A multi-agent AI application that negotiates with suppliers for Voltway, a fictional e-bike maker. It will be deployed to AWS, utilizing Amazon Bedrock AgentCore. People approve every RFQ and award via langgraph interrupts.
 

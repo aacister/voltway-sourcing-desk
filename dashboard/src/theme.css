@@ -92,6 +92,12 @@ button:disabled {
   cursor: default;
 }
 
+button.minor {
+  padding: 3px 9px;
+  background: var(--row);
+  color: var(--ink);
+}
+
 header {
   display: flex;
   flex-wrap: wrap;
@@ -278,10 +284,29 @@ td.numeric {
   color: var(--raspberry-text);
 }
 
+.cerulean {
+  color: var(--cerulean-text);
+}
+
+.wide {
+  grid-column: 1 / -1;
+}
+
 .message {
   display: grid;
   gap: 2px;
   overflow-wrap: anywhere;
+}
+
+.text {
+  white-space: pre-line;
+}
+
+/* The negotiator's own thinking, set apart from what was said to the supplier */
+.private {
+  padding: 6px 8px;
+  border-radius: 6px;
+  background: var(--row);
 }
 
 .actions {

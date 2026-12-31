@@ -8,14 +8,14 @@ from sqlalchemy import Engine, update
 
 from backend.tables import suppliers
 from backend.tests.approvals import THREE_CELL_SUPPLIERS, approve, event
+from backend.tests.apps import AppStandIn
 from backend.tests.sign_in import HELEN, TOMAS
-from backend.tests.supplier_sim import SimStandIn
 
 FRAMES = ["changhua-frameworks", "mekong-alloy"]
 
 
 def test_an_approved_rfq_reaches_every_invited_supplier(
-    client: TestClient, sim: SimStandIn
+    client: TestClient, sim: AppStandIn
 ) -> None:
     assert approve(client, THREE_CELL_SUPPLIERS).status_code == 204
     approved = event(client)
@@ -33,14 +33,24 @@ def test_an_approved_rfq_reaches_every_invited_supplier(
     assert [m["supplier_id"] for m in sim.received] == THREE_CELL_SUPPLIERS
 
 
-def test_suppliers_are_told_nothing_confidential(client: TestClient, sim: SimStandIn) -> None:
+def test_suppliers_are_told_nothing_confidential(client: TestClient, sim: AppStandIn) -> None:
     before = event(client)
     approve(client, THREE_CELL_SUPPLIERS)
     limits = [value for name, value in before.items() if name.endswith("_usd")]
     assert len(limits) == 4
     names = {"kestrel-cells": "Kestrel", "hanbit-energy": "Hanbit", "mizuho-ridge-cells": "Mizuho"}
     for message in sim.received:
-        assert message.keys() == {"operation", "thread_id", "supplier_id", "text", "rfq"}
+        assert message.keys() == {
+            "operation",
+            "thread_id",
+            "round",
+            "sent_at",
+            "supplier_id",
+            "text",
+            "rfq",
+            "offer",
+        }
+        assert message["offer"] is None
         sent = json.dumps(message)
         others = [n for s, n in names.items() if s != message["supplier_id"]]
         other_ids = [s for s in names if s != message["supplier_id"]]
@@ -48,7 +58,7 @@ def test_suppliers_are_told_nothing_confidential(client: TestClient, sim: SimSta
             assert secret not in sent, secret
 
 
-def test_every_supplier_gets_the_same_rfq(client: TestClient, sim: SimStandIn) -> None:
+def test_every_supplier_gets_the_same_rfq(client: TestClient, sim: AppStandIn) -> None:
     approve(client, THREE_CELL_SUPPLIERS)
     first, *others = [(m["text"], m["rfq"]) for m in sim.received]
     assert len(others) == 2
@@ -71,7 +81,7 @@ def test_every_supplier_gets_the_same_rfq(client: TestClient, sim: SimStandIn) -
 )
 def test_the_policy_decides_who_may_be_invited(
     client: TestClient,
-    sim: SimStandIn,
+    sim: AppStandIn,
     event_id: str,
     email: str | None,
     invited: list[str],
@@ -90,7 +100,7 @@ def test_the_policy_decides_who_may_be_invited(
     [({"min_order_quantity": 300001}, "POL-3.2"), ({"certifications": ["ISO 9001"]}, "POL-2.3")],
 )
 def test_a_supplier_must_accept_the_quantity_and_be_certified(
-    client: TestClient, sim: SimStandIn, seeded: Engine, change: dict[str, object], section: str
+    client: TestClient, sim: AppStandIn, seeded: Engine, change: dict[str, object], section: str
 ) -> None:
     with seeded.begin() as connection:
         connection.execute(
@@ -102,7 +112,7 @@ def test_a_supplier_must_accept_the_quantity_and_be_certified(
     assert sim.received == []
 
 
-def test_a_high_risk_supplier_needs_a_reason(client: TestClient, sim: SimStandIn) -> None:
+def test_a_high_risk_supplier_needs_a_reason(client: TestClient, sim: AppStandIn) -> None:
     invited = [*THREE_CELL_SUPPLIERS[:2], "redwater-power"]
     assert approve(client, invited, risk_reason="  ").status_code == 422
     assert approve(client, invited, risk_reason=" A second source ").status_code == 204
@@ -112,14 +122,14 @@ def test_a_high_risk_supplier_needs_a_reason(client: TestClient, sim: SimStandIn
 
 @pytest.mark.parametrize("email", [TOMAS, HELEN])
 def test_only_the_category_manager_approves(
-    client: TestClient, sim: SimStandIn, email: str
+    client: TestClient, sim: AppStandIn, email: str
 ) -> None:
     assert approve(client, THREE_CELL_SUPPLIERS, email=email).status_code == 403
     assert event(client)["status"] == "waiting_for_rfq_approval"
     assert sim.received == []
 
 
-def test_an_rfq_is_approved_once(client: TestClient, sim: SimStandIn) -> None:
+def test_an_rfq_is_approved_once(client: TestClient, sim: AppStandIn) -> None:
     assert approve(client, THREE_CELL_SUPPLIERS).status_code == 204
     again = approve(client, [*THREE_CELL_SUPPLIERS, "solenne-cellules"])
     assert again.status_code == 409

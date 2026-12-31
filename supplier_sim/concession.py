@@ -7,7 +7,9 @@ from supplier_sim.personas import Persona
 CENT = Decimal("0.01")
 
 
-def opening_price(persona: Persona, product: str) -> Decimal:
-    """Return the first price a supplier asks: its reservation price plus its markup."""
-    markup = 1 + persona.opening_markup_pct / 100
-    return (persona.reservation_prices_usd[product] * markup).quantize(CENT, ROUND_HALF_UP)
+def asking_price(persona: Persona, product: str, round_number: int) -> Decimal:
+    """Return the price a supplier asks in a round, the first being its opening price."""
+    reservation = persona.reservation_prices_usd[product]
+    opening = (reservation * (1 + persona.opening_markup_pct / 100)).quantize(CENT, ROUND_HALF_UP)
+    given_up = persona.concession_curve[round_number - 1]
+    return (opening - (opening - reservation) * given_up).quantize(CENT, ROUND_HALF_UP)

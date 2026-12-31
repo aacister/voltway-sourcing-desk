@@ -3,7 +3,12 @@ import { get, post } from "./connection";
 import type { Amount } from "./format";
 
 export type EventStatus = "waiting_for_rfq_approval" | "negotiating";
-export type ThreadStatus = "waiting_for_supplier" | "quoted";
+export type ThreadStatus =
+  "waiting_for_supplier" | "quoted" | "negotiating" | "final_offer" | "walk_away" | "needs_manager";
+/** How many times faster than real time an event waits for its suppliers. */
+export const REAL_TIME = 1;
+export const A_WEEK_IN_15_SECONDS = 40320;
+export type ClockSpeed = typeof REAL_TIME | typeof A_WEEK_IN_15_SECONDS;
 export type SupplierStatus = "active" | "blocked";
 
 export interface User {
@@ -38,6 +43,12 @@ export interface Rfq {
   currency: string;
 }
 
+/** An event's simulated time, and how many times faster than real time it waits. */
+export interface Clock {
+  time: string;
+  speed: ClockSpeed;
+}
+
 export interface SourcingEvent {
   id: string;
   title: string;
@@ -46,12 +57,14 @@ export interface SourcingEvent {
   manager_name: string;
   request: string;
   opens_on: string;
+  clock: Clock;
   budget_usd: Amount;
   target_unit_price_usd: Amount;
   walk_away_unit_price_usd: Amount;
   floor_unit_price_usd: Amount;
   rfq: Rfq;
   threads: Thread[];
+  negotiations: Negotiation[];
 }
 
 export interface Offer {
@@ -65,6 +78,7 @@ export interface Offer {
 
 export interface Message {
   id: number;
+  round: number;
   sender: "voltway" | "supplier";
   text: string;
   sent_at: string;
@@ -79,6 +93,25 @@ export interface Thread {
   status: ThreadStatus;
   risk_reason: string | null;
   messages: Message[];
+}
+
+/** What the negotiator decided after a round's answer. Refused if it broke a rule. */
+export interface Move {
+  id: number;
+  round: number;
+  kind: "counteroffer" | "final_offer" | "walk_away";
+  reason: string;
+  refusal: string | null;
+  decided_at: string;
+  offer: Offer | null;
+}
+
+export interface Negotiation {
+  thread_id: number;
+  last_round: number;
+  stop_reason: string | null;
+  cost_usd: Amount;
+  moves: Move[];
 }
 
 export interface Candidate {
@@ -143,7 +176,12 @@ export const listCandidates = (eventId: string) =>
   get<Candidate[]>(`/events/${encodeURIComponent(eventId)}/candidates`);
 export const approveRfq = (eventId: string, invitations: Invitation[]) =>
   post(`/events/${encodeURIComponent(eventId)}/approve-rfq`, { invitations });
+export const setClockSpeed = (eventId: string, speed: ClockSpeed) =>
+  post(`/events/${encodeURIComponent(eventId)}/clock-speed`, { speed });
 export const resendMessage = (messageId: number) => post(`/messages/${String(messageId)}/resend`);
+export const startNegotiation = (threadId: number) =>
+  post(`/threads/${String(threadId)}/negotiation`);
+export const tryAgain = (threadId: number) => post(`/threads/${String(threadId)}/try-again`);
 export const listSuppliers = () => get<Supplier[]>("/suppliers");
 export const getSupplier = (supplierId: string) =>
   get<SupplierProfile>(`/suppliers/${encodeURIComponent(supplierId)}`);

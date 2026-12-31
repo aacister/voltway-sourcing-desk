@@ -1,7 +1,8 @@
 import { Lock } from "lucide-react";
 import { useOutletContext, useParams } from "react-router";
 
-import { getEvent, type SourcingEvent, type User } from "../api";
+import { getEvent, type SourcingEvent, type Thread, type User } from "../api";
+import { EventClock } from "../components/EventClock";
 import { Facts } from "../components/Facts";
 import { Loading } from "../components/Loading";
 import { Mark } from "../components/Mark";
@@ -15,7 +16,8 @@ import { useLoad } from "../useLoad";
 /** One sourcing event in full. */
 export function EventDetail() {
   const { eventId = "" } = useParams();
-  const { reload, ...loaded } = useLoad(getEvent, eventId, isWaitingForSuppliers);
+  const user = useOutletContext<User | undefined>();
+  const { reload, ...loaded } = useLoad(getEvent, eventId, isMoving);
   return (
     <main>
       <Loading loaded={loaded}>
@@ -29,7 +31,13 @@ export function EventDetail() {
               <span>Opens {formatDate(event.opens_on)}</span>
               <code>{event.id}</code>
             </p>
-            <Suppliers event={event} reload={reload} />
+            <EventClock
+              eventId={event.id}
+              clock={event.clock}
+              canChange={manages(user, event)}
+              reload={reload}
+            />
+            <Suppliers event={event} isManager={manages(user, event)} reload={reload} />
             <div className="columns">
               <RfqCard rfq={event.rfq} />
               <div>
@@ -47,25 +55,56 @@ export function EventDetail() {
   );
 }
 
-function isWaitingForSuppliers(event: SourcingEvent): boolean {
-  return event.threads.some((thread) => thread.status === "waiting_for_supplier");
+function manages(user: User | undefined, event: SourcingEvent): boolean {
+  return user?.role === "category_manager" && user.categories.includes(event.category);
+}
+
+/** Whether a supplier or the negotiator is still to answer. */
+function isMoving(event: SourcingEvent): boolean {
+  return event.threads.some(isRunning);
+}
+
+function isRunning(thread: Thread): boolean {
+  return thread.status === "waiting_for_supplier" || thread.status === "negotiating";
 }
 
 /** Who may receive the RFQ, or once it is sent, what each supplier said. */
-function Suppliers({ event, reload }: { event: SourcingEvent; reload: () => Promise<void> }) {
-  const user = useOutletContext<User | undefined>();
-  const isManager = user?.role === "category_manager" && user.categories.includes(event.category);
+function Suppliers({
+  event,
+  isManager,
+  reload,
+}: {
+  event: SourcingEvent;
+  isManager: boolean;
+  reload: () => Promise<void>;
+}) {
   if (event.status === "waiting_for_rfq_approval")
     return isManager ? <SupplierPicker eventId={event.id} reload={reload} /> : null;
-  const quoted = event.threads.filter((thread) => thread.status === "quoted").length;
+  const quoted = event.threads.filter((thread) =>
+    thread.messages.some((message) => message.sender === "supplier"),
+  ).length;
+  const negotiationOn = (thread: Thread) =>
+    event.negotiations.find((negotiation) => negotiation.thread_id === thread.id);
+  const isFree = !event.threads.some((thread) => negotiationOn(thread) && isRunning(thread));
+  // A negotiation is what there is to follow, so it goes first
+  const threads = event.threads.toSorted(
+    (a, b) => Number(!negotiationOn(a)) - Number(!negotiationOn(b)),
+  );
   return (
     <>
       <p role="status" className="quiet">
         {quoted} of {event.threads.length} suppliers have quoted.
       </p>
       <div className="columns">
-        {event.threads.map((thread) => (
-          <SupplierThread key={thread.id} thread={thread} canSend={isManager} reload={reload} />
+        {threads.map((thread) => (
+          <SupplierThread
+            key={thread.id}
+            thread={thread}
+            negotiation={negotiationOn(thread)}
+            isManager={isManager}
+            isFree={isFree}
+            reload={reload}
+          />
         ))}
       </div>
     </>

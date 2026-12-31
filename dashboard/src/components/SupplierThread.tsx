@@ -1,40 +1,87 @@
 import { CircleAlert, RotateCw } from "lucide-react";
+import { Fragment } from "react";
 
-import { type Message, type Offer, resendMessage, type Thread } from "../api";
+import { type Message, type Negotiation, type Offer, resendMessage, type Thread } from "../api";
 import { formatCount, formatDays, formatMoney, formatPaymentTerms, formatTime } from "../format";
-import { useAction } from "../useAction";
+import { ActionButton } from "./ActionButton";
 import { Facts } from "./Facts";
 import { Mark } from "./Mark";
-import { Problem } from "./Problem";
-import { Status } from "./Status";
+import { Decision, NegotiationSummary, StartNegotiating } from "./Negotiation";
+import { OfferLine } from "./OfferLine";
+import { ThreadState } from "./Status";
 
 interface Props {
   thread: Thread;
-  canSend: boolean;
+  negotiation: Negotiation | undefined;
+  isManager: boolean;
+  /** Whether the event has no negotiation running. */
+  isFree: boolean;
   reload: () => Promise<void>;
 }
 
-/** The conversation with one supplier, with its quote first. */
-export function SupplierThread({ thread, canSend, reload }: Props) {
+/** One supplier: where it stands, its latest offer, and the conversation. */
+export function SupplierThread({ thread, negotiation, isManager, isFree, reload }: Props) {
   const heading = `thread-${String(thread.id)}`;
-  const quote = thread.messages.findLast((message) => message.offer)?.offer;
+  const quote = thread.messages.findLast((message) => message.sender === "supplier")?.offer;
   const asked = thread.messages.findLast((message) => message.sender === "voltway");
   return (
-    <section className="panel" aria-labelledby={heading}>
+    <section className={negotiation ? "panel wide" : "panel"} aria-labelledby={heading}>
       <h2 id={heading}>{thread.supplier_name}</h2>
-      <Status status={thread.status} />
-      {quote && <Quote offer={quote} />}
-      {thread.risk_reason && (
-        <p className="quiet">Invited despite its risk score: {thread.risk_reason}</p>
-      )}
-      {thread.messages.map((message) => (
-        <Said key={message.id} message={message} supplierName={thread.supplier_name} />
-      ))}
-      {canSend && asked && thread.status === "waiting_for_supplier" && (
-        <SendAgain messageId={asked.id} reload={reload} />
-      )}
+      <div role="status">
+        <ThreadState status={thread.status} />
+      </div>
+      <div className="columns">
+        <div>
+          {negotiation && (
+            <NegotiationSummary
+              thread={thread}
+              negotiation={negotiation}
+              canTryAgain={isManager && isFree}
+              reload={reload}
+            />
+          )}
+          {negotiation && <p className="quiet">The supplier's latest offer</p>}
+          {quote && <Quote offer={quote} />}
+          {thread.risk_reason && (
+            <p className="quiet">Invited despite its risk score: {thread.risk_reason}</p>
+          )}
+          {isManager && isFree && thread.status === "quoted" && (
+            <StartNegotiating threadId={thread.id} reload={reload} />
+          )}
+        </div>
+        <div>
+          <Conversation thread={thread} negotiation={negotiation} />
+          {isManager && asked && !asked.delivered && (
+            <ActionButton
+              icon={RotateCw}
+              label="Send again"
+              act={() => resendMessage(asked.id)}
+              reload={reload}
+            />
+          )}
+        </div>
+      </div>
     </section>
   );
+}
+
+/** Every message, each answer followed by what the negotiator decided about it. */
+function Conversation({
+  thread,
+  negotiation,
+}: {
+  thread: Thread;
+  negotiation: Negotiation | undefined;
+}) {
+  return thread.messages.map((message) => (
+    <Fragment key={message.id}>
+      <Said message={message} supplierName={thread.supplier_name} />
+      {message.sender === "supplier" &&
+        negotiation?.moves
+          .filter((move) => move.round === message.round)
+          .map((move) => <Decision key={move.id} move={move} />)}
+    </Fragment>
+  ));
 }
 
 function Quote({ offer }: { offer: Offer }) {
@@ -63,21 +110,8 @@ function Said({ message, supplierName }: { message: Message; supplierName: strin
           </Mark>
         )}
       </p>
-      <p>{message.text}</p>
+      <p className="text">{message.text}</p>
+      {message.offer && <OfferLine offer={message.offer} />}
     </div>
-  );
-}
-
-function SendAgain({ messageId, reload }: { messageId: number; reload: () => Promise<void> }) {
-  const { run, busy, problem } = useAction(() => resendMessage(messageId), reload);
-  return (
-    <>
-      <Problem text={problem} />
-      <div className="actions">
-        <button type="button" disabled={busy} onClick={run}>
-          <RotateCw aria-hidden /> Send again
-        </button>
-      </div>
-    </>
   );
 }
