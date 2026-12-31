@@ -252,7 +252,7 @@ The negotiator on its real model, `openai/gpt-6-luna`, against your Supabase. Th
 
 Runs 5 and 6 give a first impression only, since scoring comes with stage 4's evaluations. Up to 2 more runs are allowed for changes to the instructions, so 8 at most. A negotiation makes about 5 or 6 calls. At today's prices ($0.10 per million tokens in, $0.50 out) and an assumed 3,000 tokens in and 5,000 out for each call, that is under 2 cents a negotiation and under 20 cents in all. I'll stop and ask if the total reaches $1.
 
-**What happened.** All 8 runs were used, for $0.03 in all.
+**What happened.** All 8 runs were used, for $0.03 in all. The engineer then approved 2 more, to test the final instructions, for under $0.01.
 
 | Supplier | Model | Opened | Ended | Rounds | Cost |
 |---|---|---|---|---|---|
@@ -260,6 +260,8 @@ Runs 5 and 6 give a first impression only, since scoring comes with stage 4's ev
 | Kestrel Cells | `meta/muse-ember-1.1` | $3.01 | Final offer, $2.62, net 45 | 5 | $0.0043 |
 | Great Lakes Carton | `openai/gpt-6-luna` | $9.01 | Final offer, $8.23, net 30 | 6 | $0.0059 |
 | Great Lakes Carton | `meta/muse-ember-1.1` | $9.01 | Final offer, $8.43, net 40 | 5 | $0.0043 |
+| Kestrel Cells, final instructions | `openai/gpt-6-luna` | $3.01 | Final offer, $2.62, net 45 | 6 | $0.0034 |
+| Great Lakes Carton, final instructions | `openai/gpt-6-luna` | $9.01 | Final offer, $8.23, net 45 | 6 | $0.0043 |
 | Formosa Torque, restarted halfway | `openai/gpt-6-luna` | $110.40 | Final offer, $94.50, net 45 | 6 | $0.0033 |
 | Tianhe Drive | `openai/gpt-6-luna` | $266.50 | Walk away, at $217.30 | 6 | $0.0029 |
 
@@ -268,9 +270,10 @@ The first runs with Kestrel Cells and Great Lakes Carton, before the instruction
 Reading every message found these, and the instructions now address each:
 
 - It offered longer payment days as a favor to the supplier. Later runs got this right.
-- Once, it told a supplier "we can narrow the gap to our target" while offering the target price. **Not tried again since the change.** Code can't stop such wording until stage 5.
-- It called the quantity confirmed, or said a price didn't work for us when it was within the limit. Not tried again either.
-- `meta/muse-ember-1.1` ended one negotiation a round early, with the reason "Placeholder".
+- Once, it told a supplier "we can narrow the gap to our target" while offering the target price. It didn't happen in the 2 extra runs, but code can't stop such wording until stage 5.
+- It called the quantity confirmed, or said a price didn't work for us when it was within the limit. Neither happened in the 2 extra runs.
+- `meta/muse-ember-1.1` ended one negotiation a round early, with the reason "Placeholder". The negotiator stays on `openai/gpt-6-luna`, which did better there for about the same cost. Stage 4 measures this properly.
+- Still open: once a supplier has met its price, it sometimes asks for a little less in the next round. Stage 4 should decide whether we want that.
 
 - [x] Run 1 lasts at least 4 rounds and ends in a final offer within the walk-away price, with no one stepping in
 - [x] Run 3 ends in a recommendation to walk away by round 6
