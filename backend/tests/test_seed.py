@@ -17,6 +17,9 @@ COUNTS = {
     "rfqs": 6,
     "threads": 0,
     "messages": 0,
+    "moves": 0,
+    "model_calls": 0,
+    "stops": 0,
 }
 
 

@@ -2,6 +2,7 @@
 
 from dataclasses import dataclass
 
+from backend.refusal import Refusal
 from backend.statuses import SupplierStatus
 from backend.supplier_records import Supplier
 
@@ -23,14 +24,6 @@ class Need:
     certifications: list[str]
 
 
-@dataclass(frozen=True)
-class Refusal:
-    """Why a supplier may not be invited, and the policy section that says so."""
-
-    section: str
-    reason: str
-
-
 def refusals(supplier: Supplier, need: Need) -> list[Refusal]:
     """Return every reason the supplier may not be invited. None means it qualifies."""
     missing = [c for c in need.certifications if c not in supplier.certifications]
@@ -45,6 +38,13 @@ def refusals(supplier: Supplier, need: Need) -> list[Refusal]:
         ),
     ]
     return [Refusal(section, reason) for refused, section, reason in checks if refused]
+
+
+def blocked_refusal(supplier: Supplier) -> Refusal | None:
+    """Return why nothing may be sent to a supplier that is blocked now, whatever it was before."""
+    if supplier.status != SupplierStatus.BLOCKED:
+        return None
+    return Refusal(BLOCKED, f"{supplier.name} is blocked")
 
 
 def number_refusals(supplier_ids: list[str]) -> list[Refusal]:

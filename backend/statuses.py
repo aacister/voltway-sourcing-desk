@@ -15,6 +15,14 @@ class ThreadStatus(StrEnum):
 
     WAITING_FOR_SUPPLIER = "waiting_for_supplier"
     QUOTED = "quoted"
+    NEGOTIATING = "negotiating"  # The negotiator's turn
+    FINAL_OFFER = "final_offer"
+    WALK_AWAY = "walk_away"
+    NEEDS_MANAGER = "needs_manager"
+
+
+# Where a thread with a negotiation on it stands until the negotiation ends or stops
+RUNNING = (ThreadStatus.NEGOTIATING, ThreadStatus.WAITING_FOR_SUPPLIER)
 
 
 class SupplierStatus(StrEnum):

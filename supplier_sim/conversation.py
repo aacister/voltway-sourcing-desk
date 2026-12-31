@@ -1,5 +1,6 @@
 """The messages that pass between the Sourcing Desk and a supplier."""
 
+from datetime import datetime
 from decimal import Decimal
 from typing import Literal
 
@@ -13,18 +14,8 @@ class Rfq(BaseModel):
     quantity: int
 
 
-class DeliverMessage(BaseModel):
-    """A message from Voltway to one supplier."""
-
-    operation: Literal["deliver_message"]
-    thread_id: int
-    supplier_id: str
-    text: str
-    rfq: Rfq
-
-
 class Offer(BaseModel):
-    """What the supplier offers, beside the text that says it."""
+    """What one side offers, beside the text that says it."""
 
     unit_price: Decimal
     currency: str
@@ -34,9 +25,24 @@ class Offer(BaseModel):
     payment_terms_days: int
 
 
+class DeliverMessage(BaseModel):
+    """A message from Voltway to one supplier. An RFQ carries no offer."""
+
+    operation: Literal["deliver_message"]
+    thread_id: int
+    round: int
+    sent_at: datetime
+    supplier_id: str
+    text: str
+    rfq: Rfq
+    offer: Offer | None
+
+
 class Reply(BaseModel):
-    """A supplier's reply on its thread."""
+    """A supplier's reply to one round, with the simulated time it is due."""
 
     thread_id: int
+    round: int
+    due_at: datetime
     text: str
     offer: Offer
