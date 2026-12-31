@@ -1,6 +1,6 @@
 # Status
 
-Stage 1 is built, from `docs/PLAN.md`. Stage 2, one negotiator, is being built from `docs/PLAN_NEGOTIATOR.md`.
+Stage 1 is built, from `docs/PLAN.md`, and stage 2, one negotiator, from `docs/PLAN_NEGOTIATOR.md`.
 
 | Stage 2 phase | What it adds | Status |
 |---|---|---|
@@ -8,7 +8,7 @@ Stage 1 is built, from `docs/PLAN.md`. Stage 2, one negotiator, is being built f
 | 2 | Counteroffers and the rules | Done |
 | 3 | The negotiator | Done |
 | 4 | The page | Done |
-| 5 | Real runs | |
+| 5 | Real runs | Done |
 
 ## Running it
 

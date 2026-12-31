@@ -35,7 +35,7 @@ def start_negotiation(thread_id: int, user: SignedIn, database: Database) -> Non
 def try_again(thread_id: int, user: SignedIn, database: Database) -> None:
     """Let a negotiation that stopped carry on."""
     _check_manager(database, user, thread_id)
-    _hand_over(database, thread_id, ThreadStatus.NEEDS_MANAGER, stop_reason=None)
+    _hand_over(database, thread_id, ThreadStatus.NEEDS_MANAGER)
 
 
 def _check_manager(connection: Connection, user: User, thread_id: int) -> None:
@@ -49,7 +49,7 @@ def _check_manager(connection: Connection, user: User, thread_id: int) -> None:
 
 
 def _hand_over(
-    connection: Connection, thread_id: int, expected: ThreadStatus, **changes: str | None
+    connection: Connection, thread_id: int, expected: ThreadStatus, **changes: str
 ) -> None:
     """Make it the negotiator's turn, if the thread stands where it should."""
     handed_over = (

@@ -166,7 +166,6 @@ threads = Table(
     Column("risk_reason", Text),
     Column("negotiation_id", String, unique=True),  # Empty until a negotiation starts
     Column("started_by", ForeignKey(users.c.id)),
-    Column("stop_reason", Text),
     Column("asked_at", UtcTime),  # Real time. Empty when the agents haven't heard of this turn
     UniqueConstraint("event_id", "supplier_id"),
 )
@@ -223,6 +222,16 @@ moves = Table(
     Column("decided_at", UtcTime, nullable=False),
     *_offer_columns(),
     UniqueConstraint("thread_id", "round", "attempt"),
+)
+
+# Each time a negotiation stopped for the category manager.
+stops = Table(
+    "stops",
+    metadata,
+    Column("id", Integer, primary_key=True),
+    Column("thread_id", ForeignKey(threads.c.id), nullable=False, index=True),
+    Column("reason", Text, nullable=False),
+    Column("stopped_at", UtcTime, nullable=False),
 )
 
 model_calls = Table(

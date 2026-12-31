@@ -7,7 +7,7 @@ from fastapi.testclient import TestClient
 from sqlalchemy import Engine, func, select, update
 
 from backend.heartbeat import beat
-from backend.tables import model_calls, moves, suppliers, threads
+from backend.tables import model_calls, moves, stops, suppliers, threads
 from backend.tests.apps import AppStandIn
 from backend.tests.negotiating import (
     FINAL_OFFER,
@@ -177,20 +177,24 @@ def test_the_second_refusal_in_a_row_stops_the_negotiation(
     client: TestClient, negotiator: Negotiator, sim: AppStandIn, seeded: Engine
 ) -> None:
     too_high = counteroffer(unit_price="2.96")
-    stops = []
+    stopped_by = []
     for attempt in (1, 2, 2, 3, 4):
         if attempt == 3:
             assert negotiator.thread()["status"] == "needs_manager"
             assert try_again(client).status_code == 204
-        stops.append(negotiator.move(1, too_high, attempt).json()["is_stopped"])
-    assert stops == [False, True, True, False, True]
+        stopped_by.append(negotiator.move(1, too_high, attempt).json()["is_stopped"])
+    assert stopped_by == [False, True, True, False, True]
     assert negotiator.thread()["status"] == "needs_manager"
     with seeded.connect() as connection:
-        stopped = select(threads.c.stop_reason).where(threads.c.id == negotiator.thread_id)
-        assert connection.execute(stopped).scalar_one() == (
-            "Two moves in a row broke a rule. "
-            "The unit price is above the walk-away price of 2.95 (POL-4.2)."
-        )
+        stopped = select(stops.c.reason).where(stops.c.thread_id == negotiator.thread_id)
+        assert (
+            connection.execute(stopped).scalars().all()
+            == [
+                "Two moves in a row broke a rule. "
+                "The unit price is above the walk-away price of 2.95 (POL-4.2)."
+            ]
+            * 2
+        )  # Both are kept
     assert sim.received == []
 
 
@@ -246,14 +250,14 @@ def test_a_stopped_negotiation_carries_on_when_the_manager_says(
         )
     assert negotiator.thread()["status"] == "needs_manager"
     with seeded.connect() as connection:
-        stopped = select(threads.c.stop_reason).where(threads.c.id == negotiator.thread_id)
+        stopped = select(stops.c.reason).where(stops.c.thread_id == negotiator.thread_id)
         assert connection.execute(stopped).scalar_one() == "The model can't be reached."
         negotiation_id = connection.execute(_negotiation_id(negotiator)).scalar_one()
     assert negotiator.move(1, WALK_AWAY).status_code == 409
     assert try_again(client).status_code == 204
     with seeded.connect() as connection:
         assert connection.execute(_negotiation_id(negotiator)).scalar_one() == negotiation_id
-        assert connection.execute(stopped).scalar_one() is None
+        assert connection.execute(stopped).scalar_one() == "The model can't be reached."  # Kept
     assert negotiator.move(1, WALK_AWAY).status_code == 204
 
 

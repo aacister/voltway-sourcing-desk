@@ -68,6 +68,19 @@ def test_an_answer_that_is_not_a_move_still_says_what_it_cost(
     assert call and call.cost_usd > 0
 
 
+@pytest.mark.parametrize(
+    ("field", "value"),
+    [("lead_time_days", 2**31), ("payment_terms_days", -1), ("text", "a\0b"), ("incoterm", "\0")],
+)
+def test_an_answer_the_backend_could_not_record_is_not_a_move(
+    open_router: OpenRouterStandIn, field: str, value: object
+) -> None:
+    wrong = counteroffer("2.50")
+    wrong["decision"][field] = value
+    open_router.answer = lambda _: wrong
+    assert decide(KNOWN, None).move is None
+
+
 @pytest.mark.parametrize("finish_reason", ["length", "content_filter"])
 def test_an_answer_cut_short_still_says_what_it_cost(
     open_router: OpenRouterStandIn, finish_reason: str
@@ -92,3 +105,19 @@ def test_a_model_that_cannot_be_reached_has_failed(open_router: OpenRouterStandI
     with pytest.raises(ModelFailed):
         decide(KNOWN, None)
     assert len(open_router.requests) == 3
+
+
+def test_each_answer_is_capped_so_that_a_call_has_a_most_it_can_cost(
+    open_router: OpenRouterStandIn,
+) -> None:
+    decide({}, None)
+    assert open_router.requests[0]["max_completion_tokens"] == 16_000
+
+
+def test_why_the_model_failed_is_logged(
+    open_router: OpenRouterStandIn, caplog: pytest.LogCaptureFixture
+) -> None:
+    open_router.is_down = True
+    with pytest.raises(ModelFailed):
+        decide({}, None)
+    assert "503" in caplog.text

@@ -93,7 +93,7 @@ def make_move(
 def record_stop(stop: Stop, negotiation: RequestedNegotiation, database: Database) -> None:
     """Stop a negotiation until the category manager lets it carry on, unless it has moved on."""
     if stop.round == negotiation.thread.messages[-1].round:
-        moves.stop(database, negotiation.thread.id, stop.reason)
+        moves.stop(database, *negotiation, stop.reason)
 
 
 @router.post(

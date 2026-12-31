@@ -6,6 +6,7 @@ from contextlib import contextmanager
 from functools import cache
 from threading import Lock
 
+from langchain_core.runnables import RunnableConfig
 from langgraph.graph.state import CompiledStateGraph
 from langgraph.types import Command, StateSnapshot
 
@@ -73,7 +74,22 @@ def _run(negotiation_id: str, negotiation: api.Negotiation) -> None:
     saved = graph.get_state(config)
     if _awaited_round(saved) > negotiation.round:
         return  # This request is older than the graph's last move
-    graph.invoke(_next_step(saved, negotiation_id, negotiation.round), config, durability="sync")
+    if saved.next == ("stop",):  # It died while stopping, and the manager may have tried again
+        _ask_afresh(graph, config)
+        saved = graph.get_state(config)
+    step = _next_step(saved, negotiation_id, negotiation.round)
+    try:
+        graph.invoke(step, config, durability="sync")
+    except api.BackendUnavailable:
+        raise
+    except Exception:
+        _ask_afresh(graph, config)  # Or trying again would only repeat what failed
+        raise
+
+
+def _ask_afresh(graph: CompiledStateGraph[State], config: RunnableConfig) -> None:
+    """Make the graph's next step to ask the model again, as when the manager says carry on."""
+    graph.update_state(config, {"failures": 0}, as_node="wait_for_manager")
 
 
 def _awaited_round(saved: StateSnapshot) -> int:

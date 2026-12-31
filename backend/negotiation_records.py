@@ -9,7 +9,8 @@ from pydantic import BaseModel
 from sqlalchemy import Connection, select
 
 from backend.offers import LAST_ROUND
-from backend.tables import model_calls, moves, threads
+from backend.statuses import ThreadStatus
+from backend.tables import model_calls, moves, stops, threads
 from backend.thread_records import Offer, offer_in
 
 
@@ -30,26 +31,27 @@ class NegotiationRecord(BaseModel):
 
     thread_id: int
     last_round: int = LAST_ROUND
-    stop_reason: str | None
+    stop_reason: str | None  # Only while it is stopped
     cost_usd: Decimal
     moves: list[MoveMade]
 
 
 def negotiations_of(connection: Connection, event_id: str) -> list[NegotiationRecord]:
     """Return an event's negotiations, whether running, stopped or ended."""
-    query = select(threads.c.id, threads.c.stop_reason).where(
+    query = select(threads.c.id, threads.c.status).where(
         threads.c.event_id == event_id, threads.c.negotiation_id.is_not(None)
     )
     made = _moves_by_thread(connection, event_id)
     costs = _cost_by_thread(connection, event_id)
+    reasons = _last_stop_by_thread(connection, event_id)
     return [
         NegotiationRecord(
             thread_id=thread_id,
-            stop_reason=stop_reason,
+            stop_reason=reasons[thread_id] if status == ThreadStatus.NEEDS_MANAGER else None,
             cost_usd=costs[thread_id],
             moves=made[thread_id],
         )
-        for thread_id, stop_reason in connection.execute(query)
+        for thread_id, status in connection.execute(query)
     ]
 
 
@@ -60,6 +62,13 @@ def _moves_by_thread(connection: Connection, event_id: str) -> dict[int, list[Mo
     for row in connection.execute(query).mappings():
         made[row["thread_id"]].append(MoveMade.model_validate({**row, "offer": offer_in(row)}))
     return made
+
+
+def _last_stop_by_thread(connection: Connection, event_id: str) -> dict[int, str]:
+    """Return why each thread last stopped, if it ever has."""
+    query = select(stops.c.thread_id, stops.c.reason).join(threads).order_by(stops.c.id)
+    found = connection.execute(query.where(threads.c.event_id == event_id))
+    return {thread_id: reason for thread_id, reason in found}
 
 
 def _cost_by_thread(connection: Connection, event_id: str) -> dict[int, Decimal]:

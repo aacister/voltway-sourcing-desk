@@ -19,6 +19,7 @@ COUNTS = {
     "messages": 0,
     "moves": 0,
     "model_calls": 0,
+    "stops": 0,
 }
 
 

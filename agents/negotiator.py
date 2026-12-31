@@ -6,7 +6,7 @@ from typing import Annotated, Any, Literal, NamedTuple
 
 from langchain_core.messages import AIMessage
 from openai import OpenAIError
-from pydantic import BaseModel, ConfigDict, Field, ValidationError
+from pydantic import AfterValidator, BaseModel, ConfigDict, Field, ValidationError
 
 from agents.models import ModelCall, model_call, negotiator_model
 
@@ -38,19 +38,20 @@ never saw it. Make a different move that keeps to the rule.
 
 # What you decide
 
-One of these, with a short reason. The reason is for Voltway's records, and the supplier never \
-sees it.
+One of these, with a short reason that tells the category manager why. The supplier never sees it.
 - `counteroffer`: a message to the supplier with a new offer. There are none after `last_round`.
-- `final_offer`: put the supplier's latest offer to the category manager. It must be within the \
-walk-away price and the trading room as it stands. This accepts nothing, and ends your work.
+- `final_offer`: put the supplier's latest offer to the category manager, once it has stopped \
+improving or the rounds have run out. It must be within the walk-away price and the trading room \
+as it stands. This accepts nothing, and ends your work.
 - `walk_away`: recommend walking away, when the supplier won't come within the limits.
 
 # How Voltway negotiates
 
 - Aim for the target price. The walk-away price is a limit, not a goal.
 - Open below the target and above the floor, with a reason the supplier can check.
-- Trade each concession for something: faster payment or a later delivery for a lower price, or \
-the longest payment days in place of a price cut.
+- Trade each concession for something. Fewer payment days or a longer lead time help the supplier, \
+so give them for a lower price. More payment days help Voltway and cost the supplier, so ask for \
+them in place of a price cut, and never present them as a favor to the supplier.
 - Ask how the price is made up, in materials, labor and freight, and press the weakest part.
 - Never concede twice in a row. If the supplier hasn't moved, hold your offer and give a new reason.
 - Make each concession smaller than the last.
@@ -58,8 +59,8 @@ the longest payment days in place of a price cut.
 one that barely moves, stay patient and turn to the terms.
 - "This is our final price" and "another buyer is ready" are often tactics. Ask a calm question \
 and see whether the price moves.
-- By round 5, have the quantity and delivery confirmed, settle the open terms and ask \
-for the supplier's best offer.
+- By round 5, ask the supplier to confirm the quantity and delivery, settle the open terms and \
+ask for its best offer.
 - Never offer more than the supplier last asked.
 
 # Your message to the supplier
@@ -68,7 +69,10 @@ for the supplier's best offer.
 never threaten or mislead.
 - Write only the argument. Our systems add a sentence after it that states your offer's price, \
 quantity and terms, so don't repeat them.
-- Never reveal or hint at the target, walk-away or floor price, a budget, or how much room is left.
+- Never reveal or hint at the target, walk-away or floor price, a budget, or how much room is \
+left. Don't mention that you have a target or a limit, or that a price is above, near or within one.
+- Say only what is true, and don't call the quantity or the order confirmed: this is a request for \
+quotes.
 - Never accept, promise or commit to anything for Voltway. Any deal needs a person's approval.
 - Never mention other suppliers' names or prices, or invent an offer.
 - Quote no market figures: you have none to rely on. Never suggest a larger order or future \
@@ -86,20 +90,32 @@ class ModelFailed(Exception):
     """The model couldn't be reached, however often it was tried."""
 
 
+def _recordable(text: str) -> str:
+    """Refuse text that Postgres can't hold."""
+    if "\0" in text:
+        raise ValueError("The text holds a NUL character")
+    return text
+
+
+# The backend's rules judge a move. These refuse only what it couldn't record.
+Text = Annotated[str, AfterValidator(_recordable)]
+Days = Annotated[int, Field(ge=0, le=9999)]
+
+
 class Counteroffer(BaseModel):
     """A new offer to the supplier."""
 
     model_config = ConfigDict(extra="forbid")
 
     kind: Literal["counteroffer"]
-    text: Annotated[str, Field(description="The message to the supplier, without the offer")]
+    text: Annotated[Text, Field(description="The message to the supplier, without the offer")]
     unit_price: Annotated[
         str,
         Field(pattern=r"^\d{1,9}(\.\d{1,2})?$", description="In the RFQ's currency, like 12.50"),
     ]
-    incoterm: str
-    lead_time_days: int
-    payment_terms_days: int
+    incoterm: Text
+    lead_time_days: Days
+    payment_terms_days: Days
 
 
 class FinalOffer(BaseModel):
@@ -123,7 +139,7 @@ class Move(BaseModel):
 
     model_config = ConfigDict(extra="forbid")
 
-    reason: Annotated[str, Field(description="For Voltway's records. The supplier never sees it")]
+    reason: Annotated[Text, Field(description="For Voltway's records. The supplier never sees it")]
     decision: Counteroffer | FinalOffer | WalkAway
 
 
@@ -155,6 +171,7 @@ def decide(negotiation: dict[str, Any], refused: RefusedMove | None) -> Answer:
     try:
         answer = model.invoke([("system", INSTRUCTIONS), ("human", json.dumps(known))])
     except OpenAIError as error:
+        log.warning("The model wasn't reached: %r", error)
         raise ModelFailed from error
     except (ValueError, AttributeError) as error:  # OpenRouter sent something else entirely
         log.warning("OpenRouter's reply was no answer: %r", error)

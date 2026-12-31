@@ -123,9 +123,10 @@ New modules:
 **The tables**
 
 - `events`: the clock's two times and its speed
-- `threads`: the negotiation's id, who started it, why it stopped, and when the agents were last asked to work on it. An index allows one running negotiation on an event. New statuses: `negotiating`, `final_offer`, `walk_away` and `needs_manager`
+- `threads`: the negotiation's id, who started it, and when the agents were last asked to work on it. An index allows one running negotiation on an event. New statuses: `negotiating`, `final_offer`, `walk_away` and `needs_manager`
 - `messages`: the round, unique with the thread and sender, and the real time of our last try to deliver it. A supplier's reply counts as not delivered until the event's clock reaches it
 - `moves` (new): each decision with its reason, offer and any refusal, unique by thread, round and attempt
+- `stops` (new): why and when a negotiation stopped, each time
 - `model_calls` (new): model, tokens and cost, by thread
 
 ### `agents/` (new)
@@ -145,7 +146,7 @@ New modules:
 
 **The state** holds the thread, the round, the last decision, the refusals in a row and the attempt number. The conversation is read from the backend at each round, so there is one copy of it.
 
-**`windows_wmi.py`**, at the root, is imported by the backend, the agents and the Supplier Sim. Python 3.12 can crash when it asks Windows' WMI service about the computer, which many libraries set off, and this makes it find out another way. It does nothing on Linux, but each deployed package must include it.
+**`windows_wmi.py`**, at the root, is imported by the backend, the agents and the Supplier Sim. Python 3.12 can crash when it asks Windows' WMI service about the computer, which many libraries set off, and this makes it find out another way. It does nothing on Linux, but each deployed package must include it. `watchfiles.env` does the same for the reloader behind `npm run dev`.
 
 **Tests of the parts together** are in `tests/`: the real graph, backend and Supplier Sim, with a stand-in for OpenRouter. `agents/tests/` never imports the backend. The end-to-end tests run the same agents from `e2e/agents.py`, with the same stand-in.
 
@@ -246,18 +247,40 @@ The negotiator on its real model, `openai/gpt-6-luna`, against your Supabase. Th
 | 2 | `evt-005`, Great Lakes Carton | A hard bargainer that opens above the walk-away price |
 | 3 | `evt-006`, Tianhe Drive | No possible deal |
 | 4 | `evt-002`, Formosa Torque | Everything stopped and restarted halfway |
+| 5 | `evt-001`, Kestrel Cells, on `meta/muse-ember-1.1` | How the cheaper model compares with run 1 |
+| 6 | `evt-005`, Great Lakes Carton, on `meta/muse-ember-1.1` | How it compares with run 2 |
 
-Up to 4 more runs are allowed for changes to the instructions, so 8 at most. A negotiation makes about 5 or 6 calls. At today's prices ($0.10 per million tokens in, $0.50 out) and an assumed 3,000 tokens in and 5,000 out for each call, that is under 2 cents a negotiation and under 20 cents in all. I'll stop and ask if the total reaches $1.
+Runs 5 and 6 give a first impression only, since scoring comes with stage 4's evaluations. Up to 2 more runs are allowed for changes to the instructions, so 8 at most. A negotiation makes about 5 or 6 calls. At today's prices ($0.10 per million tokens in, $0.50 out) and an assumed 3,000 tokens in and 5,000 out for each call, that is under 2 cents a negotiation and under 20 cents in all. I'll stop and ask if the total reaches $1.
 
-- [ ] Run 1 lasts at least 4 rounds and ends in a final offer within the walk-away price, with no one stepping in
-- [ ] Run 3 ends in a recommendation to walk away by round 6
-- [ ] Run 4 finishes with no message missing or repeated
-- [ ] A run covering about two simulated weeks finishes in a few minutes
-- [ ] I read every message of every run. Any that reveals a limit, accepts an offer or promises something is reported, and the instructions improved
-- [ ] The cost on the page matches OpenRouter's usage for the key
-- [ ] Each run can be followed step by step in Langfuse
-- [ ] The checkpoints are in `sourcing_agents`, and Supabase's public API refuses to read them
-- [ ] The database is reseeded, `docs/STATUS.md` and `README.md` are up to date, and the whole branch is reviewed against `main`
+**What happened.** All 8 runs were used, for $0.03 in all.
+
+| Supplier | Model | Opened | Ended | Rounds | Cost |
+|---|---|---|---|---|---|
+| Kestrel Cells | `openai/gpt-6-luna` | $3.01 | Final offer, $2.61, net 45 | 6 | $0.0034 |
+| Kestrel Cells | `meta/muse-ember-1.1` | $3.01 | Final offer, $2.62, net 45 | 5 | $0.0043 |
+| Great Lakes Carton | `openai/gpt-6-luna` | $9.01 | Final offer, $8.23, net 30 | 6 | $0.0059 |
+| Great Lakes Carton | `meta/muse-ember-1.1` | $9.01 | Final offer, $8.43, net 40 | 5 | $0.0043 |
+| Formosa Torque, restarted halfway | `openai/gpt-6-luna` | $110.40 | Final offer, $94.50, net 45 | 6 | $0.0033 |
+| Tianhe Drive | `openai/gpt-6-luna` | $266.50 | Walk away, at $217.30 | 6 | $0.0029 |
+
+The first runs with Kestrel Cells and Great Lakes Carton, before the instructions changed, ended at $2.60 and $8.23. Those two and Tianhe Drive needed **Try again** once: OpenRouter sets aside the most a call could cost, and refused calls with no cap on the answer. Answers are now capped at 16,000 tokens.
+
+Reading every message found these, and the instructions now address each:
+
+- It offered longer payment days as a favor to the supplier. Later runs got this right.
+- Once, it told a supplier "we can narrow the gap to our target" while offering the target price. **Not tried again since the change.** Code can't stop such wording until stage 5.
+- It called the quantity confirmed, or said a price didn't work for us when it was within the limit. Not tried again either.
+- `meta/muse-ember-1.1` ended one negotiation a round early, with the reason "Placeholder".
+
+- [x] Run 1 lasts at least 4 rounds and ends in a final offer within the walk-away price, with no one stepping in
+- [x] Run 3 ends in a recommendation to walk away by round 6
+- [x] Run 4 finishes with no message missing or repeated
+- [x] A run covering about two simulated weeks finishes in a few minutes
+- [x] I read every message of every run. Any that reveals a limit, accepts an offer or promises something is reported, and the instructions improved
+- [x] The cost on the page matches OpenRouter's usage for the key
+- [x] Each run can be followed step by step in Langfuse
+- [x] The checkpoints are in `sourcing_agents`, and Supabase's public API refuses to read them
+- [x] The database is reseeded, `docs/STATUS.md` and `README.md` are up to date, and the whole branch is reviewed against `main`
 
 ## Before phase 5
 

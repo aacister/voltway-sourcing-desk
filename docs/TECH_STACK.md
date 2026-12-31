@@ -32,7 +32,7 @@ FastAPI with SQLAlchemy Core, so each query is written once for both databases.
 - **Reaching the other parts.** The backend reaches the buyer agents through `agent_service.py`, the Copilot through `copilot_service.py` and the Supplier Sim through `supplier_service.py`, one JSON payload per operation. All three send on `runtime_calls.py`, which uses one of two routes:
   - on the laptop: the AgentCore app's `/invocations` at its local port, which only this computer can reach. None of them is sent the agents' key, which proves the agents' identity to the backend
   - on AWS: boto3's `invoke_agent_runtime`, when `SOURCING_AGENT_RUNTIME`, `SOURCING_COPILOT_RUNTIME` or `SOURCING_SIM_RUNTIME` names a runtime
-- **The Gateway's view of the app.** `agent_api.py` serves the OpenAPI document of the operations the agents may call (`get_event`, `get_rfq`, `send_supplier_message`, `get_thread`, `record_offer` and `record_recommendation`) at `GET /api/agent/openapi.json`, for the Gateway's Sourcing App target. `award_contract` is not in it.
+- **The Gateway's view of the app.** `agent_api.py` serves the OpenAPI document of the operations the agents may call (`get_negotiation`, `make_move`, `record_stop` and `record_model_call`, with more from later stages) at `GET /api/agent/openapi.json`, for the Gateway's Sourcing App target. The document itself comes with the deploy stage. `award_contract` is not in it.
 - **Who may call what:**
   - A request with the agents' key is the agents': `api_key.py` compares the `X-API-Key` header with `SOURCING_API_KEY` using `secrets.compare_digest`.
   - Every other route needs a signed-in user. `auth.py` checks each Supabase access token with PyJWT's `PyJWKClient` against the project's public keys, and finds the user by the token's email.
@@ -58,7 +58,7 @@ The buyer agents, in parts kept apart as `docs/CODE_STANDARDS.md` describes.
 
   - The negotiator's reply is a Structured Output: the message text and the structured offer.
   - A conditional edge chooses the next node in code: the round count, the walk-away limit and the guardrail results.
-  - `wait_for_reply` holds only the `interrupt()`, resumed with `Command(resume=reply)` when the backend relays a supplier's reply.
+  - `wait_for_reply` holds only the `interrupt()`, resumed with the answered round's number when the backend says a supplier has replied. The reply itself is read from the backend.
 - **Each negotiator's input** is built by the backend's `negotiation_input.py`, so the budget and other suppliers' offers never reach the agents. Its target and walk-away prices are the ones recorded on the event.
 - **The guardrails:**
   - `check_outgoing` runs the code checks in `outgoing_rules.py` first, then a second model with a Structured Output verdict.

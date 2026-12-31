@@ -4,9 +4,9 @@
   "scripts": {
     "prepare": "git config core.hooksPath .githooks",
     "dev": "concurrently --kill-others \"npm:dev:*\"",
-    "dev:backend": "uv run --env-file .env watchfiles --filter python --args \"backend.main:app --port 8000\" uvicorn.main backend",
-    "dev:sim": "uv run --env-file .env watchfiles --filter python supplier_sim.entrypoint.main supplier_sim",
-    "dev:agents": "uv run --env-file .env watchfiles --filter python agents.entrypoint.main agents",
+    "dev:backend": "uv run --env-file .env --env-file watchfiles.env watchfiles --filter python --args \"backend.main:app --port 8000\" uvicorn.main backend",
+    "dev:sim": "uv run --env-file .env --env-file watchfiles.env watchfiles --filter python supplier_sim.entrypoint.main supplier_sim",
+    "dev:agents": "uv run --env-file .env --env-file watchfiles.env watchfiles --filter python agents.entrypoint.main agents",
     "dev:dashboard": "node --env-file=.env node_modules/vite/bin/vite.js dashboard",
     "build": "node --env-file=.env node_modules/vite/bin/vite.js build dashboard",
     "e2e": "playwright test --config e2e",

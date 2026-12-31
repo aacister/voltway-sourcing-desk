@@ -14,7 +14,7 @@ from backend.offers import Bounds, counteroffer_refusals, final_offer_refusals
 from backend.refusal import Refusal
 from backend.statuses import ThreadStatus
 from backend.supplier_records import find_supplier
-from backend.tables import messages, moves, threads
+from backend.tables import messages, moves, stops, threads
 from backend.thread_records import Offer, Sender, Thread, offer_columns
 
 CENT = Decimal("0.01")
@@ -81,7 +81,7 @@ def make_move(connection: Connection, event: Event, thread: Thread, move: Move) 
     if refusal:
         outcome = _outcome(earlier | {move.attempt: refusal}, move.attempt)
         if outcome.is_stopped:
-            stop(connection, thread.id, f"Two moves in a row broke a rule. {refusal}")
+            stop(connection, event, thread, f"Two moves in a row broke a rule. {refusal}")
         return outcome
     if isinstance(decision, Counteroffer) and ours:
         return Outcome(message_id=_send(connection, event, thread, decision.text, ours))
@@ -89,11 +89,13 @@ def make_move(connection: Connection, event: Event, thread: Thread, move: Move) 
     return Outcome()
 
 
-def stop(connection: Connection, thread_id: int, reason: str) -> None:
+def stop(connection: Connection, event: Event, thread: Thread, reason: str) -> None:
     """Stop a negotiation on the negotiator's turn, until the manager lets it carry on."""
-    its_turn = (threads.c.id == thread_id, threads.c.status == ThreadStatus.NEGOTIATING)
-    stopped = {"status": ThreadStatus.NEEDS_MANAGER, "stop_reason": reason}
-    connection.execute(update(threads).where(*its_turn).values(stopped))
+    its_turn = (threads.c.id == thread.id, threads.c.status == ThreadStatus.NEGOTIATING)
+    stopped = update(threads).where(*its_turn).values(status=ThreadStatus.NEEDS_MANAGER)
+    if connection.execute(stopped).rowcount == 1:
+        record = {"thread_id": thread.id, "reason": reason, "stopped_at": event.clock.time}
+        connection.execute(insert(stops).values(record))
 
 
 def offer_text(offer: Offer) -> str:

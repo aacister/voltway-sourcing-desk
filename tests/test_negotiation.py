@@ -90,7 +90,7 @@ def test_a_model_that_fails_three_times_waits_for_the_manager(desk: Desk, fails:
     desk.open_router.answer = lambda _: "Sorry, I can't."
     desk.start("evt-001", "kestrel-cells")
     assert desk.run()["status"] == "needs_manager"
-    assert desk.saved()["stop_reason"] == MODEL_FAILED
+    assert desk.record()["stop_reason"] == MODEL_FAILED
     assert len(desk.open_router.requests) == 3
     assert desk.calls_recorded() == (0 if fails == "down" else 3)
 
@@ -106,7 +106,51 @@ def test_any_other_failure_waits_for_the_manager_too(
     monkeypatch.delenv("OPENROUTER_API_KEY")
     desk.start("evt-001", "kestrel-cells")
     assert desk.run()["status"] == "needs_manager"
-    assert desk.saved()["stop_reason"] == work.WORK_FAILED
+    assert desk.record()["stop_reason"] == work.WORK_FAILED
+
+
+def test_trying_again_asks_the_model_afresh_when_a_move_could_not_be_made(
+    desk: Desk, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    real = api.make_move
+
+    def fails_on_the_first_move(*args: Any) -> api.Refusal | None:
+        if args[3]["decision"]["unit_price"] == "2.40":
+            raise ValueError("The backend's answer made no sense")
+        return real(*args)
+
+    monkeypatch.setattr("agents.api.make_move", fails_on_the_first_move)
+    desk.open_router.answer = lambda _: counteroffer("2.40")
+    desk.start("evt-001", "kestrel-cells")
+    assert desk.run()["status"] == "needs_manager"
+
+    monkeypatch.setattr("agents.api.make_move", real)
+    desk.open_router.answer = steady_buyer
+    desk.manager_presses("try-again")
+    thread = desk.run()
+    assert thread["status"] == "final_offer"
+    assert thread["messages"][2]["offer"]["unit_price"] == "2.42"
+
+
+def test_dying_as_it_stops_costs_the_manager_no_extra_press(
+    desk: Desk, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    real = api.record_stop
+
+    def dies(*args: Any) -> None:
+        real(*args)
+        raise Killed
+
+    monkeypatch.setattr("agents.api.record_stop", dies)
+    desk.open_router.answer = lambda _: "Sorry, I can't."
+    desk.start("evt-001", "kestrel-cells")
+    with pytest.raises(Killed):
+        desk.run()
+    monkeypatch.setattr("agents.api.record_stop", real)
+    restart()
+    desk.open_router.answer = steady_buyer
+    desk.manager_presses("try-again")
+    assert desk.run()["status"] == "final_offer"
 
 
 def test_asking_again_changes_nothing(desk: Desk) -> None:

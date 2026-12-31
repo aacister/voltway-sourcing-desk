@@ -15,7 +15,7 @@ from agents import api
 from agents.models import TRIES
 from agents.negotiator import Counteroffer, ModelFailed, Move, RefusedMove, decide
 
-MODEL_FAILED = f"The model couldn't be reached or gave no usable answer, {TRIES} times."
+MODEL_FAILED = "The model couldn't be reached, or gave no usable answer."
 
 
 class State(TypedDict):

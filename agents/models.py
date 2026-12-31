@@ -11,6 +11,7 @@ OPENROUTER = "https://openrouter.ai/api/v1"
 NEGOTIATOR = "openai/gpt-6-luna"
 TIMEOUT_SECONDS = 120
 TRIES = 3
+MAX_ANSWER_TOKENS = 16_000  # Reasoning included. OpenRouter sets aside the cost of this many
 
 
 class ModelCall(BaseModel):
@@ -31,6 +32,7 @@ def negotiator_model() -> ChatOpenAI:
         base_url=OPENROUTER,
         api_key=SecretStr(os.environ["OPENROUTER_API_KEY"]),
         use_responses_api=False,
+        max_completion_tokens=MAX_ANSWER_TOKENS,
         timeout=TIMEOUT_SECONDS,
         max_retries=TRIES - 1,
     )
