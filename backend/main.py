@@ -9,9 +9,12 @@ from fastapi import FastAPI
 
 from backend import (
     agent_api,
+    agent_event_api,
+    awards,
     events,
     me,
     negotiations,
+    planning,
     replies,
     rfqs,
     suppliers,
@@ -37,7 +40,20 @@ app = FastAPI(
     redoc_url=None,
     openapi_url=None,
 )
-for module in (me, events, rfqs, suppliers, threads, replies, negotiations, agent_api):
+ROUTERS = (
+    me,
+    events,
+    planning,
+    rfqs,
+    suppliers,
+    threads,
+    replies,
+    negotiations,
+    awards,
+    agent_api,
+    agent_event_api,
+)
+for module in ROUTERS:
     app.include_router(module.router, prefix="/api")
 # Without a build, as in development and the tests, only the API is served
 app.frontend("/", directory=os.environ.get("DASHBOARD_DIST", BUILT_DASHBOARD), check_dir=False)

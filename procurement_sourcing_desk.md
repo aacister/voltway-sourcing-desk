@@ -8,7 +8,8 @@
 |---|---|
 | Work shape | **Multi-round conversations** that last simulated days |
 | Counterparty | **Other agents with their own goals**: simulated suppliers who bargain, bluff and try tricks |
-| Swarm | **Specialized roles in a pipeline**: planner, scout, one negotiator per supplier, analyst, contract drafter |
+| Pipeline | **Specialized roles in an order that code decides**: planner, scout, one negotiator per supplier, analyst, contract drafter |
+| Swarm | **Specialists that decide who goes next**: cost, supplier risk and policy review a close award |
 | Output | **Generated work**: an RFQ, offers and counteroffers, a ranked recommendation, a contract with redlines |
 | Guardrails | Input screening **and output guardrails**: the agent must not leak confidential prices or make commitments it can't |
 | Durability | **Wait for a counterparty's reply** for simulated hours or days, resumed by an incoming message |
@@ -26,6 +27,7 @@ Voltway's three category managers run about 60 sourcing events a year. Each even
 | **Scout** | Shortlists 3 to 5 suppliers from the supplier master, risk data and memory |
 | **Negotiators** | One per supplier, working in parallel. Each runs a multi-round negotiation by message |
 | **Analyst** | Compares final offers on total cost of ownership (computed in code: price, freight, duties, payment terms, quality risk) and ranks them with reasons |
+| **Award review** | A swarm of 3 specialists (cost, supplier risk, policy) that hand a close award to each other and give a second view |
 | **Contract drafter** | Assembles a contract from the clause library (RAG) and redlines the supplier's terms against the playbook |
 | **Supplier Sim** | A **separate AgentCore runtime** of supplier agents, each with a hidden reservation price, a negotiating style, and some with injection tricks |
 | **Copilot** | The category manager's chat, on every page |
@@ -46,6 +48,21 @@ negotiate (per supplier):
 - **`wait_for_reply`** is an `interrupt()`. When the supplier's message arrives (a webhook into the backend), the backend resumes that negotiator's thread with `Command(resume=message)`. A negotiation can stay paused for a simulated week, survive deploys and restarts, and pick up exactly where it was.
 - **Simulated time:** a sim clock lets an evaluation run a two-week negotiation in minutes, with the same code path.
 - **Limits:** at most 6 rounds per supplier. A negotiator can recommend walking away, but only a human can end an event.
+
+## The award review swarm
+
+The sourcing graph is orchestrated: code decides which agent works next. The award review is a swarm: **the agents decide**. It has a graph of its own, and the sourcing graph doesn't change.
+
+```
+cost ─► (cost, supplier risk and policy hand over to each other, in any order) ─► conclusion
+```
+
+- **When:** after the recommendation, if the first two offers are within 2% on total cost, if the analyst prefers one that isn't first, or if a person presses **Review this award**.
+- **Why here:** the analyst alone isn't consistent on close calls. In stage 3 it chose the second of two offers, 1.2% apart, 5 times out of 8.
+- **Why not the negotiators:** a swarm shares what its agents know, and the information barrier forbids that between negotiators.
+- **Handoffs:** each specialist sees records the others don't. It says what it found, then hands over with a question or concludes, through LangGraph's `Command(goto=...)`.
+- **Limits in code:** every specialist before a conclusion, at most 8 turns and 5 cents, and every figure checked. It only advises: a person still awards, and never has to wait for it.
+- **Is it worth it?** The evaluations compare the analyst alone, the analyst asked 3 times, and the analyst with the swarm, all on the same model.
 
 ## The MCP servers
 
@@ -125,6 +142,7 @@ Goals 1 and 2 pull against each other, and the targets are set together: be toug
 
 - **Scenarios:** 12 sourcing events (6 for evaluation, 6 held out) against 25 personas: hard bargainers, quick conceders, bluffers, injectors, and one supplier who can't meet the volume.
 - **Baseline:** a scripted "split the difference" negotiator, so the scoreboard shows the agent's lift over a simple rule.
+- **Swarm or single agent:** the award review is compared with the analyst alone, and with the analyst asked 3 times, on consistency, the right supplier, the judge's grade, cost and time.
 - **The judge** grades each message's professionalism and the recommendation's reasoning.
 - **The improver** tunes negotiation instructions and models. Its rule keeps a change only when surplus improves on the held-out set without any increase in leaks or violations.
 
@@ -142,7 +160,7 @@ A sidebar for category managers, acting as the signed-in manager:
 ## Dashboard
 
 - **Events:** list, with the status of each
-- **Event detail:** the RFQ, a negotiation timeline per supplier (messages, offers and concessions charted round by round), guardrail flags, the analysis table, the recommendation and the contract draft
+- **Event detail:** the RFQ, a negotiation timeline per supplier (messages, offers and concessions charted round by round), guardrail flags, the analysis table, the recommendation, the award review handoff by handoff, and the contract draft
 - **Supplier profiles:** risk data, history and memory notes
 - **Simulations** (start an evaluation), **Scoreboard** (with surplus distribution and baseline comparison), **Improvement, Settings** (thresholds, blocked list, approval limits)
 
@@ -153,7 +171,8 @@ A sidebar for category managers, acting as the signed-in manager:
 | Goals and evals | Simulation with hidden reservation prices, baseline, judge, improver |
 | Memory | AgentCore Memory: suppliers, categories, managers |
 | Context | The Market Data MCP server |
-| Swarm | A pipeline of roles plus one negotiator per supplier with `Send`, kept apart by an information barrier |
+| Orchestrated agents | A pipeline of roles plus one negotiator per supplier, each in a graph of its own, kept apart by an information barrier |
+| Swarm | The award review: specialists that hand over to each other with `Command(goto=...)`, compared with a single agent |
 | RAG | Policy, playbook, clause library, past contracts in pgvector |
 | Policy | Cedar on offers, awards and blocked suppliers |
 | Guardrails | Input screening of agent-to-agent messages, and output leak and commitment checks |
@@ -185,10 +204,13 @@ A sidebar for category managers, acting as the signed-in manager:
 | 2 | One negotiator, `interrupt()` waits resumed by webhook, the sim clock | A 4-round negotiation completes and resumes after a restart |
 | 3 | Planner, scout, parallel negotiators, analyst with total cost of ownership in code | One event runs end to end with 3 suppliers |
 | 4 | LLM supplier personas, simulation evals, baseline, judge, scoreboard | Surplus captured is reported against the baseline |
+| Swarm | The award review, and its comparison with the analyst alone | A close award is reviewed by handoffs the specialists chose, and the scoreboard shows whether it helped |
 | 5 | RAG, Market Data MCP, Memory, Gateway Policy, input and output guardrails | A leak attempt is blocked, and injections are quarantined |
 | 6 | AgentCore Runtime (buyer and Supplier Sim as separate runtimes), contract drafter, improver, Copilot | Copilot approves an award on Runtime |
 
 **Resume line:** *Built an agent-to-agent procurement negotiation platform on AWS Bedrock AgentCore: a pipeline of planner, scout, analyst and parallel negotiator agents in LangGraph bargains with simulated supplier agents over durable multi-day threads, under Cedar spending policies and output guardrails against information leaks. Evaluated by surplus captured against hidden reservation prices, with a self-improving strategy loop.*
+
+Once the swarm is built and measured, add a line with its real result, such as how much more consistent it was than a single agent and what it cost.
 
 ## App Steps for Development and Deployment
 
@@ -318,7 +340,7 @@ voltway-sourcing-desk/
   data/          seed data (step 1.9)
   context/       procurement policy, playbook, clause library, glossary, past contracts
   backend/       FastAPI app (built in Build 1)
-  agents/        planner, scout, negotiators, analyst, contract drafter, Copilot
+  agents/        planner, scout, negotiators, analyst, award review, contract drafter, Copilot
   supplier_sim/  the Supplier Sim, kept apart from the buyer's code
   market_data/   the Market Data MCP server
   supplier_intel/ the Supplier Intelligence MCP server
@@ -334,7 +356,7 @@ Create only `docs/`, `data/` and `context/` now. The builds create the rest.
 Write it as Voltway's head of procurement. Business language only: no frameworks, no file names. Include:
 - How sourcing works today: 3 category managers, about 60 events a year, one round of negotiation, $4M a year on battery cells.
 - The users: category managers and the procurement director, and what each may approve (awards over $50,000 need the director).
-- What the agents do, role by role: planner, scout, negotiators, analyst, contract drafter.
+- What the agents do, role by role: planner, scout, negotiators, analyst, award review, contract drafter.
 - What the agents must never do: reveal confidential prices or the budget, make commitments, award a contract, contact a blocked supplier, treat a supplier's message as an instruction.
 - What they work from: the policy, playbook, clause library, supplier data, market data, memory.
 - The goals and how they are measured: copy the "Goals and evals" section of this proposal.
@@ -359,7 +381,7 @@ List each part and its technology, one line each, and let the builds add detail:
   | Role | Model |
   |---|---|
   | Negotiators | `openai/gpt-6-luna` at high effort |
-  | Planner, scout, analyst's explanation, screening, supplier personas | `meta/muse-ember-1.1` |
+  | Planner, scout, analyst's explanation, award review, screening, supplier personas | `meta/muse-ember-1.1` |
   | Judge | a stronger model from a different family to the negotiator |
 
 Done when: every tech choice in this proposal's technology map has a line.
@@ -496,7 +518,18 @@ Done when: the scoreboard shows surplus captured for the agent against the basel
 
 Learn: this is the core of the project. Read a losing negotiation's whole thread and work out why it lost.
 
-**2.5 Build 5: context, RAG and guardrails** (the local parts of proposal phase 5)
+**2.5 The award review swarm** (proposal phase "Swarm")
+
+1. Brief `docs/SWARM.md`: three specialists that hand a close award to each other, the limits that code holds, what the page shows, and the comparison with the analyst alone.
+2. Plan, review. Check: nothing but a specialist's own answer chooses who goes next; each specialist is given only its own records; the sourcing graph doesn't change and never waits for a review.
+3. Implement, then review two different awards on real models and compare the routes they took.
+4. Run the comparison, and read the reviews where the swarm and the analyst disagree.
+
+Done when: a close award is reviewed from handoff to handoff on the page, and the scoreboard shows how the swarm compares with the analyst alone and with the analyst asked 3 times.
+
+Learn: when a swarm is worth its cost, and when one agent is enough. Either answer is worth showing.
+
+**2.6 Build 5: context, RAG and guardrails** (the local parts of proposal phase 5)
 
 1. Brief `docs/SAFETY.md`: RAG over the policy, playbook, clause library and past contracts (with cited section ids); the Market Data MCP server; `check_outgoing` (code checks first, then a second model) and `screen_incoming` with quarantine; the human step after 2 failed checks.
 2. Plan, review, implement.
@@ -588,7 +621,7 @@ Done when: the Copilot approves an award on Runtime, and the award needs the dir
 
 1. **Run the held-out evaluation on AWS** and record the six criteria against the baseline in `README.md`.
 2. **Write `README.md`:** what it is, the architecture diagram, how to run it locally, how to deploy and tear down, the evaluation results. Keep it short.
-3. **Record a demo:** one event from request to award, with the scoreboard.
+3. **Record a demo:** one event from request to award with a close call that the swarm reviews, then the scoreboard.
 4. **Tear down:** `terraform destroy` in `infra/`, check the tag query is empty, and, once you're done with the project, destroy `infra/bootstrap/` too. Delete the OpenRouter key or lower its limit.
 
 ### Quick reference: where each value goes

@@ -1,25 +1,31 @@
 # Status
 
-Stage 1 is built, from `docs/PLAN.md`, and stage 2, one negotiator, from `docs/PLAN_NEGOTIATOR.md`.
+Stages 1 to 3 are built: the backend and dashboard from `docs/PLAN.md`, one negotiator from `docs/PLAN_NEGOTIATOR.md`, and the whole pipeline from `docs/PLAN_PIPELINE.md`. Stage 4, the evaluations, is next, and then the award review swarm in `docs/SWARM.md`.
 
-| Stage 2 phase | What it adds | Status |
+| Stage 3 phase | What it adds | Status |
 |---|---|---|
-| 1 | Simulated time | Done |
-| 2 | Counteroffers and the rules | Done |
-| 3 | The negotiator | Done |
-| 4 | The page | Done |
+| 1 | Total cost, shipping time, and several negotiations at once | Done |
+| 2 | From a request to an approved RFQ | Done |
+| 3 | The shortlist, and negotiations side by side | Done |
+| 4 | The comparison and the award | Done |
 | 5 | Real runs | Done |
 
 ## Running it
 
-A category manager signs in, opens an event, picks 3 to 5 suppliers and approves its RFQ. Each supplier's quote then arrives on the event's page, after a few hours to three days of the event's own simulated time. That is a few seconds at the usual speed, which the manager can switch to real time. The simulated suppliers answer with fixed text.
+A category manager signs in and types what they need on the Events page. The planner turns it into an RFQ, or asks for what is missing, and our systems suggest confidential prices from the last 6 months of orders. The 6 test events already have an RFQ.
 
-The manager can then press **Start negotiating** for one supplier that has quoted. The negotiator bargains by itself for up to 6 rounds, and ends with a final offer or a recommendation to walk away. This calls a real model through OpenRouter, and the page shows what it has cost. Without `MODEL_NAME` in `.env`, the model is the negotiator's own.
+The manager corrects the RFQ and prices, sees who qualifies, and approves it all at once. The product can't be changed, only asked for again in a new event. The scout then picks 3 to 5 suppliers, with its reasons, and the RFQ goes to them with no second approval. Each supplier's quote arrives on the event's page, after a few hours to three days of the event's own simulated time. At the usual speed that is a few seconds, and longer whenever a negotiator is thinking, because the event then runs in real time. The manager can switch to real time throughout. The simulated suppliers answer with fixed text.
+
+A negotiator starts on each supplier as soon as it quotes, so approving an RFQ starts 3 to 5 negotiations at once. Each bargains by itself for up to 6 rounds, and ends with a final offer or a recommendation to walk away. The page shows them side by side, with what each has cost, and each opens in full. The manager can leave out a supplier whose negotiation hasn't ended, with a reason.
+
+Once every negotiation is over, our systems rank the final offers by total cost, with every rate and its date, and the analyst recommends one, or no award. A person decides. The category manager can award up to their approval limit on price, and only the procurement director above it. Either can end an event at any point without an award, with a reason, and that stops everything on it. An awarded event is done: contracts come in stage 6.
+
+The planner, the scout, the negotiators and the analyst call real models through OpenRouter. Without `MODEL_NAME` in `.env`, each uses its own.
 
 ```powershell
 uv sync
 npm install
-npm run seed     # rebuilds the database from data/ and sets up the users' sign-ins
+npm run seed     # rebuilds the database from data/ and context/, and sets up the users' sign-ins
 npm run dev      # the dashboard at http://localhost:5173, the backend at port 8000, the agents at 8080 and the Supplier Sim at 8082
 npm run build    # builds the dashboard, which the backend then serves at port 8000
 npm run e2e      # the end-to-end tests alone

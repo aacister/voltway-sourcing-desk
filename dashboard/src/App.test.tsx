@@ -17,9 +17,11 @@ const EVENT: api.SourcingEvent = {
   request: "2,500 hub motors, please.",
   opens_on: "2027-01-18",
   clock: { time: "2027-01-18T09:00:00Z", speed: 40320 },
+  stop_reason: null,
+  questions: [],
   budget_usd: "295000.00",
-  target_unit_price_usd: "95.00",
-  walk_away_unit_price_usd: "112.00",
+  target_cost_per_unit_usd: "95.00",
+  walk_away_cost_per_unit_usd: "112.00",
   floor_unit_price_usd: "65.00",
   rfq: {
     product: "hub-motor-250w",
@@ -31,9 +33,31 @@ const EVENT: api.SourcingEvent = {
     quote_deadline: "2027-02-01",
     payment_terms_days: 45,
     currency: "USD",
+    citations: [{ id: "SPEC-03", title: "Hub motor" }],
   },
+  shortlist: [],
   threads: [],
   negotiations: [],
+  offers: [],
+  is_near_tie: false,
+  is_sole_source: false,
+  recommendation: null,
+  award: null,
+  ending: null,
+  costs: [],
+};
+const SUMMARY: api.EventSummary = {
+  id: "evt-1",
+  title: "Hub motors",
+  category: "motors",
+  status: "waiting_for_rfq_approval",
+  is_stopped: false,
+  manager_name: "Tomas Rivera",
+  product: "hub-motor-250w",
+  quantity: 2500,
+  quote_deadline: "2027-02-01",
+  delivery_by: "2027-05-14",
+  budget_usd: "295000.00",
 };
 const SUPPLIER: api.Supplier = {
   id: "ardent-motors",
@@ -78,6 +102,9 @@ const WAITING: api.SourcingEvent = {
       supplier_name: "Ardent",
       status: "waiting_for_supplier",
       risk_reason: null,
+      left_out_reason: null,
+      left_out_by: null,
+      left_out_at: null,
       messages: [
         {
           id: 11,
@@ -124,13 +151,12 @@ const thread = (
   supplier_name,
   status,
   risk_reason: null,
+  left_out_reason: null,
+  left_out_by: null,
+  left_out_at: null,
   messages,
 });
 const OPENING = [said(1, "voltway"), said(1, "supplier", "128.00")];
-const QUOTED: api.SourcingEvent = {
-  ...WAITING,
-  threads: [thread(1, "Ardent", "quoted", OPENING)],
-};
 const COUNTEROFFER: api.Move = {
   id: 1,
   round: 1,
@@ -147,7 +173,7 @@ const negotiating = (
 ): api.SourcingEvent => ({
   ...WAITING,
   threads: [
-    thread(1, "Ardent", "quoted", OPENING),
+    thread(1, "Ardent", "negotiating", OPENING),
     thread(2, "Formosa", status, [
       ...OPENING,
       said(2, "voltway", "90.00"),
@@ -155,6 +181,7 @@ const negotiating = (
     ]),
   ],
   negotiations: [
+    { thread_id: 1, last_round: 6, stop_reason: null, cost_usd: "0", moves: [] },
     {
       thread_id: 2,
       last_round: 6,
@@ -199,7 +226,7 @@ function open(path: string, signedIn = true) {
 
 beforeEach(() => {
   vi.mocked(api.getMe).mockResolvedValue(TOMAS);
-  vi.mocked(api.listEvents).mockResolvedValue([{ ...EVENT, ...EVENT.rfq }]);
+  vi.mocked(api.listEvents).mockResolvedValue([SUMMARY]);
   vi.mocked(api.getEvent).mockResolvedValue(EVENT);
   vi.mocked(api.listCandidates).mockResolvedValue(CANDIDATES);
   vi.mocked(api.listSuppliers).mockResolvedValue([SUPPLIER]);
@@ -226,6 +253,7 @@ it("opens on the events, with where each stands", async () => {
 });
 
 it("shows an event's RFQ apart from Voltway's own limits", async () => {
+  vi.mocked(api.getMe).mockResolvedValue({ ...TOMAS, categories: [] });
   open("/events/evt-1");
   const rfq = await screen.findByRole("region", { name: "Request for quotation" });
   const limits = screen.getByRole("region", { name: "Limits" });
@@ -234,6 +262,7 @@ it("shows an event's RFQ apart from Voltway's own limits", async () => {
   expect(within(rfq).queryByText("$112.00")).toBeNull();
   expect(within(limits).getByText("$112.00")).toBeTruthy();
   expect(within(limits).getByText(/Confidential/)).toBeTruthy();
+  expect(within(rfq).getByText("SPEC-03")).toBeTruthy();
 });
 
 it("marks a blocked supplier in the list", async () => {
@@ -266,47 +295,30 @@ it("signs out", async () => {
   expect(auth.signOut).toHaveBeenCalledOnce();
 });
 
-const invite = (name: string) =>
-  screen.getByRole<HTMLInputElement>("checkbox", { name: `Invite ${name}` });
-const sendButton = () =>
-  screen.getByRole<HTMLButtonElement>("button", { name: "Approve and send" });
+const approveButton = () => screen.findByRole<HTMLButtonElement>("button", { name: "Approve RFQ" });
+/** Opens a supplier's negotiation from the table. */
+async function openThread(name: string) {
+  fireEvent.click(await screen.findByRole("button", { name }));
+  return screen.findByRole("region", { name });
+}
 
-it("sends the RFQ only to 3 to 5 suppliers, with a reason for a risky one", async () => {
+it("shows who qualifies, and why one doesn't", async () => {
   open("/events/evt-1");
-  await screen.findByRole("table", { name: "Suppliers to choose from" });
-  expect(invite("Barred").disabled).toBe(true);
-  expect(screen.getByText("Blocked (POL-3.3)")).toBeTruthy();
-
-  for (const name of ["Ardent", "Balaton"]) fireEvent.click(invite(name));
-  expect(sendButton().disabled).toBe(true);
-  fireEvent.click(invite("Risky"));
-  expect(sendButton().disabled).toBe(true);
-  const reason = screen.getByLabelText(/Reason for inviting Risky/);
-  fireEvent.change(reason, { target: { value: "  " } });
-  expect(sendButton().disabled).toBe(true);
-  fireEvent.change(reason, { target: { value: "Only source" } });
-
-  vi.mocked(api.getEvent).mockResolvedValue(WAITING);
-  fireEvent.click(sendButton());
-  expect(await screen.findByRole("region", { name: "Ardent" })).toBeTruthy();
-  expect(api.approveRfq).toHaveBeenCalledExactlyOnceWith("evt-1", [
-    { supplier_id: "ardent", risk_reason: null },
-    { supplier_id: "balaton", risk_reason: null },
-    { supplier_id: "risky", risk_reason: "Only source" },
-  ]);
+  const table = await screen.findByRole("table", { name: "Suppliers in this category" });
+  expect(within(table).getByText("Blocked (POL-3.3)")).toBeTruthy();
+  expect(within(table).getAllByText("Yes")).toHaveLength(3);
+  expect(within(table).getByText("Yes, but high-risk")).toBeTruthy();
 });
 
-it("keeps the choice when the RFQ is refused, and says why", async () => {
+it("can be approved again when the RFQ is refused, and says why", async () => {
   vi.mocked(api.approveRfq).mockRejectedValue(new Error("Refused (POL-3.1)."));
   open("/events/evt-1");
-  await screen.findByRole("table", { name: "Suppliers to choose from" });
-  for (const name of ["Ardent", "Balaton", "Formosa"]) fireEvent.click(invite(name));
-  fireEvent.click(sendButton());
+  const approve = await approveButton();
+  fireEvent.click(approve);
   expect((await screen.findByRole("alert")).textContent).toBe("Refused (POL-3.1).");
   await vi.waitFor(() => {
-    expect(sendButton().disabled).toBe(false);
+    expect(approve.disabled).toBe(false);
   });
-  expect(invite("Formosa").checked).toBe(true);
 });
 
 it.each([
@@ -317,20 +329,21 @@ it.each([
   open("/events/evt-1");
   await screen.findByRole("region", { name: "Request for quotation" });
   await screen.findByText(/Tomas Rivera, /);
-  expect(screen.queryByRole("button", { name: "Approve and send" })).toBeNull();
+  expect(screen.queryByRole("button", { name: "Approve RFQ" })).toBeNull();
   cleanup();
   vi.mocked(api.getEvent).mockResolvedValue(WAITING);
   open("/events/evt-1");
-  await screen.findByRole("region", { name: "Ardent" });
+  await openThread("Ardent");
   await screen.findByText(/Tomas Rivera, /);
   expect(screen.queryByRole("button", { name: "Send again" })).toBeNull();
+  expect(screen.queryByRole("button", { name: "Leave out" })).toBeNull();
 });
 
 it("marks a message that wasn't delivered, and sends it again", async () => {
   vi.mocked(api.getEvent).mockResolvedValue(WAITING);
   vi.mocked(api.resendMessage).mockRejectedValueOnce(new Error("Can't be reached."));
   open("/events/evt-1");
-  const thread = await screen.findByRole("region", { name: "Ardent" });
+  const thread = await openThread("Ardent");
   expect(within(thread).getByText("Not delivered yet")).toBeTruthy();
   const again = await within(thread).findByRole("button", { name: "Send again" });
   fireEvent.click(again);
@@ -347,60 +360,109 @@ it("marks a message that wasn't delivered, and sends it again", async () => {
   expect(api.resendMessage).toHaveBeenLastCalledWith(11);
 });
 
-/** Opens the event and picks three suppliers. */
-async function pickThree() {
-  open("/events/evt-1");
-  await screen.findByRole("table", { name: "Suppliers to choose from" });
-  for (const name of ["Ardent", "Balaton", "Formosa"]) fireEvent.click(invite(name));
-}
-
 it("says so when it can't tell who is signed in", async () => {
   vi.mocked(api.getMe).mockRejectedValue(new Error("Something went wrong."));
   open("/events/evt-1");
   expect((await screen.findByRole("alert")).textContent).toBe("Something went wrong.");
 });
 
-it("can't be sent twice while the event reloads", async () => {
-  await pickThree();
+it("can't be approved twice while the event reloads", async () => {
+  open("/events/evt-1");
+  const approve = await approveButton();
   let show: (event: api.SourcingEvent) => void = () => undefined;
   vi.mocked(api.getEvent).mockReturnValue(new Promise((resolve) => (show = resolve)));
   const loads = vi.mocked(api.getEvent).mock.calls.length;
-  fireEvent.click(sendButton());
-  expect(sendButton().disabled).toBe(true);
+  fireEvent.click(approve);
+  expect(approve.disabled).toBe(true);
   await vi.waitFor(() => {
     expect(vi.mocked(api.getEvent).mock.calls.length).toBe(loads + 1);
   });
   await act(() => Promise.resolve());
-  expect(sendButton().disabled).toBe(true);
+  expect(approve.disabled).toBe(true);
   act(() => {
     show(WAITING);
   });
-  expect(await screen.findByRole("region", { name: "Ardent" })).toBeTruthy();
+  expect(await screen.findByRole("table", { name: "Negotiations" })).toBeTruthy();
 });
 
 it("shows what really happened when an approval fails", async () => {
-  await pickThree();
-  vi.mocked(api.approveRfq).mockRejectedValue(new Error("This RFQ is already approved."));
+  open("/events/evt-1");
+  const approve = await approveButton();
+  vi.mocked(api.approveRfq).mockRejectedValue(new Error("This event has already moved on."));
   vi.mocked(api.getEvent).mockResolvedValue(WAITING);
-  fireEvent.click(sendButton());
-  expect(await screen.findByRole("region", { name: "Ardent" })).toBeTruthy();
+  fireEvent.click(approve);
+  expect(await screen.findByRole("table", { name: "Negotiations" })).toBeTruthy();
 });
 
-it("invites no more than 5 suppliers", async () => {
-  const names = ["A", "B", "C", "D", "E", "F"];
-  vi.mocked(api.listCandidates).mockResolvedValue(
-    names.map((name) => ({
-      supplier: { ...SUPPLIER, id: name, name },
-      needs_risk_reason: false,
-      refusals: [],
-    })),
-  );
+it("waits for the scout, then shows its reasons for and against", async () => {
+  vi.mocked(api.getEvent).mockResolvedValue({ ...EVENT, status: "shortlisting" });
   open("/events/evt-1");
-  await screen.findByRole("table", { name: "Suppliers to choose from" });
-  for (const name of names) fireEvent.click(invite(name));
-  expect(sendButton().disabled).toBe(true);
-  fireEvent.click(invite("F"));
-  expect(sendButton().disabled).toBe(false);
+  expect(await screen.findByText(/The scout is choosing/)).toBeTruthy();
+  cleanup();
+  const entry = {
+    supplier_id: "ardent",
+    supplier_name: "Ardent",
+    is_chosen: true,
+    reason: "Fast.",
+  };
+  const other = { ...entry, supplier_id: "risky", supplier_name: "Risky", is_chosen: false };
+  vi.mocked(api.getEvent).mockResolvedValue({ ...WAITING, shortlist: [entry, other] });
+  open("/events/evt-1");
+  const shortlist = await screen.findByRole("region", { name: "Shortlist" });
+  expect(within(shortlist).getByText("Invited")).toBeTruthy();
+  expect(within(shortlist).getByText("Not invited")).toBeTruthy();
+  expect(within(shortlist).getAllByText("Fast.")).toHaveLength(2);
+});
+
+it("shows every negotiation side by side", async () => {
+  vi.mocked(api.getEvent).mockResolvedValue(negotiating("needs_manager", { stop_reason: "No." }));
+  open("/events/evt-1");
+  const table = await screen.findByRole("table", { name: "Negotiations" });
+  const [, ardent, formosa] = within(table)
+    .getAllByRole("row")
+    .map((row) => [...row.querySelectorAll("td")].map((cell) => cell.textContent.trim()));
+  const turn = "Negotiator's turn";
+  expect(ardent).toEqual(["Ardent", turn, "1 of 6", "-", "$128.00", "Net 45 days", "$0.0000"]);
+  const stopped = "Stopped, needs the category manager";
+  expect(formosa).toEqual([
+    "Formosa",
+    stopped,
+    "2 of 6",
+    "$90.00",
+    "$110.00",
+    "Net 45 days",
+    "$0.0021",
+  ]);
+  expect(screen.queryByRole("region", { name: "Formosa" })).toBeNull();
+  const opener = screen.getByRole("button", { name: "Formosa" });
+  await openThread("Formosa");
+  expect(opener.getAttribute("aria-expanded")).toBe("true");
+  fireEvent.click(opener);
+  expect(screen.queryByRole("region", { name: "Formosa" })).toBeNull();
+});
+
+it("leaves a supplier out, with a reason", async () => {
+  vi.mocked(api.getEvent).mockResolvedValue(negotiating("waiting_for_supplier"));
+  open("/events/evt-1");
+  const panel = await openThread("Formosa");
+  const button = await within(panel).findByRole<HTMLButtonElement>("button", { name: "Leave out" });
+  expect(button.disabled).toBe(true);
+  fireEvent.change(within(panel).getByLabelText(/Reason for leaving/), {
+    target: { value: "Too slow." },
+  });
+  const after = negotiating("left_out");
+  const threads = after.threads.map((t) => ({
+    ...t,
+    left_out_reason: "Too slow.",
+    left_out_by: "Tomas Rivera",
+    left_out_at: "2027-01-20T10:00:00Z",
+  }));
+  vi.mocked(api.getEvent).mockResolvedValue({ ...after, threads });
+  fireEvent.click(button);
+  expect(await within(panel).findByText("Left out: Too slow.")).toBeTruthy();
+  expect(within(panel).getByText(/^Tomas Rivera, Jan 20, 2027/)).toBeTruthy();
+  expect(api.leaveOut).toHaveBeenCalledExactlyOnceWith(2, "Too slow.");
+  expect(within(panel).queryByRole("button", { name: "Leave out" })).toBeNull();
 });
 
 it("checks for quotes until every supplier has answered", async () => {
@@ -410,7 +472,7 @@ it("checks for quotes until every supplier has answered", async () => {
   open("/events/evt-1");
   await wait(0);
   expect(screen.getByText(/have quoted/).textContent).toBe("0 of 1 suppliers have quoted.");
-  const quoted = QUOTED.threads;
+  const quoted = [thread(1, "Ardent", "final_offer", OPENING)];
   vi.mocked(api.getEvent).mockResolvedValue({ ...WAITING, threads: quoted });
   await wait(2000);
   expect(screen.getByText(/have quoted/).textContent).toBe("1 of 1 suppliers have quoted.");
@@ -436,33 +498,17 @@ it("shows the event's own date, and lets only its manager change the speed", asy
   expect(screen.queryByRole("button", { name: /Switch to/ })).toBeNull();
 });
 
-const formosa = () => screen.findByRole("region", { name: "Formosa" });
+const formosa = () => openThread("Formosa");
 
-it("starts a negotiation with a supplier that has quoted", async () => {
-  vi.mocked(api.getEvent).mockResolvedValue(QUOTED);
-  open("/events/evt-1");
-  const start = await screen.findByRole("button", { name: "Start negotiating" });
-  vi.mocked(api.getEvent).mockResolvedValue(negotiating("negotiating"));
-  fireEvent.click(start);
-  expect(await screen.findByText("Negotiator's turn")).toBeTruthy();
-  expect(api.startNegotiation).toHaveBeenCalledExactlyOnceWith(1);
-  expect(screen.queryByRole("button", { name: "Start negotiating" })).toBeNull();
-});
-
-it("offers a negotiation only for a quote, and to the manager", async () => {
-  vi.mocked(api.getEvent).mockResolvedValue(WAITING);
-  open("/events/evt-1");
-  await screen.findByRole("button", { name: "Send again" });
-  expect(screen.queryByRole("button", { name: "Start negotiating" })).toBeNull();
-  cleanup();
-  vi.mocked(api.getEvent).mockResolvedValue({
-    ...negotiating("needs_manager", { stop_reason: "The model failed." }),
-  });
+it("offers no one but the manager another try", async () => {
+  vi.mocked(api.getEvent).mockResolvedValue(
+    negotiating("needs_manager", { stop_reason: "The model failed." }),
+  );
   vi.mocked(api.getMe).mockResolvedValue({ ...TOMAS, role: "procurement_director" });
   open("/events/evt-1");
   await screen.findByText(/Tomas Rivera, procurement director/);
   expect(within(await formosa()).getByText("The model failed.")).toBeTruthy();
-  expect(screen.queryByRole("button", { name: /Start negotiating|Try again/ })).toBeNull();
+  expect(screen.queryByRole("button", { name: "Try again" })).toBeNull();
 });
 
 it("follows a negotiation, with our own reasons apart from the messages", async () => {
@@ -484,7 +530,54 @@ it("follows a negotiation, with our own reasons apart from the messages", async 
   expect(within(panel).getByText("Unit price").nextSibling?.textContent).toBe("$110.00");
 });
 
-it("says how a negotiation ended, and lets another start", async () => {
+it("says how far the negotiations have got, and pulses only while an agent works", async () => {
+  const beside = (status: api.ThreadStatus): api.SourcingEvent => {
+    const event = negotiating(status);
+    const [, formosa] = event.threads as [api.Thread, api.Thread];
+    const ardent = thread(1, "Ardent", "final_offer", OPENING);
+    return { ...event, status: "negotiating", threads: [ardent, formosa] };
+  };
+  vi.mocked(api.getEvent).mockResolvedValue(beside("negotiating"));
+  open("/events/evt-1");
+  const progress = (await screen.findByText(/negotiations finished/)).parentElement;
+  expect(progress?.textContent).toBe(
+    "1 of 2 negotiations finished. Negotiating with Formosa, round 2 of 6.",
+  );
+  const mark = (words: string) => screen.getByText(words).parentElement?.className;
+  expect(mark("Negotiator's turn")).toContain("working");
+  expect(mark("Final offer")).not.toContain("working");
+  cleanup();
+  vi.mocked(api.getEvent).mockResolvedValue(beside("needs_manager"));
+  open("/events/evt-1");
+  const stopped = (await screen.findByText(/negotiations finished/)).parentElement;
+  expect(stopped?.textContent).toBe(
+    "1 of 2 negotiations finished. Stopped until the category manager acts: Formosa.",
+  );
+  const marks = screen.getAllByText("Stopped, needs the category manager");
+  expect(marks.map((each) => each.parentElement?.className)).toEqual(
+    Array(2).fill("mark raspberry"), // The event's own, and its supplier's
+  );
+  cleanup();
+  const waiting = beside("waiting_for_supplier");
+  vi.mocked(api.getEvent).mockResolvedValue(waiting);
+  open("/events/evt-1");
+  expect(await screen.findByText(/Waiting for suppliers to answer/)).toBeTruthy();
+  expect(mark("Waiting for supplier")).not.toContain("working");
+  cleanup();
+  vi.mocked(api.getEvent).mockResolvedValue({ ...waiting, status: "analyzing" });
+  open("/events/evt-1");
+  await screen.findByRole("table", { name: "Negotiations" });
+  expect(screen.queryByText(/negotiations finished/)).toBeNull();
+  expect(mark("Comparing offers")).toContain("working");
+  cleanup();
+  const failed = { ...waiting, status: "analyzing", stop_reason: "The model failed." } as const;
+  vi.mocked(api.getEvent).mockResolvedValue(failed);
+  open("/events/evt-1");
+  await screen.findByText("The model failed.");
+  expect(mark("Stopped, needs the category manager")).not.toContain("working");
+});
+
+it("says how a negotiation ended", async () => {
   const last: api.Move = { ...COUNTEROFFER, id: 2, round: 2, offer: null, reason: "Good enough." };
   const moves: api.Move[] = [COUNTEROFFER, { ...last, kind: "final_offer" }];
   vi.mocked(api.getEvent).mockResolvedValue(negotiating("final_offer", { moves }));
@@ -493,11 +586,11 @@ it("says how a negotiation ended, and lets another start", async () => {
   expect(within(panel).getByText(/Nothing is accepted yet/).parentElement?.textContent).toContain(
     "Good enough.",
   );
-  expect(await screen.findByRole("button", { name: "Start negotiating" })).toBeTruthy();
   cleanup();
   vi.mocked(api.getEvent).mockResolvedValue(negotiating("walk_away"));
   open("/events/evt-1");
-  expect(await screen.findByText(/recommends walking away/)).toBeTruthy();
+  await formosa();
+  expect(screen.getByText(/recommends walking away/)).toBeTruthy();
 });
 
 it("shows why a negotiation stopped, and tries again", async () => {
@@ -516,15 +609,10 @@ it("shows why a negotiation stopped, and tries again", async () => {
   expect(api.tryAgain).toHaveBeenCalledExactlyOnceWith(2);
 });
 
-it("can't try again while another negotiation runs", async () => {
+it("can try one again while another runs", async () => {
   const stopped = negotiating("needs_manager", { stop_reason: "The model failed." });
-  vi.mocked(api.getEvent).mockResolvedValue({
-    ...stopped,
-    threads: stopped.threads.map((t) => (t.id === 1 ? { ...t, status: "negotiating" } : t)),
-    negotiations: stopped.negotiations.flatMap((n) => [n, { ...n, thread_id: 1, moves: [] }]),
-  });
+  vi.mocked(api.getEvent).mockResolvedValue(stopped);
   open("/events/evt-1");
-  await screen.findByRole("button", { name: "Switch to real time" }); // Knows who is signed in
-  expect(within(await formosa()).getByText("The model failed.")).toBeTruthy();
-  expect(screen.queryByRole("button", { name: "Try again" })).toBeNull();
+  expect(await screen.findByText("Negotiator's turn")).toBeTruthy();
+  expect(await within(await formosa()).findByRole("button", { name: "Try again" })).toBeTruthy();
 });

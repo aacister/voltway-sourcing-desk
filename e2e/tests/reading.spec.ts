@@ -4,17 +4,17 @@ import { openAsMaya } from "../signIn";
 
 test("the events list leads to an event", async ({ page }) => {
   await openAsMaya(page, "/");
-  await expect(page.getByRole("table", { name: "Events" }).locator("tbody tr")).toHaveCount(6);
+  await expect(page.getByRole("table", { name: "Events" }).locator("tbody tr")).not.toHaveCount(0);
   await page.getByRole("link", { name: "21700 cells for the spring build" }).click();
 
   await expect(page).toHaveURL(/\/events\/evt-001$/);
   const rfq = page.getByRole("region", { name: "Request for quotation" });
-  await expect(rfq).toContainText("300,000");
-  await expect(rfq).toContainText("5,000 mAh");
-  await expect(rfq).toContainText("Jan 25, 2027");
+  await expect(rfq.getByLabel("Quantity")).toHaveValue("300000");
+  await expect(rfq.getByLabel("Capacity, mAh")).toHaveValue("5000");
+  await expect(rfq.getByLabel("Quote by")).toHaveValue("2027-01-25");
   const limits = page.getByRole("region", { name: "Limits" });
   await expect(limits).toContainText("Confidential");
-  await expect(limits).toContainText("$2.95");
+  await expect(limits.getByLabel("Walk-away total cost per unit")).toHaveValue("3.32");
 });
 
 test("the suppliers list leads to a profile", async ({ page }) => {

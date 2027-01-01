@@ -9,9 +9,9 @@ from sqlalchemy import Engine
 from agents.tests.conftest import open_router
 from agents.tests.open_router import OpenRouterStandIn
 from backend.main import app
+from backend.tests.approvals import AGENT_KEY
 from backend.tests.apps import AppStandIns
 from backend.tests.conftest import apps, client, real_time, seeded, seeded_file
-from backend.tests.negotiating import AGENT_KEY
 from backend.tests.real_time import RealTime
 from tests.desk import Desk, restart
 

@@ -8,9 +8,12 @@ from pydantic import BaseModel, Field
 from sqlalchemy import Connection, insert, select, update
 
 from backend.clock import now
+from backend.comparisons import compare_when_over
+from backend.cost_rates import find_cost_rates
 from backend.eligibility import blocked_refusal
-from backend.event_records import Event
-from backend.offers import Bounds, counteroffer_refusals, final_offer_refusals
+from backend.event_clock import settle_clock
+from backend.negotiated_event import NegotiatedEvent
+from backend.offers import Bounds, counteroffer_refusals, final_offer_refusals, price_within
 from backend.refusal import Refusal
 from backend.statuses import ThreadStatus
 from backend.supplier_records import find_supplier
@@ -65,7 +68,9 @@ class Outcome(NamedTuple):
     message_id: int | None = None
 
 
-def make_move(connection: Connection, event: Event, thread: Thread, move: Move) -> Outcome:
+def make_move(
+    connection: Connection, event: NegotiatedEvent, thread: Thread, move: Move
+) -> Outcome:
     """Record a move and carry it out, or refuse it. The same move again changes nothing."""
     earlier = _refusals_by_attempt(connection, thread.id, move.round)
     if move.attempt in earlier:
@@ -85,16 +90,20 @@ def make_move(connection: Connection, event: Event, thread: Thread, move: Move) 
         return outcome
     if isinstance(decision, Counteroffer) and ours:
         return Outcome(message_id=_send(connection, event, thread, decision.text, ours))
-    _set_status(connection, thread.id, ThreadStatus(decision.kind))
+    _end_turn(connection, event, thread, ThreadStatus(decision.kind))
+    compare_when_over(connection, event.id)
     return Outcome()
 
 
-def stop(connection: Connection, event: Event, thread: Thread, reason: str) -> None:
+def stop(connection: Connection, event: NegotiatedEvent, thread: Thread, reason: str) -> None:
     """Stop a negotiation on the negotiator's turn, until the manager lets it carry on."""
-    its_turn = (threads.c.id == thread.id, threads.c.status == ThreadStatus.NEGOTIATING)
-    stopped = update(threads).where(*its_turn).values(status=ThreadStatus.NEEDS_MANAGER)
-    if connection.execute(stopped).rowcount == 1:
-        record = {"thread_id": thread.id, "reason": reason, "stopped_at": event.clock.time}
+    if _end_turn(connection, event, thread, ThreadStatus.NEEDS_MANAGER):
+        record = {
+            "event_id": event.id,
+            "thread_id": thread.id,
+            "reason": reason,
+            "stopped_at": event.clock.time,
+        }
         connection.execute(insert(stops).values(record))
 
 
@@ -107,7 +116,7 @@ def offer_text(offer: Offer) -> str:
     )
 
 
-def _our_offer(decision: Counteroffer, event: Event) -> Offer:
+def _our_offer(decision: Counteroffer, event: NegotiatedEvent) -> Offer:
     """Return the offer in a counteroffer, for the RFQ's quantity and in its currency."""
     return Offer(
         unit_price=decision.unit_price.quantize(CENT),
@@ -137,31 +146,35 @@ def _outcome(refusals: dict[int, str | None], attempt: int) -> Outcome:
 
 
 def _broken(
-    connection: Connection, event: Event, thread: Thread, ours: Offer | None
+    connection: Connection, event: NegotiatedEvent, thread: Thread, ours: Offer | None
 ) -> list[Refusal]:
     """Return every rule broken by our offer, or by taking the supplier's as its final one."""
     supplier = find_supplier(connection, thread.supplier_id)
     assert supplier  # The thread's foreign key says so
     if blocked := blocked_refusal(supplier):
         return [blocked]
+    answer = thread.messages[-1]
+    judged = ours or answer.offer
+    assert judged  # Every reply carries an offer
+    today = event.clock.time.date()
+    rates = find_cost_rates(connection, supplier, event.rfq.product, today)
     bounds = Bounds(
-        walk_away_unit_price=event.walk_away_unit_price_usd,
+        walk_away_unit_price=price_within(event.walk_away_cost_per_unit_usd, judged, rates.costs),
         floor_unit_price=event.floor_unit_price_usd,
         currency=event.rfq.currency,
         quantity=event.rfq.quantity,
-        today=event.clock.time.date(),
+        today=today,
         delivery_by=event.rfq.delivery_by,
+        transit_days=rates.freight.transit_days,
     )
-    answer = thread.messages[-1]
     if ours:
         return counteroffer_refusals(ours, answer.round, bounds)
-    assert answer.offer  # Every reply carries one
-    return final_offer_refusals(answer.offer, bounds)
+    return final_offer_refusals(judged, bounds)
 
 
 def _record(
     connection: Connection,
-    event: Event,
+    event: NegotiatedEvent,
     thread: Thread,
     move: Move,
     ours: Offer | None,
@@ -182,14 +195,21 @@ def _record(
     )
 
 
-def _set_status(connection: Connection, thread_id: int, to: ThreadStatus) -> None:
-    """Move a thread on."""
-    connection.execute(update(threads).where(threads.c.id == thread_id).values(status=to))
+def _end_turn(
+    connection: Connection, event: NegotiatedEvent, thread: Thread, to: ThreadStatus
+) -> bool:
+    """Move a thread on from the negotiator's turn, if it is one. Return whether it was."""
+    settle_clock(connection, event.id)
+    its_turn = (threads.c.id == thread.id, threads.c.status == ThreadStatus.NEGOTIATING)
+    ended = update(threads).where(*its_turn).values(status=to)
+    return connection.execute(ended).rowcount == 1
 
 
-def _send(connection: Connection, event: Event, thread: Thread, words: str, offer: Offer) -> int:
+def _send(
+    connection: Connection, event: NegotiatedEvent, thread: Thread, words: str, offer: Offer
+) -> int:
     """Write the next round's message, and return its id for delivery."""
-    _set_status(connection, thread.id, ThreadStatus.WAITING_FOR_SUPPLIER)
+    _end_turn(connection, event, thread, ThreadStatus.WAITING_FOR_SUPPLIER)
     written = insert(messages).values(
         thread_id=thread.id,
         round=thread.messages[-1].round + 1,

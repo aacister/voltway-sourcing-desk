@@ -4,7 +4,7 @@ from datetime import UTC, datetime, timedelta
 
 import pytest
 
-READERS = ("event_clock", "threads", "delivery", "moves", "turns")
+READERS = ("event_clock", "threads", "delivery", "moves", "turns", "planning", "submissions")
 
 
 class RealTime:

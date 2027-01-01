@@ -1,16 +1,24 @@
 """The buyer agents' AgentCore app."""
 
 from threading import Thread
-from typing import Any, Literal
+from typing import Annotated, Any, Literal
 
 from bedrock_agentcore import BedrockAgentCoreApp
-from pydantic import BaseModel
+from pydantic import BaseModel, Field, TypeAdapter
 
+from agents.event_work import carry_on_event
 from agents.work import carry_on
 
 PORT = 8080
 
 app = BedrockAgentCoreApp()
+
+
+class ResumeEvent(BaseModel):
+    """Asks for the agents' next turn on a whole event."""
+
+    operation: Literal["resume_event"]
+    run_id: str
 
 
 class ResumeThread(BaseModel):
@@ -20,19 +28,27 @@ class ResumeThread(BaseModel):
     negotiation_id: str
 
 
+REQUEST = TypeAdapter[ResumeEvent | ResumeThread](
+    Annotated[ResumeEvent | ResumeThread, Field(discriminator="operation")]
+)
+
+
 @app.entrypoint
-def resume_thread(payload: dict[str, Any]) -> dict[str, bool]:
+def accept(payload: dict[str, Any]) -> dict[str, bool]:
     """Accept the work, and do it on a thread of its own."""
-    request = ResumeThread.model_validate(payload)
+    request = REQUEST.validate_python(payload)
     task_id = app.add_async_task(request.operation)
-    Thread(target=_work, args=(request.negotiation_id, task_id), daemon=True).start()
+    Thread(target=_work, args=(request, task_id), daemon=True).start()
     return {"accepted": True}
 
 
-def _work(negotiation_id: str, task_id: int) -> None:
+def _work(request: ResumeEvent | ResumeThread, task_id: int) -> None:
     """Take the turn, then report the work as finished."""
     try:
-        carry_on(negotiation_id)
+        if isinstance(request, ResumeEvent):
+            carry_on_event(request.run_id)
+        else:
+            carry_on(request.negotiation_id)
     finally:
         app.complete_async_task(task_id)
 

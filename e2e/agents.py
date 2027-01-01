@@ -4,12 +4,12 @@ import httpx2
 
 from agents.entrypoint import app
 from agents.models import OPENROUTER
-from agents.tests.open_router import OpenRouterStandIn, steady_buyer
+from agents.tests.open_router import OpenRouterStandIn, steady_team
 
 __all__ = ["app"]
 
 model = OpenRouterStandIn()
-model.answer = steady_buyer
+model.answer = steady_team
 _send = httpx2.HTTPTransport.handle_request
 
 

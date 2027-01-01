@@ -6,23 +6,34 @@ from enum import StrEnum
 class EventStatus(StrEnum):
     """Where a sourcing event stands."""
 
+    PLANNING = "planning"  # The planner's turn
+    NEEDS_DETAILS = "needs_details"  # The planner has asked the category manager something
     WAITING_FOR_RFQ_APPROVAL = "waiting_for_rfq_approval"
+    SHORTLISTING = "shortlisting"  # The scout's turn
     NEGOTIATING = "negotiating"
+    ANALYZING = "analyzing"  # The analyst's turn
+    WAITING_FOR_AWARD = "waiting_for_award"
+    DONE = "done"
+    ENDED = "ended"  # Without an award
 
 
 class ThreadStatus(StrEnum):
     """Where the conversation with one supplier stands."""
 
     WAITING_FOR_SUPPLIER = "waiting_for_supplier"
-    QUOTED = "quoted"
     NEGOTIATING = "negotiating"  # The negotiator's turn
     FINAL_OFFER = "final_offer"
     WALK_AWAY = "walk_away"
     NEEDS_MANAGER = "needs_manager"
+    LEFT_OUT = "left_out"  # By the category manager
 
 
-# Where a thread with a negotiation on it stands until the negotiation ends or stops
-RUNNING = (ThreadStatus.NEGOTIATING, ThreadStatus.WAITING_FOR_SUPPLIER)
+# A negotiation that could still go on
+UNFINISHED = (
+    ThreadStatus.WAITING_FOR_SUPPLIER,
+    ThreadStatus.NEGOTIATING,
+    ThreadStatus.NEEDS_MANAGER,
+)
 
 
 class SupplierStatus(StrEnum):

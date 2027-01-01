@@ -1,6 +1,6 @@
 # Process
 
-How the Voltway Sourcing Desk is planned, built and checked. The app is built in seven stages, each from its own brief. No stage builds ahead of its brief.
+How the Voltway Sourcing Desk is planned, built and checked. The app is built in seven stages, plus the award review swarm and the deployment, each from its own brief. No stage builds ahead of its brief.
 
 ## The commands
 
@@ -43,7 +43,7 @@ The pre-commit hook runs the format, lint, type and unit test checks on every co
 | 6 | Contract drafter and improver | `docs/IMPROVE.md` | `docs/PLAN_IMPROVE.md` |
 | 7 | The Copilot | `docs/COPILOT.md` | `docs/PLAN_COPILOT.md` |
 
-Deploying to AWS comes between stages 5 and 6, from `docs/DEPLOY.md` and `docs/PLAN_DEPLOY.md`. Each stage is built on its own branch, which the engineer merges.
+The award review swarm comes between stages 4 and 5, from `docs/SWARM.md` and `docs/PLAN_SWARM.md`, because stage 4's evaluations show whether it is worth having. Deploying to AWS comes between stages 5 and 6, from `docs/DEPLOY.md` and `docs/PLAN_DEPLOY.md`. Each stage is built on its own branch, which the engineer merges.
 
 ## Planning
 

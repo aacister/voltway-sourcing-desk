@@ -1,6 +1,6 @@
-import { Lock, Play, RotateCw } from "lucide-react";
+import { Lock, RotateCw } from "lucide-react";
 
-import { type Move, type Negotiation, startNegotiation, type Thread, tryAgain } from "../api";
+import { type Move, type Negotiation, type Thread, tryAgain } from "../api";
 import { formatCost, formatTime } from "../format";
 import { ActionButton } from "./ActionButton";
 import { Facts } from "./Facts";
@@ -55,24 +55,6 @@ export function NegotiationSummary({ thread, negotiation, canTryAgain, reload }:
       <PriceTable messages={thread.messages} />
       <Facts facts={[["Cost of model calls", formatCost(negotiation.cost_usd)]]} />
     </>
-  );
-}
-
-/** Hands a supplier that has quoted to the negotiator. */
-export function StartNegotiating({
-  threadId,
-  reload,
-}: {
-  threadId: number;
-  reload: () => Promise<void>;
-}) {
-  return (
-    <ActionButton
-      icon={Play}
-      label="Start negotiating"
-      act={() => startNegotiation(threadId)}
-      reload={reload}
-    />
   );
 }
 

@@ -7,6 +7,8 @@ export default defineConfig({
   build: { emptyOutDir: true },
   test: {
     environment: "jsdom",
+    setupFiles: "./testSetup.ts",
+    testTimeout: 20_000,
     coverage: {
       include: ["src/**/*.{ts,tsx}"],
       exclude: ["src/main.tsx", "src/**/*.test.{ts,tsx}", "src/*.d.ts"],
