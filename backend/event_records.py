@@ -98,15 +98,6 @@ class PlannedEvent(Event, frozen=True):
     rfq: Rfq
 
 
-class ApprovedEvent(PlannedEvent, frozen=True):
-    """An event whose RFQ and prices a category manager has approved."""
-
-    budget_usd: Decimal
-    target_unit_price_usd: Decimal
-    walk_away_unit_price_usd: Decimal
-    floor_unit_price_usd: Decimal
-
-
 def all_events(connection: Connection) -> list[EventSummary]:
     """Return every event, in the order they open."""
     details = (rfqs.c.product, rfqs.c.quantity, rfqs.c.quote_deadline, rfqs.c.delivery_by)

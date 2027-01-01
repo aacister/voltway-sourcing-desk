@@ -71,13 +71,21 @@ class RoleCall(ModelCall):
     role: Role
 
 
-def get_requested_run(run_id: str, database: Database) -> Event:
-    """Return the event that a run works on, held until the request is done."""
+def get_requested_event_id(run_id: str, database: Database) -> str:
+    """Return the id of the event that a run works on, held until the request is done."""
     query = select(events.c.id).where(events.c.run_id == run_id)
     event_id = database.execute(query).scalar_one_or_none()
     if event_id is None:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "There is no such run.")
     lock_event(database, event_id)
+    return event_id
+
+
+RequestedEventId = Annotated[str, Depends(get_requested_event_id, scope="function")]
+
+
+def get_requested_run(event_id: RequestedEventId, database: Database) -> Event:
+    """Return the event that a run works on, as it stands once it is held."""
     event = find_event(database, event_id, Event)
     assert event  # It was found above
     return event
@@ -158,10 +166,10 @@ def stop_event_work(stop: Stop, event: RequestedRun, database: Database) -> None
 @router.post(
     "/model-calls", operation_id="record_event_call", status_code=status.HTTP_204_NO_CONTENT
 )
-def record_event_call(call: RoleCall, event: RequestedRun, database: Database) -> None:
+def record_event_call(call: RoleCall, event_id: RequestedEventId, database: Database) -> None:
     """Record what a model call used, once."""
     used = ModelCall.model_validate(call.model_dump(include=set(ModelCall.model_fields)))
-    record_call(database, used, call.role, event.id, None)
+    record_call(database, used, call.role, event_id, None)
 
 
 def _known(connection: Connection, event: Event) -> dict[str, Any]:

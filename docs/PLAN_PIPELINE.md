@@ -117,6 +117,7 @@ These become tests, with one for each delivery term and one for goods from the U
 | `submissions.py` (new) | Records each piece of work the agents submit on an event, and acts on it once |
 | `question_records.py`, `model_calls.py` (new) | Reading the planner's questions, and recording what each role's calls cost |
 | `agent_event_api.py` (new) | The agents' operations on a whole event: `get_event_work`, `submit_rfq`, `submit_shortlist` and `submit_recommendation` |
+| `negotiated_event.py` (new) | What a negotiation needs of its event, so that the agents' requests don't read all of it |
 | `turns.py` | Also finds the events that are the agents' turn |
 | `negotiations.py` | Starts each negotiation as its quote arrives. **Leave out** joins **Try again** |
 | `agent_service.py` | Gains `resume_event` |

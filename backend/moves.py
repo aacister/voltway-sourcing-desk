@@ -11,8 +11,8 @@ from backend.clock import now
 from backend.comparisons import compare_when_over
 from backend.eligibility import blocked_refusal
 from backend.event_clock import settle_clock
-from backend.event_records import ApprovedEvent
 from backend.market_rates import find_transit_days
+from backend.negotiated_event import NegotiatedEvent
 from backend.offers import Bounds, counteroffer_refusals, final_offer_refusals
 from backend.refusal import Refusal
 from backend.statuses import ThreadStatus
@@ -68,7 +68,9 @@ class Outcome(NamedTuple):
     message_id: int | None = None
 
 
-def make_move(connection: Connection, event: ApprovedEvent, thread: Thread, move: Move) -> Outcome:
+def make_move(
+    connection: Connection, event: NegotiatedEvent, thread: Thread, move: Move
+) -> Outcome:
     """Record a move and carry it out, or refuse it. The same move again changes nothing."""
     earlier = _refusals_by_attempt(connection, thread.id, move.round)
     if move.attempt in earlier:
@@ -93,7 +95,7 @@ def make_move(connection: Connection, event: ApprovedEvent, thread: Thread, move
     return Outcome()
 
 
-def stop(connection: Connection, event: ApprovedEvent, thread: Thread, reason: str) -> None:
+def stop(connection: Connection, event: NegotiatedEvent, thread: Thread, reason: str) -> None:
     """Stop a negotiation on the negotiator's turn, until the manager lets it carry on."""
     if _end_turn(connection, event, thread, ThreadStatus.NEEDS_MANAGER):
         record = {
@@ -114,7 +116,7 @@ def offer_text(offer: Offer) -> str:
     )
 
 
-def _our_offer(decision: Counteroffer, event: ApprovedEvent) -> Offer:
+def _our_offer(decision: Counteroffer, event: NegotiatedEvent) -> Offer:
     """Return the offer in a counteroffer, for the RFQ's quantity and in its currency."""
     return Offer(
         unit_price=decision.unit_price.quantize(CENT),
@@ -144,7 +146,7 @@ def _outcome(refusals: dict[int, str | None], attempt: int) -> Outcome:
 
 
 def _broken(
-    connection: Connection, event: ApprovedEvent, thread: Thread, ours: Offer | None
+    connection: Connection, event: NegotiatedEvent, thread: Thread, ours: Offer | None
 ) -> list[Refusal]:
     """Return every rule broken by our offer, or by taking the supplier's as its final one."""
     supplier = find_supplier(connection, thread.supplier_id)
@@ -170,7 +172,7 @@ def _broken(
 
 def _record(
     connection: Connection,
-    event: ApprovedEvent,
+    event: NegotiatedEvent,
     thread: Thread,
     move: Move,
     ours: Offer | None,
@@ -192,7 +194,7 @@ def _record(
 
 
 def _end_turn(
-    connection: Connection, event: ApprovedEvent, thread: Thread, to: ThreadStatus
+    connection: Connection, event: NegotiatedEvent, thread: Thread, to: ThreadStatus
 ) -> bool:
     """Move a thread on from the negotiator's turn, if it is one. Return whether it was."""
     settle_clock(connection, event.id)
@@ -202,7 +204,7 @@ def _end_turn(
 
 
 def _send(
-    connection: Connection, event: ApprovedEvent, thread: Thread, words: str, offer: Offer
+    connection: Connection, event: NegotiatedEvent, thread: Thread, words: str, offer: Offer
 ) -> int:
     """Write the next round's message, and return its id for delivery."""
     _end_turn(connection, event, thread, ThreadStatus.WAITING_FOR_SUPPLIER)
