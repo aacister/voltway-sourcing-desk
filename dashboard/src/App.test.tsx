@@ -20,8 +20,8 @@ const EVENT: api.SourcingEvent = {
   stop_reason: null,
   questions: [],
   budget_usd: "295000.00",
-  target_unit_price_usd: "95.00",
-  walk_away_unit_price_usd: "112.00",
+  target_cost_per_unit_usd: "95.00",
+  walk_away_cost_per_unit_usd: "112.00",
   floor_unit_price_usd: "65.00",
   rfq: {
     product: "hub-motor-250w",

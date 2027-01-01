@@ -179,8 +179,8 @@ function Limits({ event }: { event: SourcingEvent }) {
       <Facts
         facts={[
           ["Budget", usd(event.budget_usd)],
-          ["Target unit price", usd(event.target_unit_price_usd)],
-          ["Walk-away unit price", usd(event.walk_away_unit_price_usd)],
+          ["Target total cost per unit", usd(event.target_cost_per_unit_usd)],
+          ["Walk-away total cost per unit", usd(event.walk_away_cost_per_unit_usd)],
           ["Floor unit price", usd(event.floor_unit_price_usd)],
         ]}
       />

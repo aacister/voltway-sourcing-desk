@@ -22,9 +22,9 @@ test("a typed request becomes an award, with people deciding only the RFQ and th
   await expect(rfq).toContainText("POL-2.3");
   // Suggested only while the seeded orders are recent
   for (const [price, amount] of [
-    ["Budget", "70000"],
-    ["Target", "2.70"],
-    ["Walk-away", "3.00"],
+    ["Budget", "85000"],
+    ["Target", "3.00"],
+    ["Walk-away", "3.40"],
     ["Floor", "2.00"],
   ])
     await page.getByLabel(price).fill(amount);

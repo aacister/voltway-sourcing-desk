@@ -76,8 +76,8 @@ class Event(BaseModel, frozen=True):
     stop_reason: str | None  # Only while the agents' work on it is stopped
     questions: list[Question]
     budget_usd: Decimal | None
-    target_unit_price_usd: Decimal | None
-    walk_away_unit_price_usd: Decimal | None
+    target_cost_per_unit_usd: Decimal | None
+    walk_away_cost_per_unit_usd: Decimal | None
     floor_unit_price_usd: Decimal | None
     rfq: Rfq | None
     shortlist: list[ShortlistEntry]

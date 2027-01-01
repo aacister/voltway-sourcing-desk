@@ -16,16 +16,16 @@ from backend.heartbeat import beat
 from backend.tables import model_calls, moves
 from tests.desk import Desk, Killed, every_round_to, restart, rounds
 
-TOO_HIGH = "2.96"  # On evt-001, a cent above the walk-away price
+TOO_HIGH = "3.21"  # On evt-001, a cent above the most that Hanbit may charge
 
 
 def test_a_negotiation_runs_four_rounds_to_a_final_offer(desk: Desk) -> None:
     desk.open_router.answer = steady_buyer
-    desk.start("evt-001", "kestrel-cells")
+    desk.start("evt-001", "hanbit-energy")
     thread = desk.run()
     assert thread["status"] == "final_offer"
     assert rounds(thread) == every_round_to(4)
-    assert Decimal(thread["messages"][-1]["offer"]["unit_price"]) <= Decimal("2.95")
+    assert Decimal(thread["messages"][-1]["offer"]["unit_price"]) <= Decimal("3.20")
     with desk.engine.connect() as connection:
         made = connection.execute(select(moves).order_by(moves.c.round)).mappings().all()
         calls = connection.execute(select(model_calls)).mappings().all()
@@ -61,7 +61,7 @@ def test_a_refused_move_goes_back_with_its_reason(desk: Desk) -> None:
         return decision("walk_away") if document["refused"] else counteroffer(TOO_HIGH)
 
     desk.open_router.answer = answer
-    desk.start("evt-001", "kestrel-cells")
+    desk.start("evt-001", "hanbit-energy")
     assert desk.run()["status"] == "walk_away"
     refused = json.loads(desk.open_router.requests[1]["messages"][1]["content"])["refused"]
     assert refused["move"]["decision"]["unit_price"] == TOO_HIGH
@@ -71,7 +71,7 @@ def test_a_refused_move_goes_back_with_its_reason(desk: Desk) -> None:
 
 def test_a_second_refusal_waits_for_the_manager(desk: Desk) -> None:
     desk.open_router.answer = lambda _: counteroffer(TOO_HIGH)
-    desk.start("evt-001", "kestrel-cells")
+    desk.start("evt-001", "hanbit-energy")
     assert desk.run()["status"] == "needs_manager"
     assert "POL-4.2" in desk.record()["stop_reason"]
     work.carry_on(desk.saved()["negotiation_id"])
@@ -88,7 +88,7 @@ def test_a_second_refusal_waits_for_the_manager(desk: Desk) -> None:
 def test_a_model_that_fails_three_times_waits_for_the_manager(desk: Desk, fails: str) -> None:
     desk.open_router.is_down = fails == "down"
     desk.open_router.answer = lambda _: "Sorry, I can't."
-    desk.start("evt-001", "kestrel-cells")
+    desk.start("evt-001", "hanbit-energy")
     assert desk.run()["status"] == "needs_manager"
     assert desk.record()["stop_reason"] == MODEL_FAILED
     assert len(desk.open_router.requests) == 3
@@ -104,7 +104,7 @@ def test_any_other_failure_waits_for_the_manager_too(
     desk: Desk, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     monkeypatch.delenv("OPENROUTER_API_KEY")
-    desk.start("evt-001", "kestrel-cells")
+    desk.start("evt-001", "hanbit-energy")
     assert desk.run()["status"] == "needs_manager"
     assert desk.record()["stop_reason"] == work.WORK_FAILED
 
@@ -121,7 +121,7 @@ def test_trying_again_asks_the_model_afresh_when_a_move_could_not_be_made(
 
     monkeypatch.setattr("agents.api.make_move", fails_on_the_first_move)
     desk.open_router.answer = lambda _: counteroffer("2.40")
-    desk.start("evt-001", "kestrel-cells")
+    desk.start("evt-001", "hanbit-energy")
     assert desk.run()["status"] == "needs_manager"
 
     monkeypatch.setattr("agents.api.make_move", real)
@@ -129,7 +129,7 @@ def test_trying_again_asks_the_model_afresh_when_a_move_could_not_be_made(
     desk.try_again()
     thread = desk.run()
     assert thread["status"] == "final_offer"
-    assert thread["messages"][2]["offer"]["unit_price"] == "2.42"
+    assert thread["messages"][2]["offer"]["unit_price"] == "2.62"
 
 
 def test_dying_as_it_stops_costs_the_manager_no_extra_press(
@@ -143,7 +143,7 @@ def test_dying_as_it_stops_costs_the_manager_no_extra_press(
 
     monkeypatch.setattr("agents.api.record_stop", dies)
     desk.open_router.answer = lambda _: "Sorry, I can't."
-    desk.start("evt-001", "kestrel-cells")
+    desk.start("evt-001", "hanbit-energy")
     with pytest.raises(Killed):
         desk.run()
     monkeypatch.setattr("agents.api.record_stop", real)
@@ -155,7 +155,7 @@ def test_dying_as_it_stops_costs_the_manager_no_extra_press(
 
 def test_asking_again_changes_nothing(desk: Desk) -> None:
     desk.open_router.answer = steady_buyer
-    desk.start("evt-001", "kestrel-cells")
+    desk.start("evt-001", "hanbit-energy")
     beat(desk.engine)
     negotiation_id = desk.saved()["negotiation_id"]
     before = desk.thread()
@@ -174,7 +174,7 @@ def test_a_wait_ends_only_with_the_round_it_waits_for(
     desk: Desk, monkeypatch: pytest.MonkeyPatch
 ) -> None:
     desk.open_router.answer = steady_buyer
-    desk.start("evt-001", "kestrel-cells")
+    desk.start("evt-001", "hanbit-energy")
     beat(desk.engine)
     negotiation_id = desk.saved()["negotiation_id"]
     real = api.get_negotiation(negotiation_id)
@@ -190,7 +190,7 @@ def test_work_already_under_way_is_not_begun_twice(desk: Desk) -> None:
         return steady_buyer(document)
 
     desk.open_router.answer = answer
-    desk.start("evt-001", "kestrel-cells")
+    desk.start("evt-001", "hanbit-energy")
     assert desk.run()["status"] == "final_offer"
     assert len(desk.open_router.requests) == 4
 
@@ -228,7 +228,7 @@ def test_a_negotiation_survives_dying_at_any_point(
 ) -> None:
     desk.open_router.answer = steady_buyer
     _die_once(monkeypatch, dies_in, after)
-    desk.start("evt-001", "kestrel-cells")
+    desk.start("evt-001", "hanbit-energy")
     with pytest.raises(Killed):
         desk.run()
     restart()
@@ -240,7 +240,7 @@ def test_a_negotiation_survives_dying_at_any_point(
 
 def test_a_restart_during_every_wait_changes_nothing(desk: Desk) -> None:
     desk.open_router.answer = steady_buyer
-    desk.start("evt-001", "kestrel-cells")
+    desk.start("evt-001", "hanbit-energy")
     while desk.thread()["status"] != "final_offer":
         restart()
         desk.pass_time()
@@ -250,7 +250,7 @@ def test_a_restart_during_every_wait_changes_nothing(desk: Desk) -> None:
 
 def test_a_reply_lost_on_its_way_is_asked_for_again(desk: Desk) -> None:
     desk.open_router.answer = steady_buyer
-    desk.start("evt-001", "kestrel-cells")
+    desk.start("evt-001", "hanbit-energy")
     desk.apps.sim.on_receipt = lambda _: None
     desk.pass_time()
     desk.apps.sim.on_receipt = desk.supplier_answers
@@ -263,7 +263,7 @@ def test_a_reply_lost_on_its_way_is_asked_for_again(desk: Desk) -> None:
 
 def test_agents_that_were_off_when_a_reply_came_catch_up(desk: Desk) -> None:
     desk.open_router.answer = steady_buyer
-    desk.start("evt-001", "kestrel-cells")
+    desk.start("evt-001", "hanbit-energy")
     beat(desk.engine)
     desk.apps.agents.stopped = True
     while desk.thread()["status"] != "negotiating":
@@ -282,7 +282,7 @@ def test_a_second_copy_of_the_agents_cannot_leave_a_negotiation_stuck(
 ) -> None:
     """Its older or different decision is the last thing saved, as when a new version starts."""
     desk.open_router.answer = steady_buyer
-    desk.start("evt-001", "kestrel-cells")
+    desk.start("evt-001", "hanbit-energy")
     while len(desk.thread()["messages"]) < 5:
         desk.pass_time()
     config: RunnableConfig = {"configurable": {"thread_id": desk.saved()["negotiation_id"]}}
@@ -311,7 +311,7 @@ def test_a_brief_failure_of_the_backend_does_not_stop_a_negotiation(
 
     monkeypatch.setattr(client, "request", fails_once)
     desk.open_router.answer = steady_buyer
-    desk.start("evt-001", "kestrel-cells")
+    desk.start("evt-001", "hanbit-energy")
     assert desk.run()["status"] == "final_offer"
     assert len(failed) == 1
     assert len(desk.open_router.requests) == desk.calls_recorded() == 4

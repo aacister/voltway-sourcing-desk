@@ -5,6 +5,7 @@ from decimal import Decimal
 
 from pydantic import BaseModel
 
+from backend.cost_rates import CostRates
 from backend.negotiated_event import NegotiatedEvent
 from backend.offers import (
     INCOTERMS,
@@ -13,6 +14,7 @@ from backend.offers import (
     MIN_PAYMENT_DAYS,
     PREFERRED_PAYMENT_DAYS,
     longest_lead_time,
+    price_within,
 )
 from backend.rfq_message import RfqForSuppliers, rfq_for_suppliers
 from backend.statuses import ThreadStatus
@@ -29,7 +31,10 @@ class Said(BaseModel):
 
 
 class Targets(BaseModel):
-    """The prices to negotiate within. A supplier may never learn them."""
+    """The prices to negotiate within. A supplier may never learn them.
+
+    The first two come from the event's limits on total cost, on the supplier's latest terms.
+    """
 
     target_unit_price: Decimal
     walk_away_unit_price: Decimal
@@ -61,11 +66,11 @@ class NegotiationInput(BaseModel):
     messages: list[Said]
 
 
-def negotiation_input(
-    event: NegotiatedEvent, thread: Thread, transit_days: int
-) -> NegotiationInput:
+def negotiation_input(event: NegotiatedEvent, thread: Thread, rates: CostRates) -> NegotiationInput:
     """Return what the negotiator on one thread may know."""
     today = event.clock.time.date()
+    latest = next(m.offer for m in reversed(thread.messages) if m.offer)
+    transit_days = rates.freight.transit_days
     return NegotiationInput(
         event_id=event.id,
         supplier_name=thread.supplier_name,
@@ -74,8 +79,10 @@ def negotiation_input(
         round=thread.messages[-1].round,
         rfq=rfq_for_suppliers(event.rfq),
         targets=Targets(
-            target_unit_price=event.target_unit_price_usd,
-            walk_away_unit_price=event.walk_away_unit_price_usd,
+            target_unit_price=price_within(event.target_cost_per_unit_usd, latest, rates.costs),
+            walk_away_unit_price=price_within(
+                event.walk_away_cost_per_unit_usd, latest, rates.costs
+            ),
             floor_unit_price=event.floor_unit_price_usd,
         ),
         trading_room=TradingRoom(

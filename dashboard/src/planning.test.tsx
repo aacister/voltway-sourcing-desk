@@ -38,8 +38,8 @@ const PLANNING: api.SourcingEvent = {
   stop_reason: null,
   questions: [],
   budget_usd: null,
-  target_unit_price_usd: null,
-  walk_away_unit_price_usd: null,
+  target_cost_per_unit_usd: null,
+  walk_away_cost_per_unit_usd: null,
   floor_unit_price_usd: null,
   rfq: null,
   shortlist: [],
@@ -65,8 +65,8 @@ const PLANNED: api.SourcingEvent = {
   ...PLANNING,
   status: "waiting_for_rfq_approval",
   budget_usd: "56000.00",
-  target_unit_price_usd: "2.50",
-  walk_away_unit_price_usd: "2.80",
+  target_cost_per_unit_usd: "2.50",
+  walk_away_cost_per_unit_usd: "2.80",
   floor_unit_price_usd: "1.92",
   rfq: RFQ,
 };
@@ -218,8 +218,8 @@ it("approves exactly the RFQ and prices on the page", async () => {
     terms,
     prices: {
       budget_usd: "72500.00",
-      target_unit_price_usd: "2.50",
-      walk_away_unit_price_usd: "2.90",
+      target_cost_per_unit_usd: "2.50",
+      walk_away_cost_per_unit_usd: "2.90",
       floor_unit_price_usd: "1.92",
     },
     few_suppliers_reason: null,
@@ -257,7 +257,7 @@ it("asks for a reason when too few qualify, and can't go on when none do", async
   expect((await button("Approve RFQ")).disabled).toBe(true);
 });
 
-it("keeps a suggested budget in step with the quantity and walk-away price", async () => {
+it("keeps a suggested budget in step with the quantity and walk-away cost", async () => {
   open(PLANNED);
   const budget = await screen.findByLabelText<HTMLInputElement>(/^Budget/);
   type("Quantity", "200000");

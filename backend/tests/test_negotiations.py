@@ -95,8 +95,8 @@ def test_a_negotiator_knows_nothing_of_other_suppliers_or_the_budget(
 
     assert knows["supplier_name"] == "Kestrel Cells"
     assert knows["targets"] == {
-        "target_unit_price": "2.60",
-        "walk_away_unit_price": "2.95",
+        "target_unit_price": "2.24",
+        "walk_away_unit_price": "2.56",
         "floor_unit_price": "1.90",
     }
     assert [(m["round"], m["sender"]) for m in knows["messages"]] == [
@@ -160,7 +160,7 @@ def test_a_whole_negotiation_runs_to_the_last_round(
 ) -> None:
     quote_all(client, sim, seeded, real_time)
     negotiator = leave_only_kestrel(client, seeded)
-    asked = ["2.83", "2.71", "2.64", "2.60", "2.57"]
+    asked = ["2.83", "2.71", "2.64", "2.60", "2.56"]
     for answered, price in enumerate(asked, start=1):
         assert negotiator.move(answered, counteroffer()).status_code == 204
         answer(client, sim.received[-1], f"2027-01-{12 + 2 * answered}T09:00:00Z", price)
@@ -176,6 +176,6 @@ def test_a_whole_negotiation_runs_to_the_last_round(
     assert refused.status_code == 422
     assert "POL-4.1" in refused.json()["detail"]
     assert negotiator.move(6, FINAL_OFFER, attempt=2).status_code == 204
-    assert Decimal(thread["messages"][-1]["offer"]["unit_price"]) == Decimal("2.57")
+    assert Decimal(thread["messages"][-1]["offer"]["unit_price"]) == Decimal("2.56")
     assert negotiator.thread()["status"] == "final_offer"
     assert negotiator.move(6, WALK_AWAY, attempt=3).status_code == 409

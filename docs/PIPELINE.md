@@ -29,16 +29,18 @@ Our test events already have an RFQ, so they start at step 2, waiting for approv
 - The manager can correct the RFQ before approving it. After approval it can't change in this stage.
 - Only a category manager can start an event, and only in their own category.
 
-**The prices.** The planner doesn't set or see the budget, target, walk-away or floor price. For a new event, our systems suggest them from the average price we paid for that product over the last 6 months, weighted by quantity, in US dollars:
+**The prices.** The planner doesn't set or see the budget, target, walk-away or floor. The target and the walk-away are limits on **total cost per unit**, worked out as below under the comparison, so that a supplier with low freight and duty isn't turned away for a slightly higher price. For a new event, our systems suggest them from our orders for that product over the last 6 months, weighted by quantity, in US dollars:
 
 | Price | Suggestion |
 |---|---|
-| Walk-away | 5% below that average |
+| Walk-away | 5% below the average total cost, at today's freight and duty |
 | Target | 15% below it |
-| Floor | 35% below it |
-| Budget | The walk-away price times the quantity |
+| Floor | 35% below the average price. It stays a limit on price alone |
+| Budget | The walk-away total cost times the quantity |
 
-We have mostly paid close to opening prices, so paying the average again would be no improvement. The manager sees them beside the RFQ, marked confidential, and can change them until approval. Approving the RFQ approves them too. The test events keep the prices they have.
+We have mostly paid close to opening prices, so paying the average again would be no improvement. The manager sees them beside the RFQ, marked confidential, and can change them until approval. Approving the RFQ approves them too. The test events keep their budgets and floors. Their target and walk-away prices become total costs by adding what orders for that product usually cost beyond the price.
+
+**Each negotiator works in prices.** Our systems turn the two limits into the highest prices that its own supplier may charge on given terms, and judge every offer by them.
 
 ## The scout
 

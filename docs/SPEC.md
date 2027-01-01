@@ -69,7 +69,7 @@ When our AgentCore Gateway is set up, every tool the agents call goes through it
 
 ## Negotiating
 
-- **The negotiator's goal** is the best total cost of ownership within our policy, not the lowest price. Each negotiator is given its targets by our systems: a target price, a walk-away price, and what it may trade, such as payment terms, volume and lead time.
+- **The negotiator's goal** is the best total cost of ownership within our policy, not the lowest price. Each negotiator is given its targets by our systems: a target price, a walk-away price, and what it may trade, such as payment terms, volume and lead time. Both prices come from limits on total cost, so a supplier whose goods cost more to bring in must charge less.
 - **Its strategy** comes from our negotiation playbook: anchor, trade concessions for value, never concede twice in a row, and use market data as leverage, such as "lithium is down 12% this quarter". It looks up the playbook sections it needs, like a category manager would, rather than being handed the whole document.
 - **The rounds.** A negotiation has at most 6 rounds. After each reply, the negotiator makes a counteroffer, accepts the supplier's offer as its final offer for the analyst, or recommends walking away. Only a person can end an event or turn down a supplier for good.
 - **Every message carries its offer.** Each message to a supplier states its offer in our records, the price, quantity and terms, as well as in its words, and the two must agree.

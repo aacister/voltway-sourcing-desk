@@ -133,8 +133,8 @@ def test_too_few_suppliers_need_a_reason_and_none_is_refused(
     "changes",
     [
         {"floor_unit_price_usd": "0"},
-        {"floor_unit_price_usd": "2.61"},
-        {"target_unit_price_usd": "2.96"},
+        {"floor_unit_price_usd": "2.93"},
+        {"target_cost_per_unit_usd": "3.33"},
         {"budget_usd": "0"},
         {"quantity": 0},
         {"required_certifications": []},

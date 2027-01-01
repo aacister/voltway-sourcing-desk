@@ -1,7 +1,7 @@
 """Total cost of ownership (POL-6.1), as pure functions. All of it in US dollars."""
 
 from dataclasses import dataclass
-from decimal import ROUND_HALF_UP, Decimal
+from decimal import ROUND_DOWN, ROUND_HALF_UP, Decimal
 
 from backend.thread_records import Offer
 
@@ -55,6 +55,30 @@ def total_cost(offer: Offer, costs: Costs) -> CostBreakdown:
         total=total,
         per_unit=(total / offer.quantity).quantize(PER_UNIT, ROUND_HALF_UP),
     )
+
+
+def cost_per_unit(unit_price: Decimal, incoterm: str, payment_days: int, costs: Costs) -> Decimal:
+    """Return what one unit costs in total, before any rounding."""
+    return unit_price * _times_price(payment_days, costs) + _freight_per_unit(incoterm, costs)
+
+
+def highest_unit_price(limit: Decimal, incoterm: str, payment_days: int, costs: Costs) -> Decimal:
+    """Return the highest price, to the cent, that keeps a unit's total cost within a limit."""
+    price = (limit - _freight_per_unit(incoterm, costs)) / _times_price(payment_days, costs)
+    return price.quantize(CENT, ROUND_DOWN)
+
+
+def _times_price(payment_days: int, costs: Costs) -> Decimal:
+    """Return the price and every part that grows with it, as a multiple of the price."""
+    extra_pct = costs.duty_rate_pct + costs.defect_rate_pct * UNITS_LOST_FOR_EACH_DEFECT
+    return 1 + extra_pct / 100 - CREDIT_A_YEAR * payment_days / DAYS_A_YEAR
+
+
+def _freight_per_unit(incoterm: str, costs: Costs) -> Decimal:
+    """Return the freight on one unit, if it is ours to pay."""
+    if incoterm not in BUYER_PAYS_FREIGHT:
+        return Decimal(0)
+    return costs.chargeable_weight_kg * costs.freight_usd_per_kg
 
 
 def _cents(amount: Decimal) -> Decimal:

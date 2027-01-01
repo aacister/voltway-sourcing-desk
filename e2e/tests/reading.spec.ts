@@ -14,7 +14,7 @@ test("the events list leads to an event", async ({ page }) => {
   await expect(rfq.getByLabel("Quote by")).toHaveValue("2027-01-25");
   const limits = page.getByRole("region", { name: "Limits" });
   await expect(limits).toContainText("Confidential");
-  await expect(limits.getByLabel("Walk-away unit price")).toHaveValue("2.95");
+  await expect(limits.getByLabel("Walk-away total cost per unit")).toHaveValue("3.32");
 });
 
 test("the suppliers list leads to a profile", async ({ page }) => {

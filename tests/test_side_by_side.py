@@ -47,6 +47,13 @@ def _said_by(thread: dict[str, Any]) -> set[str]:
     return texts | {m["offer"]["unit_price"] for m in replies}
 
 
+def _own_prices(requests: list[dict[str, Any]]) -> set[str]:
+    """Return a negotiator's own limits and offers, which may happen to equal another's price."""
+    asked = [json.loads(r["messages"][1]["content"])["negotiation"] for r in requests]
+    limits = {price for known in asked for price in known["targets"].values()}
+    return limits | {m["offer"]["unit_price"] for k in asked for m in k["messages"] if m["offer"]}
+
+
 def test_turns_taken_at_the_same_moment_do_not_disturb_each_other(desk: Desk) -> None:
     at_work: list[Thread] = []
     most_at_once = 0
@@ -122,12 +129,13 @@ def test_no_negotiator_learns_of_another_supplier_or_the_budget(desk: Desk) -> N
     said = {t["supplier_id"]: _said_by(t) for t in event(desk.client)["threads"]}
     for supplier_id, name in NAMES.items():
         desk.watch(supplier_id)
-        told = json.dumps([r for r in desk.open_router.requests if _asked_about(r) == name])
+        requests = [r for r in desk.open_router.requests if _asked_about(r) == name]
+        told = json.dumps(requests)
         saved = saved_state(desk.saved()["negotiation_id"])
         assert name in told
         assert "make_move" in saved
         for other in set(NAMES) - {supplier_id}:
-            secrets = said[other] - said[supplier_id]
+            secrets = said[other] - said[supplier_id] - _own_prices(requests)
             assert len(secrets) >= 2, "Too little differs to tell them apart"
             for secret in (other, NAMES[other], "920000", *secrets):
                 assert secret not in told, (name, secret)

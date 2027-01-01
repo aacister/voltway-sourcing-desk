@@ -43,7 +43,7 @@ def test_event_waits_for_its_rfq(seeded: Engine) -> None:
     with seeded.connect() as connection:
         event = connection.execute(query).mappings().one()
     assert event[events.c.status] == EventStatus.WAITING_FOR_RFQ_APPROVAL
-    assert event[events.c.walk_away_unit_price_usd] == Decimal("2.95")
+    assert event[events.c.walk_away_cost_per_unit_usd] == Decimal("3.32")  # 2.95, and 12.4% more
     assert event[rfqs.c.quantity] == 300000
     assert event[rfqs.c.quote_deadline] == date(2027, 1, 25)
     assert event[rfqs.c.currency] == "USD"

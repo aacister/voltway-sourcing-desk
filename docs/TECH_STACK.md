@@ -20,7 +20,7 @@ FastAPI with SQLAlchemy Core, so each query is written once for both databases.
 
   Each message records the policy and playbook sections it cites.
 - **The rules, enforced whatever the agents do:**
-  - `offers.py` refuses an offer above the negotiator's walk-away price or below the RFQ's floor.
+  - `offers.py` refuses an offer above the negotiator's walk-away price or below the RFQ's floor. That price is the highest that keeps the offer's total cost within the event's walk-away limit.
   - `awards.py` makes an award only for a signed-in user within their limit: the procurement director over $50,000, otherwise the category manager. A sole-source award needs a recorded justification.
   - `fairness.py` checks that every invited supplier has the same RFQ and deadline.
   - `suppliers.py` refuses any message to a supplier on the blocked list.
@@ -59,7 +59,7 @@ The buyer agents, in parts kept apart as `docs/CODE_STANDARDS.md` describes.
   - The negotiator's reply is a Structured Output: the message text and the structured offer.
   - A conditional edge chooses the next node in code: the round count, the walk-away limit and the guardrail results.
   - `wait_for_reply` holds only the `interrupt()`, resumed with the answered round's number when the backend says a supplier has replied. The reply itself is read from the backend.
-- **Each negotiator's input** is built by the backend's `negotiation_input.py`, so the budget and other suppliers' offers never reach the agents. Its target and walk-away prices are the ones recorded on the event.
+- **Each negotiator's input** is built by the backend's `negotiation_input.py`, so the budget and other suppliers' offers never reach the agents. Its target and walk-away prices are worked out for its supplier from the event's limits on total cost.
 - **The guardrails:**
   - `check_outgoing` runs the code checks in `outgoing_rules.py` first, then a second model with a Structured Output verdict.
   - `screen_incoming` runs the check for hidden instructions on the screening model. A flagged reply goes to the backend's quarantine, and the graph pauses for a human.

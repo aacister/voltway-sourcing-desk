@@ -92,7 +92,7 @@ def test_a_draft_waits_for_approval_with_its_citations_and_prices(planner: Plann
     assert [c["id"] for c in planned["rfq"]["citations"]] == ["POL-2.3", "SPEC-01"]
     assert planned["rfq"]["citations"][0]["title"] == "Required certifications"
     assert planned["rfq"]["currency"] == "USD"
-    assert planned["walk_away_unit_price_usd"]
+    assert planned["walk_away_cost_per_unit_usd"]
     assert planner.work()["is_agents_turn"] is False
     assert planner.submit(plan, attempt=2).status_code == 409
 
@@ -202,7 +202,7 @@ def test_what_is_approved_is_exactly_what_is_sent(
         "specs": {"Capacity": "4,800 mAh"},
         "required_certifications": ["UN 38.3", "IEC 62133-2"],
     }
-    prices = {"walk_away_unit_price_usd": "3.10", "budget_usd": "77500.00"}
+    prices = {"walk_away_cost_per_unit_usd": "3.10", "budget_usd": "77500.00"}
     picked = ["hanbit-energy", "mizuho-ridge-cells", "solenne-cellules"]
     sent = send_rfq(planner.client, picked, planner.event_id, **corrected, **prices)
     assert sent.status_code == 204, sent.text
@@ -211,7 +211,7 @@ def test_what_is_approved_is_exactly_what_is_sent(
         for name, value in corrected.items():
             assert message["rfq"][name] == approved["rfq"][name] == value
     assert len(sim.received) == 3
-    assert approved["walk_away_unit_price_usd"] == "3.10"
+    assert approved["walk_away_cost_per_unit_usd"] == "3.10"
     assert approved["rfq"]["approved_by"] == "maya-lindqvist"
     assert candidates(planner.client, planner.event_id, quantity=25000)
     with seeded.connect() as connection:

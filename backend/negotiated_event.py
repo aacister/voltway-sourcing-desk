@@ -15,8 +15,8 @@ class NegotiatedEvent(BaseModel, frozen=True):
 
     id: str
     clock: EventClock
-    target_unit_price_usd: Decimal
-    walk_away_unit_price_usd: Decimal
+    target_cost_per_unit_usd: Decimal
+    walk_away_cost_per_unit_usd: Decimal
     floor_unit_price_usd: Decimal
     rfq: Rfq
 
@@ -25,8 +25,8 @@ def read_negotiated_event(connection: Connection, event_id: str) -> NegotiatedEv
     """Return an event that has negotiations."""
     query = select(
         events.c.id,
-        events.c.target_unit_price_usd,
-        events.c.walk_away_unit_price_usd,
+        events.c.target_cost_per_unit_usd,
+        events.c.walk_away_cost_per_unit_usd,
         events.c.floor_unit_price_usd,
     )
     row = connection.execute(query.where(events.c.id == event_id)).mappings().one()

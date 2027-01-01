@@ -9,11 +9,11 @@ from sqlalchemy import Connection, insert, select, update
 
 from backend.clock import now
 from backend.comparisons import compare_when_over
+from backend.cost_rates import find_cost_rates
 from backend.eligibility import blocked_refusal
 from backend.event_clock import settle_clock
-from backend.market_rates import find_transit_days
 from backend.negotiated_event import NegotiatedEvent
-from backend.offers import Bounds, counteroffer_refusals, final_offer_refusals
+from backend.offers import Bounds, counteroffer_refusals, final_offer_refusals, price_within
 from backend.refusal import Refusal
 from backend.statuses import ThreadStatus
 from backend.supplier_records import find_supplier
@@ -153,21 +153,23 @@ def _broken(
     assert supplier  # The thread's foreign key says so
     if blocked := blocked_refusal(supplier):
         return [blocked]
+    answer = thread.messages[-1]
+    judged = ours or answer.offer
+    assert judged  # Every reply carries an offer
     today = event.clock.time.date()
+    rates = find_cost_rates(connection, supplier, event.rfq.product, today)
     bounds = Bounds(
-        walk_away_unit_price=event.walk_away_unit_price_usd,
+        walk_away_unit_price=price_within(event.walk_away_cost_per_unit_usd, judged, rates.costs),
         floor_unit_price=event.floor_unit_price_usd,
         currency=event.rfq.currency,
         quantity=event.rfq.quantity,
         today=today,
         delivery_by=event.rfq.delivery_by,
-        transit_days=find_transit_days(connection, supplier.id, today),
+        transit_days=rates.freight.transit_days,
     )
-    answer = thread.messages[-1]
     if ours:
         return counteroffer_refusals(ours, answer.round, bounds)
-    assert answer.offer  # Every reply carries one
-    return final_offer_refusals(answer.offer, bounds)
+    return final_offer_refusals(judged, bounds)
 
 
 def _record(

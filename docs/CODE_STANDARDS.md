@@ -58,7 +58,7 @@ The module names below are the intended design for Voltway's Sourcing Desk. A pl
     The negotiator decides what to offer, and the code decides what happens next.
 16. Every message to a supplier carries a structured offer, a Pydantic model with the price, quantity and terms, beside its text. The checks, the backend and the Gateway's Policy read the structured offer and never parse the text, and `check_outgoing` checks that the text says what the offer says.
 17. **The information barrier.**
-    - A negotiator's state holds its own supplier's thread, the RFQ, its own targets (target price, walk-away price and what it can trade) and what it looked up. It never holds another supplier's offers, Voltway's budget ceiling or any reservation price.
+    - A negotiator's state holds its own supplier's thread, the RFQ, its own targets (its supplier's target price and walk-away price, and what it can trade) and what it looked up. It never holds another supplier's offers, Voltway's budget ceiling or any reservation price.
     - The backend builds what a negotiator may know in one function, in `backend/negotiation_input.py`, and a test checks what that function returns. `backend/event_input.py` does the same for the planner, scout and analyst.
     - Nothing in `agents/` imports from `supplier_sim/`, and nothing in `supplier_sim/` imports from `agents/`.
 18. **Supplier messages are untrusted**, including messages from other agents.

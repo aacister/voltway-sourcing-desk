@@ -5,6 +5,7 @@ from datetime import date
 from decimal import Decimal
 
 from backend.refusal import Refusal
+from backend.tco import Costs, highest_unit_price
 from backend.thread_records import Offer
 
 LAST_ROUND = 6
@@ -24,15 +25,24 @@ DELIVERY_DATE = "POL-3.2"
 
 @dataclass(frozen=True)
 class Bounds:
-    """What an event allows, on the event's own date."""
+    """What an event allows one supplier's offer, on the event's own date."""
 
-    walk_away_unit_price: Decimal
+    walk_away_unit_price: Decimal  # On the offer's terms
     floor_unit_price: Decimal
     currency: str
     quantity: int
     today: date
     delivery_by: date
     transit_days: int  # From the supplier's country
+
+
+def price_within(cost_limit: Decimal, offer: Offer, costs: Costs) -> Decimal:
+    """Return the highest price on an offer's terms that keeps a unit's total cost within a limit.
+
+    Payment days that the policy doesn't allow count as the nearest that it does.
+    """
+    days = min(max(offer.payment_terms_days, MIN_PAYMENT_DAYS), MAX_PAYMENT_DAYS)
+    return highest_unit_price(cost_limit, offer.incoterm, days, costs)
 
 
 def longest_lead_time(today: date, delivery_by: date, transit_days: int) -> int:
@@ -66,7 +76,8 @@ def _term_refusals(offer: Offer, bounds: Bounds) -> list[Refusal]:
             (
                 offer.unit_price > bounds.walk_away_unit_price,
                 PRICE_LIMITS,
-                f"The unit price is above the walk-away price of {bounds.walk_away_unit_price}",
+                f"The unit price is above the walk-away price of {bounds.walk_away_unit_price} "
+                "on these terms",
             ),
             (
                 offer.currency != bounds.currency,

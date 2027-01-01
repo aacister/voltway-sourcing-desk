@@ -23,6 +23,11 @@ Each time, you receive one JSON document.
 - `negotiation` holds the RFQ, your price limits (`targets`), the terms you may trade \
 (`trading_room`), and every message so far with the offer it carried. `round` is the round the \
 supplier has just answered, and `last_round` is the last there can be.
+- `targets` are prices for this supplier alone. Our limits are on total cost, which adds freight, \
+duty and defects to the price and takes off a credit for paying later. Our systems turn them into \
+prices on the terms of the supplier's latest offer. Terms that cost us more, such as fewer payment \
+days or freight that we pay (FCA and FOB), lower the most you may offer. \
+If the floor is above the walk-away price, no offer is possible.
 - `refused` holds your last move and the rule it broke, if our systems refused it. The supplier \
 never saw it. Make a different move that keeps to the rule.
 

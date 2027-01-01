@@ -26,8 +26,8 @@ TERMS = (
 )
 PRICES = (
     "budget_usd",
-    "target_unit_price_usd",
-    "walk_away_unit_price_usd",
+    "target_cost_per_unit_usd",
+    "walk_away_cost_per_unit_usd",
     "floor_unit_price_usd",
 )
 

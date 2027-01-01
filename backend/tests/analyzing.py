@@ -20,6 +20,8 @@ KESTREL, HANBIT, MIZUHO = THREE_CELL_SUPPLIERS
 # The two worked examples in docs/PLAN_PIPELINE.md, and a supplier that is out of reach
 WORKED_EXAMPLES = {KESTREL: ("2.62", "FOB"), MIZUHO: ("2.95", "CIF"), HANBIT: None}
 
+WALK_AWAY_COST = "3.50"  # Above evt-001's own, so that both examples are within it
+
 
 class Analyst:
     """Takes evt-001 to the end of its negotiations, then calls the analyst's operations."""
@@ -32,7 +34,7 @@ class Analyst:
         self.sim = sim
         self.engine = engine
         self.real_time = real_time
-        send_rfq(client, THREE_CELL_SUPPLIERS)
+        send_rfq(client, THREE_CELL_SUPPLIERS, walk_away_cost_per_unit_usd=WALK_AWAY_COST)
 
     def finish(self, offers: dict[str, tuple[str, str] | None], last: str = MIZUHO) -> None:
         """Take each supplier's price and delivery term as final, or walk away. One goes last."""

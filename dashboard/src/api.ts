@@ -74,8 +74,8 @@ export interface Rfq extends Terms {
 /** What an event may spend. No supplier may learn any of it. */
 export interface Prices {
   budget_usd: Amount;
-  target_unit_price_usd: Amount;
-  walk_away_unit_price_usd: Amount;
+  target_cost_per_unit_usd: Amount;
+  walk_away_cost_per_unit_usd: Amount;
   floor_unit_price_usd: Amount;
 }
 
@@ -104,8 +104,8 @@ export interface SourcingEvent {
   stop_reason: string | null;
   questions: Question[];
   budget_usd: Amount | null;
-  target_unit_price_usd: Amount | null;
-  walk_away_unit_price_usd: Amount | null;
+  target_cost_per_unit_usd: Amount | null;
+  walk_away_cost_per_unit_usd: Amount | null;
   floor_unit_price_usd: Amount | null;
   rfq: Rfq | null;
   shortlist: ShortlistEntry[];

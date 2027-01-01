@@ -9,13 +9,14 @@ from sqlalchemy import select
 
 from backend import moves
 from backend.api_key import NEEDS_AGENT_KEY
+from backend.cost_rates import find_cost_rates
 from backend.delivery import deliver_all
 from backend.dependencies import AppEngine, Database
 from backend.event_lock import lock_event
-from backend.market_rates import find_transit_days
 from backend.model_calls import ModelCall, Role, record_call
 from backend.negotiated_event import NegotiatedEvent, read_negotiated_event
 from backend.negotiation_input import NegotiationInput, negotiation_input
+from backend.supplier_records import find_supplier
 from backend.tables import threads
 from backend.thread_records import Thread, read_thread
 
@@ -69,8 +70,10 @@ RequestedNegotiation = Annotated[Negotiation, Depends(get_requested_negotiation,
 def get_negotiation(negotiation: RequestedNegotiation, database: Database) -> NegotiationInput:
     """Return what the negotiator may know."""
     event, thread = negotiation
-    transit_days = find_transit_days(database, thread.supplier_id, event.clock.time.date())
-    return negotiation_input(event, thread, transit_days)
+    supplier = find_supplier(database, thread.supplier_id)
+    assert supplier  # The thread's foreign key says so
+    rates = find_cost_rates(database, supplier, event.rfq.product, event.clock.time.date())
+    return negotiation_input(event, thread, rates)
 
 
 @router.post(

@@ -86,14 +86,17 @@ export function RfqForm({ rfq, fields, change }: Props & { rfq: Rfq }) {
 export function PriceForm({ fields, change }: Props) {
   const prices: [keyof Fields & ("budget" | "target" | "walkAway" | "floor"), string][] = [
     ["budget", "Budget"],
-    ["target", "Target unit price"],
-    ["walkAway", "Walk-away unit price"],
+    ["target", "Target total cost per unit"],
+    ["walkAway", "Walk-away total cost per unit"],
     ["floor", "Floor unit price"],
   ];
   return (
     <section className="panel" aria-labelledby="limits">
       <h2 id="limits">Limits</h2>
       <Confidential />
+      <p>
+        Total cost adds freight, duty and quality risk to the price, less a credit for paying later.
+      </p>
       <div className="fields">
         {prices.map(([name, label]) => (
           <Field

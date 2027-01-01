@@ -172,8 +172,8 @@ events = Table(
     Column("asked_at", UtcTime),  # Real time. Empty when the agents haven't heard of this turn
     # Empty until the planner has written the RFQ, or the manager sets them
     Column("budget_usd", Exact),
-    Column("target_unit_price_usd", Exact),
-    Column("walk_away_unit_price_usd", Exact),
+    Column("target_cost_per_unit_usd", Exact),
+    Column("walk_away_cost_per_unit_usd", Exact),
     Column("floor_unit_price_usd", Exact),
     Column("clock_time", UtcTime, nullable=False),
     Column("clock_saved_at", UtcTime),  # Real time. Empty until the clock starts

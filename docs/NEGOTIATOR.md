@@ -30,7 +30,7 @@ One negotiator on an event is enough for now. The other suppliers' quotes stay a
 - a target price and a walk-away price
 - what it may trade
 
-Use the target, walk-away and floor prices already recorded on each event, as they are. Working out total cost of ownership comes with the analyst in the next stage.
+Use the target, walk-away and floor prices already recorded on each event, as they are. Working out total cost of ownership comes with the analyst in the next stage, which also moves the first two to total cost.
 
 **What it may trade:**
 

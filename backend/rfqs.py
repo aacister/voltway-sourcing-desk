@@ -83,10 +83,10 @@ def _check_terms(connection: Connection, event: PlannedEvent, terms: Terms) -> N
 
 
 def _check_prices(prices: Prices) -> None:
-    """Refuse prices that a negotiator couldn't work within."""
-    floor, target = prices.floor_unit_price_usd, prices.target_unit_price_usd
-    if not 0 < floor <= target <= prices.walk_away_unit_price_usd or prices.budget_usd <= 0:
-        reason = "The floor, target and walk-away prices must be above 0, and in that order"
+    """Refuse limits that are out of order. The floor is on price, and the others on total cost."""
+    floor, target = prices.floor_unit_price_usd, prices.target_cost_per_unit_usd
+    if not 0 < floor <= target <= prices.walk_away_cost_per_unit_usd or prices.budget_usd <= 0:
+        reason = "The floor, target and walk-away limits must be above 0, and in that order"
         raise _refused(Refusal(PRICE_LIMITS, reason))
 
 

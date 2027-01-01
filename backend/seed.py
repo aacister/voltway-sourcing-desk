@@ -17,6 +17,7 @@ from backend.context_files import read_products, read_sections
 from backend.database import SCHEMA, SQLITE, create_database, database_url
 from backend.rfq_rules import CURRENCY
 from backend.statuses import EventStatus
+from backend.suggested_prices import paid_lately, with_usual_extras
 from backend.tables import (
     Exact,
     duty_rates,
@@ -67,7 +68,9 @@ def _load_data(connection: Connection) -> None:
     _insert(connection, sections, read_sections())
     _insert(connection, duty_rates, _read("market/duty_rates.json"))
     _insert(connection, freight_rates, _read("market/freight_rates.json"))
-    _insert(connection, events, [event | _as_planned(event) for event in seeded_events])
+    _insert(
+        connection, events, [e | _as_planned(e) | _limits(connection, e) for e in seeded_events]
+    )
     _insert(connection, rfqs, [e | terms | {"event_id": e["id"]} for e in seeded_events])
 
 
@@ -81,6 +84,18 @@ def _as_planned(event: Row) -> Row:
         "is_stopped": False,
         "clock_time": opens,
         "clock_speed": Speed.A_WEEK_IN_15_SECONDS,
+    }
+
+
+def _limits(connection: Connection, event: Row) -> Row:
+    """Return an event's limits on total cost. The file's are on price alone."""
+    paid = paid_lately(connection, event["product"], date.fromisoformat(event["opens_on"]))
+    assert paid  # Every seeded event is for a product that Voltway buys regularly
+    return {
+        f"{name}_cost_per_unit_usd": str(
+            with_usual_extras(Decimal(event[f"{name}_unit_price_usd"]), paid)
+        )
+        for name in ("target", "walk_away")
     }
 
 

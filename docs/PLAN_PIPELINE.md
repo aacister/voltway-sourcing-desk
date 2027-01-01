@@ -169,7 +169,7 @@ A near-tie (`POL-6.2`), and the extra cost of recommending an offer that isn't f
 4. **Correcting and approving are one action.** The manager edits the RFQ and prices in the form and approves what is on the screen, so nothing can change in between.
 5. **Goods are delivered to Columbus, Ohio, unless the request says otherwise.** Neither the spec library nor the policy names a place, so it is a setting in the backend.
 6. **An award counts as sole source when only one supplier's negotiation reached its end.** Leaving suppliers out can't get round `POL-6.4`.
-7. **Negotiators still aim at unit price.** They don't know that duty makes a Chinese offer dearer. The comparison corrects for that, and targets by total cost would be a change to the brief.
+7. **Limits are on total cost, and negotiators see them as prices.** At first they were on unit price, which turned away the cheapest offer in run 2, so the brief changed after phase 5. `tco.py` turns a limit into the highest price for one supplier on given terms, and `offers.py` judges offers by it. `data/` keeps limits on price, and seeding converts them, so the held-out events need no change.
 8. **The spec library and policy are loaded into the database by section.** Stage 5's search builds on the same table.
 
 **The brief's own example doesn't get far.** For 5,000 21700 cells only Solenne Cellules and Redwater Power qualify, because the other three have higher minimum orders. "By March" leaves little time too. It is a good test of choice 2, and the real runs use 20,000 cells by the end of May.
@@ -267,7 +267,9 @@ Runs 2 and 3 ran at the same time. Run 1 was done twice: the first time, the pla
 - **A faulty host, fixed.** OpenRouter sends some calls for `meta/muse-ember-1.1` to Google, whose Structured Outputs came back as "test" or "placeholder": 0 good RFQs in 8 tries, against 10 in 10 from Meta and 6 in 6 from Azure. `agents/models.py` now rules that host out. Stage 2's "Placeholder" reason probably came from it, so its comparison of the two models wasn't fair.
 - **The wording of the scout and the analyst, fixed.** They wrote field names, said that suppliers had walked away when we had, and called an award sole-source when it wasn't.
 
+- **The walk-away limit was on unit price, and shut out the cheapest offer. Changed.** In run 2, Hanbit Energy's last price was $2.98 against a limit of $2.95, so its negotiator walked away. With duty and freight it would have cost $929,663.24 in total, $82,800.02 less than the award. The limits are now on total cost. The runs above came before that.
+
 For stage 4 to weigh up:
 
-- **The walk-away limit is on unit price, so it can shut out the cheapest offer.** In run 2, Hanbit Energy's last price was $2.98 against a limit of $2.95, so its negotiator walked away. With duty and freight it would have cost $929,663.24 in total, $82,800.02 less than the award.
+- **The test events' budgets cover price alone,** and a low-duty supplier's price can now pass one: up to about $972,000 on `evt-001`, against $920,000. Nothing checks the budget until stage 5.
 - **The analyst isn't consistent on close calls.** On run 1's offers, 1.2% apart, it chose the second 5 times in 8.

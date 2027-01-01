@@ -31,7 +31,7 @@ All companies and people are fictional. Money is a string with a currency code b
 | `chargeable_weight_kg` | One unit's weight for freight, allowing for bulky items |
 | `opens_on`, `quote_deadline`, `delivery_by` | Dates on the sim clock |
 | `budget_usd` | The event's total budget. Confidential, and never given to a negotiator |
-| `target_unit_price_usd`, `walk_away_unit_price_usd` | The price to aim for and the most to pay. Confidential |
+| `target_unit_price_usd`, `walk_away_unit_price_usd` | The price to aim for and the most to pay, before freight and duty. Seeding turns both into limits on total cost. Confidential |
 | `floor_unit_price_usd` | The RFQ's floor: no offer may go below it |
 
 ## `market/`

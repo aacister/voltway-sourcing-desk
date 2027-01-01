@@ -27,13 +27,13 @@ export function fieldsOf(event: SourcingEvent, rfq: Rfq): Fields {
     quoteDeadline: rfq.quote_deadline,
     paymentDays: String(rfq.payment_terms_days),
     budget: event.budget_usd ?? "",
-    target: event.target_unit_price_usd ?? "",
-    walkAway: event.walk_away_unit_price_usd ?? "",
+    target: event.target_cost_per_unit_usd ?? "",
+    walkAway: event.walk_away_cost_per_unit_usd ?? "",
     floor: event.floor_unit_price_usd ?? "",
   };
 }
 
-/** Changes some fields. A budget of walk-away price times quantity, as suggested, stays so. */
+/** Changes some fields. A budget of walk-away cost times quantity, as suggested, stays so. */
 export function changeFields(fields: Fields, changed: Partial<Fields>): Fields {
   const edited = { ...fields, ...changed };
   const isSuggested = Math.round(Number(fields.budget) * 100) === suggestedCents(fields);
@@ -85,8 +85,8 @@ export function readPrices(fields: Fields): Prices | undefined {
   if ([budget, target, walkAway, floor].includes("")) return;
   return {
     budget_usd: budget as Amount,
-    target_unit_price_usd: target as Amount,
-    walk_away_unit_price_usd: walkAway as Amount,
+    target_cost_per_unit_usd: target as Amount,
+    walk_away_cost_per_unit_usd: walkAway as Amount,
     floor_unit_price_usd: floor as Amount,
   };
 }

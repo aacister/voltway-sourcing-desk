@@ -24,7 +24,7 @@ def test_events_are_listed_in_the_order_they_open(client: TestClient) -> None:
 
 def test_an_event_comes_with_its_rfq(client: TestClient) -> None:
     event = client.get("/api/events/evt-001", headers=signed_in()).json()
-    assert event["walk_away_unit_price_usd"] == "2.95"
+    assert event["walk_away_cost_per_unit_usd"] == "3.32"
     assert event["rfq"]["quote_deadline"] == "2027-01-25"
     assert event["rfq"]["specs"]["capacity_mah"] == 5000
     assert event["rfq"]["approved_by"] is None

@@ -5,7 +5,7 @@ from decimal import Decimal
 
 import pytest
 
-from backend.tco import CostBreakdown, Costs, total_cost
+from backend.tco import CostBreakdown, Costs, cost_per_unit, highest_unit_price, total_cost
 from backend.thread_records import Offer
 
 KESTREL = Costs(
@@ -72,3 +72,27 @@ def test_paying_later_and_fewer_defects_cost_less() -> None:
     better = total_cost(offer, replace(KESTREL, defect_rate_pct=Decimal("0.10")))
     assert later.total < total_cost(offer, KESTREL).total
     assert better.quality_risk == Decimal("1572.00")
+
+
+@pytest.mark.parametrize(
+    ("costs", "incoterm", "days", "highest"),
+    [
+        (KESTREL, "FOB", 45, "2.56"),  # (3.32 - 0.0285) / 1.282137 = 2.5672
+        (KESTREL, "FOB", 60, "2.57"),  # Paying later leaves room for a higher price
+        (KESTREL, "DAP", 45, "2.58"),  # So does a supplier that pays the freight
+        (MIZUHO, "CIF", 45, "3.23"),  # 3.32 / 1.025737 = 3.2367
+    ],
+)
+def test_a_limit_on_total_cost_allows_each_supplier_its_own_price(
+    costs: Costs, incoterm: str, days: int, highest: str
+) -> None:
+    limit = Decimal("3.32")
+    price = highest_unit_price(limit, incoterm, days, costs)
+    assert price == Decimal(highest)
+    at_limit = total_cost(_offer(highest, incoterm, days=days), costs)
+    a_cent_more = total_cost(_offer(str(price + Decimal("0.01")), incoterm, days=days), costs)
+    assert at_limit.per_unit <= limit < a_cent_more.per_unit
+
+
+def test_the_cost_of_a_unit_agrees_with_the_whole_order_s() -> None:
+    assert round(cost_per_unit(Decimal("2.62"), "FOB", 45, KESTREL), 4) == Decimal("3.3877")
