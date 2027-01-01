@@ -19,6 +19,7 @@ class Role(StrEnum):
     """An agent that asks a model."""
 
     PLANNER = "planner"
+    SCOUT = "scout"
     NEGOTIATOR = "negotiator"
 
 
@@ -31,6 +32,7 @@ class Choice(NamedTuple):
 
 CHOICES = {
     Role.PLANNER: Choice("meta/muse-ember-1.1", None),
+    Role.SCOUT: Choice("meta/muse-ember-1.1", None),
     Role.NEGOTIATOR: Choice("openai/gpt-6-luna", "high"),
 }
 

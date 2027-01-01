@@ -15,8 +15,13 @@ from agents import api
 from agents.models import Role
 from agents.planner import make_plan
 from agents.role_step import RoleWork, build_role_step
+from agents.scout import choose_suppliers
 
-ROLES = {"planning": RoleWork(Role.PLANNER, make_plan, api.submit_rfq)}  # By the event's status
+# By the event's status
+ROLES = {
+    "planning": RoleWork(Role.PLANNER, make_plan, api.submit_rfq),
+    "shortlisting": RoleWork(Role.SCOUT, choose_suppliers, api.submit_shortlist),
+}
 
 
 class EventState(TypedDict):

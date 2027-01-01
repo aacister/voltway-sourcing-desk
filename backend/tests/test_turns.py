@@ -5,7 +5,7 @@ from fastapi.testclient import TestClient
 from sqlalchemy import Engine
 
 from backend.heartbeat import beat
-from backend.tests.approvals import THREE_CELL_SUPPLIERS, approve
+from backend.tests.approvals import THREE_CELL_SUPPLIERS, send_rfq
 from backend.tests.apps import AppStandIn
 from backend.tests.negotiating import (
     WALK_AWAY,
@@ -37,7 +37,7 @@ def negotiator(
 def test_every_quote_is_a_turn_and_nothing_before_it_is(
     client: TestClient, sim: AppStandIn, agents: AppStandIn, seeded: Engine, real_time: RealTime
 ) -> None:
-    approve(client, THREE_CELL_SUPPLIERS)
+    send_rfq(client, THREE_CELL_SUPPLIERS)
     beat(seeded)
     assert agents.received == []
     answer_all(client, sim)

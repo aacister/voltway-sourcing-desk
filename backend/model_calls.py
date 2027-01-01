@@ -13,6 +13,7 @@ class Role(StrEnum):
     """The agent that a call was made for."""
 
     PLANNER = "planner"
+    SCOUT = "scout"
     NEGOTIATOR = "negotiator"
 
 

@@ -9,6 +9,7 @@ from backend.clock import now
 from backend.event_records import find_rfq
 from backend.rfq_message import rfq_for_suppliers
 from backend.runtime_calls import Unreachable
+from backend.statuses import ThreadStatus
 from backend.supplier_service import SupplierMessage, deliver_message
 from backend.tables import messages, threads
 from backend.thread_records import UNANSWERED, offer_in
@@ -32,6 +33,8 @@ def deliver(engine: Engine, message_id: int) -> None:
     """Deliver a message, holding no connection while the supplier is reached."""
     with engine.begin() as connection:
         message = _message(connection, message_id)
+    if message is None:
+        return
     deliver_message(message)
     with engine.begin() as connection:
         mark_delivered(connection, message_id)
@@ -52,9 +55,13 @@ def claim_unanswered(connection: Connection) -> list[int]:
     return list(connection.execute(claim.returning(messages.c.id)).scalars())
 
 
-def _message(connection: Connection, message_id: int) -> SupplierMessage:
-    """Return a message as its supplier receives it."""
-    query = select(messages, threads.c.event_id, threads.c.supplier_id).join(threads)
-    sent = connection.execute(query.where(messages.c.id == message_id)).mappings().one()
+def _message(connection: Connection, message_id: int) -> SupplierMessage | None:
+    """Return a message as its supplier receives it, or nothing if the supplier is left out."""
+    query = select(messages, threads.c.event_id, threads.c.supplier_id, threads.c.status)
+    sent = (
+        connection.execute(query.join(threads).where(messages.c.id == message_id)).mappings().one()
+    )
+    if sent["status"] == ThreadStatus.LEFT_OUT:
+        return None
     rfq = rfq_for_suppliers(find_rfq(connection, sent["event_id"]))
     return SupplierMessage.model_validate({**sent, "rfq": rfq, "offer": offer_in(sent)})

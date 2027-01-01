@@ -11,7 +11,7 @@ from sqlalchemy import Engine, update
 from backend.heartbeat import beat
 from backend.main import app
 from backend.tables import suppliers
-from backend.tests.approvals import THREE_CELL_SUPPLIERS, approve, event
+from backend.tests.approvals import THREE_CELL_SUPPLIERS, event, send_rfq
 from backend.tests.apps import AppStandIn
 from backend.tests.negotiating import (
     AGENT_KEY,
@@ -85,7 +85,7 @@ def test_only_the_category_manager_tries_again(
 def test_a_negotiator_knows_nothing_of_other_suppliers_or_the_budget(
     client: TestClient, sim: AppStandIn, seeded: Engine, real_time: RealTime
 ) -> None:
-    approve(client, THREE_CELL_SUPPLIERS)
+    send_rfq(client, THREE_CELL_SUPPLIERS)
     prices = {"kestrel-cells": "3.01", "hanbit-energy": "3.28", "mizuho-ridge-cells": "3.42"}
     for message in sim.received:
         answer(client, message, unit_price=prices[message["supplier_id"]])
@@ -126,7 +126,7 @@ def test_agents_and_people_cannot_stand_in_for_each_other(
                     assert client.request(method, path, headers=headers).status_code == 401
             else:
                 assert client.request(method, path, headers=key).status_code == 401, path
-    assert agents == 8
+    assert agents == 9
     monkeypatch.setenv("SOURCING_API_KEY", "")
     blank = client.get(f"{AGENT_PATHS}negotiations/1", headers={"X-API-Key": ""})
     assert blank.status_code == 401

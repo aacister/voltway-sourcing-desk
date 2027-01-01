@@ -42,6 +42,7 @@ const PLANNING: api.SourcingEvent = {
   walk_away_unit_price_usd: null,
   floor_unit_price_usd: null,
   rfq: null,
+  shortlist: [],
   threads: [],
   negotiations: [],
 };
@@ -158,7 +159,7 @@ it("puts the planner's question to the manager, and sends the answer", async () 
   type("Your answer", "20,000");
   vi.mocked(api.getEvent).mockResolvedValue(PLANNED);
   fireEvent.click(await button("Send answer"));
-  expect(await button("Approve and send")).toBeTruthy();
+  expect(await button("Approve RFQ")).toBeTruthy();
   expect(api.answerQuestion).toHaveBeenCalledWith("evt-1", 2, "20,000");
 });
 
@@ -171,14 +172,13 @@ it("says why planning stopped, and tries again", async () => {
 
 it("approves exactly the RFQ and prices on the page", async () => {
   open(PLANNED);
-  for (const name of ["Hanbit", "Mizuho", "Solenne"])
-    fireEvent.click(await screen.findByLabelText(`Invite ${name}`));
+  await screen.findByText("Hanbit");
   type("Quantity", "25000");
   type("Capacity, mAh", "4800");
   fireEvent.click(screen.getByLabelText("Puncture layer"));
   type(/^Certifications/, "UN 38.3, IEC 62133-2,");
   type(/^Walk-away/, "2.90");
-  fireEvent.click(await button("Approve and send"));
+  fireEvent.click(await button("Approve RFQ"));
   const terms = {
     specs: { capacity_mah: 4800, puncture_layer: false, Format: "21700 lithium-ion" },
     quantity: 25000,
@@ -202,18 +202,13 @@ it("approves exactly the RFQ and prices on the page", async () => {
       floor_unit_price_usd: "1.92",
     },
     few_suppliers_reason: null,
-    invitations: ["hanbit", "mizuho", "solenne"].map((supplier_id) => ({
-      supplier_id,
-      risk_reason: null,
-    })),
   });
 });
 
 it("can't be approved with a blank field", async () => {
   open({ ...PLANNED, floor_unit_price_usd: null });
-  for (const name of ["Hanbit", "Mizuho", "Solenne"])
-    fireEvent.click(await screen.findByLabelText(`Invite ${name}`));
-  const approve = await button("Approve and send");
+  await screen.findByText("Hanbit");
+  const approve = await button("Approve RFQ");
   expect(approve.disabled).toBe(true);
   type(/^Floor/, "1.92");
   expect(approve.disabled).toBe(false);
@@ -229,9 +224,8 @@ it("can't be approved with a blank field", async () => {
 it("asks for a reason when too few qualify, and can't go on when none do", async () => {
   vi.mocked(api.listCandidates).mockResolvedValue(candidates(2));
   open(PLANNED);
-  for (const name of ["Hanbit", "Mizuho"])
-    fireEvent.click(await screen.findByLabelText(`Invite ${name}`));
-  const approve = await button("Approve and send");
+  await screen.findByText("Hanbit");
+  const approve = await button("Approve RFQ");
   expect(approve.disabled).toBe(true);
   type(/^Reason for going on when only 2/, "Nobody else can");
   fireEvent.click(approve);
@@ -239,7 +233,7 @@ it("asks for a reason when too few qualify, and can't go on when none do", async
   vi.mocked(api.listCandidates).mockResolvedValue(candidates(0));
   type("Quantity", "1");
   expect(await screen.findByText(/No supplier qualifies/)).toBeTruthy();
-  expect((await button("Approve and send")).disabled).toBe(true);
+  expect((await button("Approve RFQ")).disabled).toBe(true);
 });
 
 it("keeps a suggested budget in step with the quantity and walk-away price", async () => {
@@ -258,7 +252,7 @@ it("keeps a suggested budget in step with the quantity and walk-away price", asy
 
 it("lists the suppliers again only when who qualifies may change", async () => {
   open(PLANNED);
-  await screen.findByLabelText("Invite Hanbit");
+  await screen.findByText("Hanbit");
   type("Deliver to", "Dayton, Ohio, US");
   type(/^Target/, "2.40");
   expect(api.listCandidates).toHaveBeenCalledOnce();

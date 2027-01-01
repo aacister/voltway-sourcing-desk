@@ -1,7 +1,7 @@
 import { expect, test } from "@playwright/test";
 
 import { openAs, TOMAS } from "../signIn";
-import { QUOTES_ARRIVE_MS } from "../waits";
+import { AGENTS_ANSWER_MS, QUOTES_ARRIVE_MS } from "../waits";
 
 const NEGOTIATION_ENDS_MS = 60_000; // Three more rounds, each up to 3 simulated days
 const EVENT = "/events/evt-002";
@@ -11,10 +11,9 @@ test("the manager sends an RFQ and watches a negotiation start by itself and fin
 }) => {
   test.setTimeout(QUOTES_ARRIVE_MS + NEGOTIATION_ENDS_MS + 20_000);
   await openAs(page, TOMAS, "Tomas Rivera", EVENT);
-  for (const supplier of ["Formosa Torque", "Tianhe Drive", "Balaton Electro"])
-    await page.getByLabel(`Invite ${supplier}`).check();
-  await page.getByRole("button", { name: "Approve and send" }).click();
+  await page.getByRole("button", { name: "Approve RFQ" }).click();
 
+  await page.getByRole("button", { name: "Formosa Torque" }).click({ timeout: AGENTS_ANSWER_MS });
   const thread = page.getByRole("region", { name: "Formosa Torque" });
   await expect(thread).toContainText("Nothing is accepted yet", {
     timeout: QUOTES_ARRIVE_MS + NEGOTIATION_ENDS_MS,

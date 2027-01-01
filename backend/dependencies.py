@@ -83,11 +83,16 @@ def get_requested_event(event_id: str, database: Database) -> Event:
 RequestedEvent = Annotated[Event, Depends(get_requested_event, scope="function")]
 
 
-def get_requested_planned_event(event: RequestedEvent) -> PlannedEvent:
-    """Return the event named in the request's path, once it has an RFQ."""
+def as_planned(event: Event) -> PlannedEvent:
+    """Return an event that must have its RFQ by now."""
     if event.rfq is None:
         raise HTTPException(status.HTTP_409_CONFLICT, "This event has no RFQ yet.")
     return PlannedEvent.model_validate(dict(event))
+
+
+def get_requested_planned_event(event: RequestedEvent) -> PlannedEvent:
+    """Return the event named in the request's path, once it has an RFQ."""
+    return as_planned(event)
 
 
 RequestedPlannedEvent = Annotated[

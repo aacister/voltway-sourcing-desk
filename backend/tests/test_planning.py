@@ -9,7 +9,7 @@ from fastapi.testclient import TestClient
 from sqlalchemy import Engine, select
 
 from backend.tables import events, model_calls, submissions
-from backend.tests.approvals import PRICES, approve, candidates, event
+from backend.tests.approvals import PRICES, candidates, event, send_rfq
 from backend.tests.apps import AppStandIn
 from backend.tests.planning import REQUEST, Planner, draft, start_event
 from backend.tests.real_time import RealTime
@@ -59,7 +59,6 @@ def test_a_new_event_waits_for_the_planner(planner: Planner) -> None:
         | {"specs": {}, "required_certifications": [], "ship_to": "", "payment_terms_days": 45},
         "prices": dict.fromkeys(PRICES, "1"),
         "few_suppliers_reason": None,
-        "invitations": [],
     }
     sent = planner.client.post(f"{path}/approve-rfq", json=approval, headers=signed_in())
     assert sent.status_code == 409
@@ -205,7 +204,7 @@ def test_what_is_approved_is_exactly_what_is_sent(
     }
     prices = {"walk_away_unit_price_usd": "3.10", "budget_usd": "77500.00"}
     picked = ["hanbit-energy", "mizuho-ridge-cells", "solenne-cellules"]
-    sent = approve(planner.client, picked, planner.event_id, **corrected, **prices)
+    sent = send_rfq(planner.client, picked, planner.event_id, **corrected, **prices)
     assert sent.status_code == 204, sent.text
     approved = event(planner.client, planner.event_id)
     for message in sim.received:

@@ -14,7 +14,6 @@ import { Problem } from "./Problem";
 import { type Column, Table } from "./Table";
 
 const MIN_SUPPLIERS = 3;
-const MAX_SUPPLIERS = 5;
 
 const TERMS: Column<Candidate>[] = [
   {
@@ -26,7 +25,7 @@ const TERMS: Column<Candidate>[] = [
       </Link>
     ),
   },
-  { heading: "May be invited", cell: (candidate) => <Eligibility candidate={candidate} /> },
+  { heading: "Qualifies", cell: (candidate) => <Eligibility candidate={candidate} /> },
   { heading: "Risk", numeric: true, cell: ({ supplier: s }) => s.risk_score },
   { heading: "Quality", numeric: true, cell: ({ supplier: s }) => s.ratings.quality.toFixed(1) },
   { heading: "Delivery", numeric: true, cell: ({ supplier: s }) => s.ratings.delivery.toFixed(1) },
@@ -51,115 +50,73 @@ interface Props {
   reload: () => Promise<void>;
 }
 
-/** Lets the category manager choose who receives the RFQ, then approve and send it. */
-export function SupplierPicker(props: Props) {
+/** Shows which suppliers qualify as the RFQ stands, and lets the category manager approve it. */
+export function QualifyingSuppliers(props: Props) {
   const { eventId, terms } = props;
   const [asked, setAsked] = useState("");
   const latest = terms ? whatDecides(terms) : asked; // Kept while a field is blank
   if (latest !== asked) setAsked(latest);
-  // The key stays the same, so the list and the choices stay while the terms are edited
+  // The key stays the same, so the list stays while the terms are edited
   const list = useCallback(() => listCandidates(eventId, asked), [eventId, asked]);
   const loaded = useLoad(list, eventId);
   return (
-    <section className="panel" aria-labelledby="picker">
-      <h2 id="picker">Choose suppliers</h2>
+    <section className="panel" aria-labelledby="qualifying">
+      <h2 id="qualifying">Who qualifies</h2>
+      <p className="quiet">
+        Once you approve, the scout picks 3 to 5 of those that qualify, or all of them if there are
+        fewer, and sends them the RFQ.
+      </p>
       <Loading loaded={loaded}>
-        {(candidates) => <Choice {...props} candidates={candidates} />}
+        {(candidates) => <Approve {...props} candidates={candidates} />}
       </Loading>
     </section>
   );
 }
 
-function Choice({
+function Approve({
   eventId,
   terms,
   prices,
   candidates,
   reload,
 }: Props & { candidates: Candidate[] }) {
-  const qualifying = candidates.filter((c) => c.refusals.length === 0);
-  const fewest = Math.min(MIN_SUPPLIERS, qualifying.length);
-  const [chosen, setChosen] = useState<string[]>([]);
   const [fewReason, setFewReason] = useState("");
-  // An edited RFQ can rule out a supplier that was already chosen
-  const picked = chosen.filter((id) => qualifying.some((c) => c.supplier.id === id));
-  const [reasons, setReasons] = useState<Record<string, string>>({});
-  const risky = candidates.filter((c) => c.needs_risk_reason && picked.includes(c.supplier.id));
-  const reasonFor = (supplierId: string) => reasons[supplierId]?.trim() ?? "";
-  const lacksReason = risky.some((c) => !reasonFor(c.supplier.id));
-  const isFew = qualifying.length > 0 && qualifying.length < MIN_SUPPLIERS;
-  const isRightNumber = picked.length >= Math.max(fewest, 1) && picked.length <= MAX_SUPPLIERS;
-  const isExplained = !lacksReason && (!isFew || fewReason.trim() !== "");
-  const ready = isRightNumber && isExplained && terms !== undefined && prices !== undefined;
+  const qualifying = candidates.filter((c) => c.refusals.length === 0).length;
+  const isFew = qualifying > 0 && qualifying < MIN_SUPPLIERS;
+  const isExplained = !isFew || fewReason.trim() !== "";
+  const isComplete = terms !== undefined && prices !== undefined;
   const { run, busy, problem } = useAction(async () => {
-    const invitations = picked.map((id) => ({
-      supplier_id: id,
-      risk_reason: reasonFor(id) || null,
-    }));
     if (!terms || !prices) return;
     const few_suppliers_reason = isFew ? fewReason.trim() : null;
-    await approveRfq(eventId, { terms, prices, few_suppliers_reason, invitations });
+    await approveRfq(eventId, { terms, prices, few_suppliers_reason });
   }, reload);
-
-  const toggle = (supplierId: string) => {
-    setChosen(
-      picked.includes(supplierId)
-        ? picked.filter((id) => id !== supplierId)
-        : [...picked, supplierId],
-    );
-  };
-  const invite: Column<Candidate> = {
-    heading: "Invite",
-    cell: ({ supplier, refusals }) => (
-      <input
-        type="checkbox"
-        aria-label={`Invite ${supplier.name}`}
-        checked={picked.includes(supplier.id)}
-        disabled={refusals.length > 0}
-        onChange={() => {
-          toggle(supplier.id);
-        }}
-      />
-    ),
-  };
-
   return (
     <>
       <Table
-        label="Suppliers to choose from"
-        columns={[invite, ...TERMS]}
+        label="Suppliers in this category"
+        columns={TERMS}
         rows={candidates}
         rowKey={(c) => c.supplier.id}
       />
-      {risky.map(({ supplier }) => (
-        <label key={supplier.id}>
-          Reason for inviting {supplier.name}, a high-risk supplier
-          <input
-            value={reasons[supplier.id] ?? ""}
-            onChange={(change) => {
-              setReasons({ ...reasons, [supplier.id]: change.target.value });
-            }}
-          />
-        </label>
-      ))}
       {isFew && (
         <Field
-          label={`Reason for going on when only ${String(qualifying.length)} can be invited`}
+          label={`Reason for going on when only ${String(qualifying)} can be invited`}
           value={fewReason}
           onChange={setFewReason}
         />
       )}
       <Problem text={problem} />
       <div className="actions">
-        <button type="button" disabled={!ready || busy} onClick={run}>
-          <Send aria-hidden /> Approve and send
+        <button
+          type="button"
+          disabled={qualifying === 0 || !isExplained || !isComplete || busy}
+          onClick={run}
+        >
+          <Send aria-hidden /> Approve RFQ
         </button>
         <span className="quiet">
-          {qualifying.length === 0
-            ? "No supplier qualifies for this RFQ. Change what it asks for."
-            : `${String(picked.length)} picked. Choose ${String(fewest)} to ${String(MAX_SUPPLIERS)}.`}
-          {lacksReason && " A high-risk supplier needs a reason."}
-          {(!terms || !prices) && " Fill in every field of the RFQ and limits."}
+          {qualifying === 0 && "No supplier qualifies for this RFQ. Change what it asks for."}
+          {!isComplete && " Fill in every field of the RFQ and limits."}
         </span>
       </div>
     </>
@@ -177,7 +134,7 @@ function Eligibility({ candidate: { refusals, needs_risk_reason } }: { candidate
   if (needs_risk_reason)
     return (
       <Mark icon={TriangleAlert} color="marigold">
-        With a reason
+        Yes, but high-risk
       </Mark>
     );
   return (

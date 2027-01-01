@@ -26,12 +26,13 @@ test("a typed request becomes an RFQ that the manager approves", async ({ page }
     await page.getByLabel(price).fill(amount);
 
   await rfq.getByLabel("Quantity").fill("5000");
-  await expect(page.getByLabel("Invite Hanbit Energy")).toBeDisabled();
   await expect(page.getByLabel("Reason for going on when only 2")).toBeVisible();
+  await expect(page.getByRole("row", { name: /Hanbit Energy/ })).toContainText("Minimum order is");
   await rfq.getByLabel("Quantity").fill("25000");
-  for (const supplier of ["Hanbit Energy", "Mizuho Ridge Cells", "Solenne Cellules"])
-    await page.getByLabel(`Invite ${supplier}`).check();
-  await page.getByRole("button", { name: "Approve and send" }).click();
+  await expect(page.getByLabel("Reason for going on when only 2")).toHaveCount(0);
+  await page.getByRole("button", { name: "Approve RFQ" }).click();
   await expect(rfq).toContainText("25,000");
-  await expect(page.getByText("0 of 3 suppliers have quoted.")).toBeVisible();
+  await expect(page.getByRole("table", { name: "Negotiations" })).toBeVisible({
+    timeout: AGENTS_ANSWER_MS,
+  });
 });

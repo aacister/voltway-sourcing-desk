@@ -23,7 +23,7 @@ const COLUMNS: Column<EventSummary>[] = [
 /** Every sourcing event, with where each stands, and a way for a manager to start another. */
 export function Events() {
   const user = useOutletContext<User | undefined>();
-  const { reload, ...loaded } = useLoad(listEvents, "", isPlanning);
+  const { reload, ...loaded } = useLoad(listEvents, "", isAgentsTurn);
   return (
     <main>
       <h1>Events</h1>
@@ -44,7 +44,9 @@ function known<T>(value: T | null, show: (value: T) => React.ReactNode) {
   return value === null ? "-" : show(value);
 }
 
-/** Whether the planner is at work on any event. */
-function isPlanning(events: EventSummary[]): boolean {
-  return events.some((event) => event.status === "planning" && !event.is_stopped);
+/** Whether an agent is at work on any whole event. */
+function isAgentsTurn(events: EventSummary[]): boolean {
+  return events.some(
+    (event) => ["planning", "shortlisting"].includes(event.status) && !event.is_stopped,
+  );
 }

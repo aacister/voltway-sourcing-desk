@@ -11,6 +11,7 @@ from backend.event_clock import EventClock, read_clock
 from backend.negotiation_records import NegotiationRecord, negotiations_of
 from backend.policy_records import Citation, cited
 from backend.question_records import Question, questions_of
+from backend.shortlist_records import ShortlistEntry, shortlist_of
 from backend.statuses import EventStatus, ThreadStatus
 from backend.tables import events, rfqs, stops, threads, users
 from backend.thread_records import Thread, threads_of
@@ -69,6 +70,7 @@ class Event(BaseModel, frozen=True):
     walk_away_unit_price_usd: Decimal | None
     floor_unit_price_usd: Decimal | None
     rfq: Rfq | None
+    shortlist: list[ShortlistEntry]
     threads: list[Thread]
     negotiations: list[NegotiationRecord]
 
@@ -118,6 +120,7 @@ def find_event[E: Event](connection: Connection, event_id: str, kind: type[E]) -
         "questions": questions_of(connection, event_id),
         "stop_reason": _last_stop(connection, event_id) if row["is_stopped"] else None,
         "clock": read_clock(connection, event_id),
+        "shortlist": shortlist_of(connection, event_id),
         "threads": threads_of(connection, event_id),
         "negotiations": negotiations_of(connection, event_id),
     }

@@ -9,7 +9,7 @@ from sqlalchemy import Engine, update
 
 from backend.heartbeat import beat
 from backend.tables import rfqs
-from backend.tests.approvals import THREE_CELL_SUPPLIERS, approve, event
+from backend.tests.approvals import THREE_CELL_SUPPLIERS, event, send_rfq
 from backend.tests.apps import AppStandIn
 from backend.tests.real_time import RealTime
 from backend.tests.sign_in import HELEN, MAYA, TOMAS, signed_in
@@ -46,7 +46,7 @@ def test_changing_the_speed_does_not_start_the_clock(
 def test_everything_sent_with_an_rfq_has_the_events_time(
     client: TestClient, sim: AppStandIn, real_time: RealTime
 ) -> None:
-    approve(client, THREE_CELL_SUPPLIERS)
+    send_rfq(client, THREE_CELL_SUPPLIERS)
     sent = event(client)
     times = [sent["rfq"]["approved_at"], *(t["messages"][0]["sent_at"] for t in sent["threads"])]
     assert {datetime.fromisoformat(t) for t in times} == {OPENS}
@@ -56,7 +56,7 @@ def test_everything_sent_with_an_rfq_has_the_events_time(
 def test_the_time_does_not_jump_when_the_speed_changes(
     client: TestClient, sim: AppStandIn, real_time: RealTime
 ) -> None:
-    approve(client, THREE_CELL_SUPPLIERS)
+    send_rfq(client, THREE_CELL_SUPPLIERS)
     answer_all(client, sim, "2027-01-18T09:00:00Z")
     real_time.pass_by(seconds=5)
     third_of_a_week = OPENS + timedelta(days=7) / 3
@@ -70,7 +70,7 @@ def test_the_time_does_not_jump_when_the_speed_changes(
 def test_saving_the_time_loses_none_of_it(
     client: TestClient, sim: AppStandIn, seeded: Engine, real_time: RealTime
 ) -> None:
-    approve(client, THREE_CELL_SUPPLIERS)
+    send_rfq(client, THREE_CELL_SUPPLIERS)
     started = real_time.time
     answer_all(client, sim, "2027-03-01T09:00:00Z")
     real_time.each_reading_takes = timedelta(milliseconds=80)
@@ -93,7 +93,7 @@ def test_there_are_only_two_speeds(client: TestClient) -> None:
 def test_an_hour_switched_off_adds_an_hour_at_most(
     client: TestClient, sim: AppStandIn, seeded: Engine, real_time: RealTime
 ) -> None:
-    approve(client, THREE_CELL_SUPPLIERS)
+    send_rfq(client, THREE_CELL_SUPPLIERS)
     due = "2027-01-12T09:00:00Z"
     answer_all(client, sim, due)
     real_time.pass_by(hours=1)
@@ -111,7 +111,7 @@ def test_suppliers_must_have_14_days_to_quote(
     with seeded.begin() as connection:
         deadline = date(2027, 1, 24)
         connection.execute(update(rfqs).values(quote_deadline=deadline))
-    refused = approve(client, THREE_CELL_SUPPLIERS)
+    refused = send_rfq(client, THREE_CELL_SUPPLIERS)
     assert refused.status_code == 422
     assert "have 13 (POL-3.4)" in refused.json()["detail"]
     assert event(client)["status"] == "waiting_for_rfq_approval"

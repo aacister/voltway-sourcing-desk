@@ -2,9 +2,15 @@
 import { create, get, post } from "./connection";
 import type { Amount } from "./format";
 
-export type EventStatus = "planning" | "needs_details" | "waiting_for_rfq_approval" | "negotiating";
+export type EventStatus =
+  "planning" | "needs_details" | "waiting_for_rfq_approval" | "shortlisting" | "negotiating";
 export type ThreadStatus =
-  "waiting_for_supplier" | "negotiating" | "final_offer" | "walk_away" | "needs_manager";
+  | "waiting_for_supplier"
+  | "negotiating"
+  | "final_offer"
+  | "walk_away"
+  | "needs_manager"
+  | "left_out";
 /** How many times faster than real time an event waits for its suppliers. */
 export const REAL_TIME = 1;
 export const A_WEEK_IN_15_SECONDS = 40320;
@@ -88,8 +94,17 @@ export interface SourcingEvent {
   walk_away_unit_price_usd: Amount | null;
   floor_unit_price_usd: Amount | null;
   rfq: Rfq | null;
+  shortlist: ShortlistEntry[];
   threads: Thread[];
   negotiations: Negotiation[];
+}
+
+/** A supplier that qualified, and why the scout chose it or left it out. */
+export interface ShortlistEntry {
+  supplier_id: string;
+  supplier_name: string;
+  is_chosen: boolean;
+  reason: string;
 }
 
 export interface Offer {
@@ -117,6 +132,7 @@ export interface Thread {
   supplier_name: string;
   status: ThreadStatus;
   risk_reason: string | null;
+  left_out_reason: string | null;
   messages: Message[];
 }
 
@@ -145,17 +161,11 @@ export interface Candidate {
   refusals: { section: string; reason: string }[];
 }
 
-export interface Invitation {
-  supplier_id: string;
-  risk_reason: string | null;
-}
-
-/** The RFQ and prices exactly as the category manager approves them, and who receives it. */
+/** The RFQ and prices exactly as the category manager approves them. */
 export interface Approval {
   terms: Terms;
   prices: Prices;
   few_suppliers_reason: string | null;
-  invitations: Invitation[];
 }
 
 export interface Supplier {
@@ -220,6 +230,8 @@ export const setClockSpeed = (eventId: string, speed: ClockSpeed) =>
   post(`/events/${encodeURIComponent(eventId)}/clock-speed`, { speed });
 export const resendMessage = (messageId: number) => post(`/messages/${String(messageId)}/resend`);
 export const tryAgain = (threadId: number) => post(`/threads/${String(threadId)}/try-again`);
+export const leaveOut = (threadId: number, reason: string) =>
+  post(`/threads/${String(threadId)}/leave-out`, { reason });
 export const listSuppliers = () => get<Supplier[]>("/suppliers");
 export const getSupplier = (supplierId: string) =>
   get<SupplierProfile>(`/suppliers/${encodeURIComponent(supplierId)}`);

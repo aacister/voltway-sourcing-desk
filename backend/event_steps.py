@@ -10,7 +10,7 @@ from backend.statuses import EventStatus
 from backend.tables import events, stops
 
 # The steps at which the agents work on the whole event
-AGENTS_STEPS = (EventStatus.PLANNING,)
+AGENTS_STEPS = (EventStatus.PLANNING, EventStatus.SHORTLISTING)
 
 
 def move_on(connection: Connection, event_id: str, at: EventStatus, to: EventStatus) -> None:

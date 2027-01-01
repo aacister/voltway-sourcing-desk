@@ -226,6 +226,16 @@ submissions = Table(
     UniqueConstraint("event_id", "turn", "attempt"),
 )
 
+# The scout's choice among the suppliers that qualified.
+shortlist_entries = Table(
+    "shortlist_entries",
+    metadata,
+    Column("event_id", ForeignKey(events.c.id), primary_key=True),
+    Column("supplier_id", ForeignKey(suppliers.c.id), primary_key=True),
+    Column("is_chosen", Boolean, nullable=False),
+    Column("reason", Text, nullable=False),
+)
+
 threads = Table(
     "threads",
     metadata,
@@ -234,6 +244,7 @@ threads = Table(
     Column("supplier_id", ForeignKey(suppliers.c.id), nullable=False),
     Column("status", String, nullable=False),
     Column("risk_reason", Text),
+    Column("left_out_reason", Text),
     Column("negotiation_id", String, nullable=False, unique=True),
     Column("asked_at", UtcTime),  # Real time. Empty when the agents haven't heard of this turn
     UniqueConstraint("event_id", "supplier_id"),

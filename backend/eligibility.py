@@ -54,12 +54,19 @@ def blocked_refusal(supplier: Supplier) -> Refusal | None:
     return Refusal(BLOCKED, f"{supplier.name} is blocked")
 
 
-def number_refusals(supplier_ids: list[str], qualifying: int) -> list[Refusal]:
+def shortage_refusals(qualifying: int, reason: str | None) -> list[Refusal]:
+    """Return why an RFQ can't go on with so few suppliers, unless a reason covers it."""
+    if qualifying == 0:
+        return [Refusal(HOW_MANY, "No supplier qualifies for this RFQ")]
+    if qualifying < MIN_SUPPLIERS and not reason:
+        return [Refusal(HOW_MANY, f"Going on when only {qualifying} qualify needs a reason")]
+    return []
+
+
+def number_refusals(chosen: int, qualifying: int) -> list[Refusal]:
     """Return what is wrong with the number of suppliers invited, of those that qualify."""
     fewest = min(MIN_SUPPLIERS, qualifying)
-    if len(set(supplier_ids)) < len(supplier_ids):
-        return [Refusal(HOW_MANY, "Each supplier may be invited only once")]
-    if not fewest <= len(supplier_ids) <= MAX_SUPPLIERS:
+    if not fewest <= chosen <= MAX_SUPPLIERS:
         return [Refusal(HOW_MANY, f"Invite {fewest} to {MAX_SUPPLIERS} suppliers")]
     return []
 

@@ -2,7 +2,7 @@
 
 **Work in progress.** Stage 2 of 7 is built: send an RFQ to simulated suppliers, then watch the first AI agent negotiate with one of them over several rounds. See [status](docs/STATUS.md).
 
-A multi-agent AI application that negotiates with suppliers for Voltway, a fictional e-bike maker. It will be deployed to AWS, utilizing Amazon Bedrock AgentCore. People approve every RFQ and award via langgraph interrupts.
+A multi-agent AI application that negotiates with suppliers for Voltway, a fictional e-bike maker. It will be deployed to AWS and Amazon Bedrock AgentCore. 
 
 ## Agents
 

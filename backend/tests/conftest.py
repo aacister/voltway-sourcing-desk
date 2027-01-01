@@ -13,8 +13,8 @@ from backend.database import create_database
 from backend.dependencies import get_engine
 from backend.main import app
 from backend.seed import rebuild
+from backend.tests.approvals import AGENT_KEY
 from backend.tests.apps import AppStandIn, AppStandIns
-from backend.tests.negotiating import AGENT_KEY
 from backend.tests.real_time import RealTime
 from backend.tests.sign_in import PROJECT, published_keys
 from backend.tests.supplier_sim import SECRET

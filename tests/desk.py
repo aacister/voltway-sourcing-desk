@@ -2,15 +2,16 @@
 
 from typing import Any
 
+import pytest
 from fastapi.testclient import TestClient
 from langchain_core.runnables import RunnableConfig
 from sqlalchemy import Engine, select, update
 
-from agents import checkpoints, event_work, work
+from agents import api, checkpoints, event_work, graph, work
 from agents.tests.open_router import OpenRouterStandIn
 from backend.heartbeat import beat
 from backend.tables import model_calls, suppliers, threads
-from backend.tests.approvals import THREE_CELL_SUPPLIERS, approve, event
+from backend.tests.approvals import THREE_CELL_SUPPLIERS, event, send_rfq
 from backend.tests.apps import AppStandIns
 from backend.tests.real_time import RealTime
 from backend.tests.sign_in import MAYA, TOMAS, signed_in
@@ -24,6 +25,18 @@ INVITED = {
     "evt-006": ["tianhe-drive", "formosa-torque", "ardent-motors"],
 }
 LAST_ROUND = 6
+
+# Where a role's step can die, before or after doing it, and how often its model is then asked
+DYING_POINTS = [
+    ("get_event_work", False, 1),
+    ("get_event_work", True, 1),
+    ("decide", False, 1),
+    ("decide", True, 2),  # The answer was lost with the process
+    ("record_event_call", False, 1),
+    ("record_event_call", True, 1),
+    ("submit", False, 1),
+    ("submit", True, 1),
+]
 
 
 class Killed(BaseException):
@@ -91,7 +104,7 @@ class Desk:
         """Approve an event's RFQ for the suppliers it invites."""
         self.event_id = event_id
         manager = MANAGERS[event_id]
-        assert approve(self.client, INVITED[event_id], event_id, manager).status_code == 204
+        assert send_rfq(self.client, INVITED[event_id], event_id, manager).status_code == 204
 
     def watch(self, supplier_id: str) -> None:
         """Turn to the negotiation with a supplier."""
@@ -102,6 +115,13 @@ class Desk:
         """Press the manager's button on a negotiation that stopped."""
         path = f"/api/threads/{self.thread_id}/try-again"
         pressed = self.client.post(path, headers=signed_in(MANAGERS[self.event_id]))
+        assert pressed.status_code == 204, pressed.text
+
+    def leave_out(self, reason: str) -> None:
+        """Finish the event without this supplier."""
+        path = f"/api/threads/{self.thread_id}/leave-out"
+        headers = signed_in(MANAGERS[self.event_id])
+        pressed = self.client.post(path, json={"reason": reason}, headers=headers)
         assert pressed.status_code == 204, pressed.text
 
     def pass_time(self) -> None:
@@ -151,6 +171,27 @@ def restart() -> None:
     work.get_graph.cache_clear()
     event_work.get_graph.cache_clear()
     checkpoints._open.cache_clear()
+
+
+def die_once(monkeypatch: pytest.MonkeyPatch, step: str, at: str, after: bool) -> None:
+    """Kill the process the first time the agents do something, before or after it is done."""
+    how = graph.ROLES[step]
+    is_role_s = at in ("decide", "submit")
+    real = getattr(how if is_role_s else api, at)
+    died: list[str] = []
+
+    def dies_once(*args: Any) -> Any:
+        result = real(*args) if died or after else None
+        if not died:
+            died.append(at)
+            raise Killed
+        return result
+
+    if is_role_s:
+        monkeypatch.setitem(graph.ROLES, step, how._replace(**{at: dies_once}))
+    else:
+        monkeypatch.setattr(api, at, dies_once)
+    restart()
 
 
 def rounds(thread: dict[str, Any]) -> list[tuple[int, str]]:

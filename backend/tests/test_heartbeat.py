@@ -11,7 +11,7 @@ from sqlalchemy import Engine, update
 from backend import heartbeat
 from backend.heartbeat import beat, beating
 from backend.tables import suppliers
-from backend.tests.approvals import THREE_CELL_SUPPLIERS, approve, event
+from backend.tests.approvals import THREE_CELL_SUPPLIERS, event, send_rfq
 from backend.tests.apps import AppStandIn
 from backend.tests.negotiating import KESTREL, WALK_AWAY, Negotiator, counteroffer, try_again
 from backend.tests.real_time import RealTime
@@ -33,7 +33,7 @@ def _time(client: TestClient) -> datetime:
 def test_a_reply_is_unseen_until_it_is_due(
     client: TestClient, sim: AppStandIn, seeded: Engine, real_time: RealTime
 ) -> None:
-    approve(client, THREE_CELL_SUPPLIERS)
+    send_rfq(client, THREE_CELL_SUPPLIERS)
     answer(client, sim.received[0], "2027-01-12T09:00:00Z", unit_price="3.01")
     answer(client, sim.received[1], "2027-01-14T21:00:00Z", unit_price="3.28")
     answer(client, sim.received[2], "2027-01-30T09:00:00Z")
@@ -53,7 +53,7 @@ def test_a_reply_is_unseen_until_it_is_due(
 def test_one_suppliers_days_do_not_pass_while_another_negotiator_thinks(
     client: TestClient, sim: AppStandIn, seeded: Engine, real_time: RealTime
 ) -> None:
-    approve(client, THREE_CELL_SUPPLIERS)
+    send_rfq(client, THREE_CELL_SUPPLIERS)
     answer(client, sim.received[0], "2027-01-12T09:00:00Z")
     answer(client, sim.received[1], "2027-01-14T09:00:00Z")
     answer(client, sim.received[2], "2027-01-30T09:00:00Z")
@@ -78,7 +78,7 @@ def test_one_suppliers_days_do_not_pass_while_another_negotiator_thinks(
 def test_days_do_not_pass_while_a_message_is_still_being_delivered(
     client: TestClient, sim: AppStandIn, seeded: Engine, real_time: RealTime
 ) -> None:
-    approve(client, THREE_CELL_SUPPLIERS)
+    send_rfq(client, THREE_CELL_SUPPLIERS)
     for message, due_at in zip(sim.received, DUE_DAYS, strict=True):
         answer(client, message, f"{due_at}T09:00:00Z")
     real_time.pass_by(minutes=1)
@@ -95,7 +95,7 @@ def test_days_do_not_pass_while_a_message_is_still_being_delivered(
 def test_time_spent_thinking_is_kept_when_the_turn_ends_or_is_tried_again(
     client: TestClient, sim: AppStandIn, seeded: Engine, real_time: RealTime
 ) -> None:
-    approve(client, THREE_CELL_SUPPLIERS)
+    send_rfq(client, THREE_CELL_SUPPLIERS)
     for message, due_at in zip(sim.received, DUE_DAYS, strict=True):
         answer(client, message, f"{due_at}T09:00:00Z")
     real_time.pass_by(minutes=1)
@@ -114,7 +114,7 @@ def test_time_spent_thinking_is_kept_when_the_turn_ends_or_is_tried_again(
 def test_replies_that_fell_due_while_switched_off_all_arrive(
     client: TestClient, sim: AppStandIn, seeded: Engine, real_time: RealTime
 ) -> None:
-    approve(client, THREE_CELL_SUPPLIERS)
+    send_rfq(client, THREE_CELL_SUPPLIERS)
     due = ["2027-01-12T09:00:00Z", "2027-01-13T09:00:00Z", "2027-01-14T09:00:00Z"]
     for message, due_at in zip(sim.received, due, strict=True):
         answer(client, message, due_at)
@@ -133,7 +133,7 @@ def test_a_beat_stops_trying_once_the_sim_is_unreachable(
     client: TestClient, sim: AppStandIn, seeded: Engine, real_time: RealTime
 ) -> None:
     sim.stopped = True
-    approve(client, THREE_CELL_SUPPLIERS)
+    send_rfq(client, THREE_CELL_SUPPLIERS)
     real_time.pass_by(seconds=31)
     sim.refused = 0
     beat(seeded)
@@ -144,7 +144,7 @@ def test_a_message_without_a_reply_is_delivered_again(
     client: TestClient, sim: AppStandIn, seeded: Engine, real_time: RealTime
 ) -> None:
     sim.stopped = True
-    approve(client, THREE_CELL_SUPPLIERS)
+    send_rfq(client, THREE_CELL_SUPPLIERS)
     sim.stopped = False
     real_time.pass_by(seconds=30)
     beat(seeded)
@@ -164,7 +164,7 @@ def test_a_message_without_a_reply_is_delivered_again(
 def test_a_supplier_blocked_since_is_not_sent_it_again(
     client: TestClient, sim: AppStandIn, seeded: Engine, real_time: RealTime
 ) -> None:
-    approve(client, THREE_CELL_SUPPLIERS)
+    send_rfq(client, THREE_CELL_SUPPLIERS)
     with seeded.begin() as connection:
         connection.execute(update(suppliers).values(status="blocked"))
     real_time.pass_by(minutes=5)
@@ -198,7 +198,7 @@ def test_the_app_beats_while_it_runs(
     monkeypatch.setattr("backend.main.get_engine", lambda: seeded)
     monkeypatch.setattr(heartbeat, "SECONDS", 0.01)
     with client:
-        approve(client, THREE_CELL_SUPPLIERS)
+        send_rfq(client, THREE_CELL_SUPPLIERS)
         answer_all(client, sim, "2027-01-11T09:00:00Z")
         deadline = time.monotonic() + 5
         while _statuses(client) != {"negotiating"} and time.monotonic() < deadline:

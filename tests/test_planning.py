@@ -6,7 +6,6 @@ from typing import Any
 import pytest
 from sqlalchemy import select
 
-from agents import api, graph
 from agents.asking import MODEL_FAILED
 from agents.event_work import WORK_FAILED, carry_on_event
 from agents.tests.open_router import careful_planner, draft, steady_team
@@ -15,7 +14,7 @@ from backend.tables import stops
 from backend.tests.approvals import approve, event
 from backend.tests.planning import start_event
 from backend.tests.sign_in import signed_in
-from tests.desk import Desk, Killed, restart
+from tests.desk import DYING_POINTS, Desk, Killed, die_once, restart
 
 
 def _start(desk: Desk, request: str = "20,000 21700 cells by the end of May.") -> dict[str, Any]:
@@ -45,11 +44,12 @@ def test_a_typed_request_becomes_an_rfq_and_then_negotiations(desk: Desk) -> Non
     assert len(desk.open_router.requests) == desk.calls_recorded() == 1
     assert desk.open_router.requests[0]["model"] == "meta/muse-ember-1.1"
 
-    picked = ["kestrel-cells", "hanbit-energy", "mizuho-ridge-cells"]
-    assert approve(desk.client, picked, desk.event_id).status_code == 204
+    assert approve(desk.client, desk.event_id).status_code == 204
     for _ in range(60):
-        statuses = {t["status"] for t in _after_a_beat(desk)["threads"]}
-        if statuses <= {"final_offer", "walk_away"}:
+        found = _after_a_beat(desk)
+        statuses = {t["status"] for t in found["threads"]}
+        if statuses and statuses <= {"final_offer", "walk_away"}:
+            assert len(found["threads"]) == 4
             return
     raise AssertionError("The negotiations never ended")
 
@@ -103,44 +103,14 @@ def test_any_other_failure_stops_the_event_too(desk: Desk, monkeypatch: pytest.M
     assert _after_a_beat(desk)["status"] == "waiting_for_rfq_approval"
 
 
-def _die_once(monkeypatch: pytest.MonkeyPatch, at: str, after: bool) -> None:
-    """Kill the process the first time the agents do something, before or after it is done."""
-    how = graph.ROLES["planning"]
-    is_role_s = at in ("decide", "submit")
-    real = getattr(how if is_role_s else api, at)
-    died: list[str] = []
-
-    def dies_once(*args: Any) -> Any:
-        result = real(*args) if died or after else None
-        if not died:
-            died.append(at)
-            raise Killed
-        return result
-
-    if is_role_s:
-        monkeypatch.setitem(graph.ROLES, "planning", how._replace(**{at: dies_once}))
-    else:
-        monkeypatch.setattr(api, at, dies_once)
-    restart()
-
-
 @pytest.mark.parametrize(
     ("at", "after", "calls"),
-    [
-        ("get_event_work", False, 1),
-        ("get_event_work", True, 1),
-        ("decide", False, 1),
-        ("decide", True, 2),  # The answer was lost with the process
-        ("record_event_call", False, 1),
-        ("record_event_call", True, 1),
-        ("submit", False, 1),
-        ("submit", True, 1),
-    ],
+    DYING_POINTS,
 )
 def test_planning_survives_dying_at_any_point(
     desk: Desk, monkeypatch: pytest.MonkeyPatch, at: str, after: bool, calls: int
 ) -> None:
-    _die_once(monkeypatch, at, after)
+    die_once(monkeypatch, "planning", at, after)
     desk.open_router.answer = careful_planner
     with pytest.raises(Killed):
         _start(desk)
@@ -154,7 +124,7 @@ def test_planning_survives_dying_at_any_point(
 def test_stopping_survives_dying_too(
     desk: Desk, monkeypatch: pytest.MonkeyPatch, after: bool
 ) -> None:
-    _die_once(monkeypatch, "stop_event_work", after)
+    die_once(monkeypatch, "planning", "stop_event_work", after)
     desk.open_router.answer = lambda _: "Sorry."
     with pytest.raises(Killed):
         _start(desk)

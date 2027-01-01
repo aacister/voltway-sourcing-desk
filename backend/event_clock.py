@@ -9,7 +9,7 @@ from backend.clock import SavedClock, Speed, now, simulated_time
 from backend.event_lock import lock_event
 from backend.statuses import ThreadStatus
 from backend.tables import events, messages, threads
-from backend.thread_records import ON_ITS_WAY, UNANSWERED
+from backend.thread_records import IS_AWAITED, UNANSWERED
 
 
 class EventClock(BaseModel):
@@ -61,7 +61,7 @@ def _clock_at(connection: Connection, event_id: str, real_time: datetime) -> Eve
         threads.c.event_id == event_id, threads.c.status == ThreadStatus.NEGOTIATING
     )
     is_delivering = on_event.where(UNANSWERED).exists()
-    next_due = on_event.with_only_columns(func.min(messages.c.sent_at)).where(ON_ITS_WAY)
+    next_due = on_event.with_only_columns(func.min(messages.c.sent_at)).where(IS_AWAITED)
     # One query, so that a reply recorded meanwhile can't be paired with an older saved time
     query = select(
         events.c.clock_time,

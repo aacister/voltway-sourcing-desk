@@ -12,8 +12,13 @@ interface Props {
   reload: () => Promise<void>;
 }
 
-/** What the planner is doing with the request, and what it needs from the category manager. */
-export function Planning({ event, isManager, reload }: Props) {
+const DOING: Partial<Record<SourcingEvent["status"], string>> = {
+  planning: "The planner is turning the request into an RFQ.",
+  shortlisting: "The scout is choosing which suppliers to invite.",
+};
+
+/** What an agent is doing with the event, and what it needs from the category manager. */
+export function AgentsWork({ event, isManager, reload }: Props) {
   if (event.stop_reason !== null)
     return (
       <section className="panel" aria-labelledby="stopped">
@@ -29,10 +34,11 @@ export function Planning({ event, isManager, reload }: Props) {
         )}
       </section>
     );
-  if (event.status === "planning")
+  const doing = DOING[event.status];
+  if (doing)
     return (
       <p role="status" className="quiet">
-        The planner is turning the request into an RFQ.
+        {doing}
       </p>
     );
   const open = event.questions.find((asked) => asked.answer === null);

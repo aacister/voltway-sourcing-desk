@@ -2,19 +2,21 @@
 
 from typing import Annotated, Any
 
-from fastapi import APIRouter, Depends, HTTPException, Response, status
+from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Response, status
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel
-from sqlalchemy import select
+from sqlalchemy import Connection, select
 
 from backend.api_key import NEEDS_AGENT_KEY
-from backend.dependencies import Database
+from backend.delivery import deliver_all
+from backend.dependencies import AppEngine, Database, as_planned
 from backend.drafts import Plan, take_plan
-from backend.event_input import planner_input
+from backend.event_input import planner_input, scout_input
 from backend.event_lock import lock_event
 from backend.event_records import Event, find_event
 from backend.event_steps import AGENTS_STEPS, stop_work
 from backend.model_calls import ModelCall, Role, record_call
+from backend.shortlists import Shortlist, invite, shortlist_refusals
 from backend.statuses import EventStatus
 from backend.submissions import Attempt, earlier_result, record_submission
 from backend.tables import events
@@ -37,6 +39,12 @@ class SubmittedPlan(Attempt):
     """The planner's work."""
 
     plan: Plan
+
+
+class SubmittedShortlist(Attempt):
+    """The scout's work."""
+
+    shortlist: Shortlist
 
 
 class Stop(BaseModel):
@@ -71,7 +79,7 @@ RequestedRun = Annotated[Event, Depends(get_requested_run, scope="function")]
 def get_event_work(event: RequestedRun, database: Database) -> Work:
     """Return what the agents are to do now, if anything."""
     is_agents_turn = event.status in AGENTS_STEPS and event.stop_reason is None
-    known = planner_input(database, event).model_dump(mode="json") if is_agents_turn else {}
+    known = _known(database, event) if is_agents_turn else {}
     return Work(
         event_id=event.id,
         title=event.title,
@@ -92,6 +100,25 @@ def submit_rfq(submitted: SubmittedPlan, event: RequestedRun, database: Database
     return _answer(refusal)
 
 
+@router.post("/shortlist", operation_id="submit_shortlist", status_code=status.HTTP_204_NO_CONTENT)
+def submit_shortlist(
+    submitted: SubmittedShortlist,
+    event: RequestedRun,
+    database: Database,
+    engine: AppEngine,
+    after_commit: BackgroundTasks,
+) -> Response:
+    """Take the scout's shortlist and send the RFQ to it, or refuse it with the rules it breaks."""
+    if earlier := earlier_result(database, event.id, submitted):
+        return _answer(earlier.refusal)
+    planned, shortlist = as_planned(event), submitted.shortlist
+    broken = shortlist_refusals(database, planned, shortlist)
+    refusal = record_submission(database, event.id, submitted, Role.SCOUT, shortlist, broken)
+    if not refusal:
+        after_commit.add_task(deliver_all, engine, invite(database, planned, shortlist))
+    return _answer(refusal)
+
+
 @router.post("/stop", operation_id="stop_event_work", status_code=status.HTTP_204_NO_CONTENT)
 def stop_event_work(stop: Stop, event: RequestedRun, database: Database) -> None:
     """Stop a turn until the category manager tries again, unless it is over."""
@@ -105,6 +132,13 @@ def record_event_call(call: RoleCall, event: RequestedRun, database: Database) -
     """Record what a model call used, once."""
     used = ModelCall.model_validate(call.model_dump(include=set(ModelCall.model_fields)))
     record_call(database, used, call.role, event.id, None)
+
+
+def _known(connection: Connection, event: Event) -> dict[str, Any]:
+    """Return what the role at work on an event may know."""
+    if event.status == EventStatus.PLANNING:
+        return planner_input(connection, event).model_dump(mode="json")
+    return scout_input(connection, as_planned(event)).model_dump(mode="json")
 
 
 def _answer(refusal: str | None) -> Response:

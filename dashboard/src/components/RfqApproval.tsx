@@ -2,8 +2,8 @@ import { type ReactNode, useState } from "react";
 
 import type { Rfq, SourcingEvent } from "../api";
 import { changeFields, type Fields, fieldsOf, readPrices, readTerms } from "../rfqFields";
+import { QualifyingSuppliers } from "./QualifyingSuppliers";
 import { PriceForm, RfqForm } from "./RfqForm";
-import { SupplierPicker } from "./SupplierPicker";
 
 interface Props {
   event: SourcingEvent;
@@ -13,7 +13,7 @@ interface Props {
   children: ReactNode;
 }
 
-/** Lets the category manager correct the RFQ and prices, choose suppliers, and approve it all. */
+/** Lets the category manager correct the RFQ and prices, and approve both. */
 export function RfqApproval({ event, rfq, reload, children }: Props) {
   const [fields, setFields] = useState(() => fieldsOf(event, rfq));
   const change = (changed: Partial<Fields>) => {
@@ -28,7 +28,7 @@ export function RfqApproval({ event, rfq, reload, children }: Props) {
           <PriceForm fields={fields} change={change} />
         </div>
       </div>
-      <SupplierPicker
+      <QualifyingSuppliers
         eventId={event.id}
         terms={readTerms(fields, rfq)}
         prices={readPrices(fields)}

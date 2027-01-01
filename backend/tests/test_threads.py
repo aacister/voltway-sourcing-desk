@@ -5,7 +5,7 @@ from httpx2 import Response
 from sqlalchemy import Engine, QueuePool, update
 
 from backend.tables import suppliers
-from backend.tests.approvals import THREE_CELL_SUPPLIERS, approve, event
+from backend.tests.approvals import THREE_CELL_SUPPLIERS, event, send_rfq
 from backend.tests.apps import AppStandIn
 from backend.tests.sign_in import TOMAS, signed_in
 
@@ -26,7 +26,7 @@ def test_no_database_connection_is_held_while_a_supplier_is_reached(
         held.append(seeded.pool.checkedout())
 
     sim.on_receipt = count_connections
-    approve(client, THREE_CELL_SUPPLIERS)
+    send_rfq(client, THREE_CELL_SUPPLIERS)
     assert held == [0, 0, 0]
 
 
@@ -34,7 +34,7 @@ def test_a_message_that_was_not_delivered_can_be_sent_again(
     client: TestClient, sim: AppStandIn
 ) -> None:
     sim.stopped = True
-    assert approve(client, THREE_CELL_SUPPLIERS).status_code == 204
+    assert send_rfq(client, THREE_CELL_SUPPLIERS).status_code == 204
     waiting = event(client)
     assert waiting["status"] == "negotiating"
     sent = [t["messages"][0] for t in waiting["threads"]]
@@ -52,7 +52,7 @@ def test_a_message_that_was_not_delivered_can_be_sent_again(
 
 def test_only_the_category_manager_sends_again(client: TestClient, sim: AppStandIn) -> None:
     sim.stopped = True
-    approve(client, THREE_CELL_SUPPLIERS)
+    send_rfq(client, THREE_CELL_SUPPLIERS)
     sim.stopped = False
     message_id = event(client)["threads"][0]["messages"][0]["id"]
     assert _resend(client, message_id, TOMAS).status_code == 403
@@ -64,7 +64,7 @@ def test_a_supplier_blocked_since_is_sent_nothing(
     client: TestClient, sim: AppStandIn, seeded: Engine
 ) -> None:
     sim.stopped = True
-    approve(client, THREE_CELL_SUPPLIERS)
+    send_rfq(client, THREE_CELL_SUPPLIERS)
     sim.stopped = False
     with seeded.begin() as connection:
         connection.execute(update(suppliers).values(status="blocked"))

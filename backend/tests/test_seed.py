@@ -24,6 +24,7 @@ COUNTS = {
     "moves": 0,
     "questions": 0,
     "submissions": 0,
+    "shortlist_entries": 0,
     "model_calls": 0,
     "stops": 0,
 }

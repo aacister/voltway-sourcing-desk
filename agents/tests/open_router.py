@@ -120,4 +120,22 @@ def draft(known: dict[str, Any], **changes: Any) -> dict[str, Any]:
 
 def steady_team(document: dict[str, Any]) -> dict[str, Any]:
     """Play every role, each told apart by the document it is given."""
-    return careful_planner(document) if "planning" in document else steady_buyer(document)
+    if "planning" in document:
+        return careful_planner(document)
+    return choose_safe(document) if "scouting" in document else steady_buyer(document)
+
+
+def choose_safe(document: dict[str, Any]) -> dict[str, Any]:
+    """Play a scout that chooses every supplier but the risky ones, as long as that is enough."""
+    known = document["scouting"]
+    by_risk = sorted(known["suppliers"], key=lambda s: s["risk_score"])
+    return {
+        "choices": [
+            {
+                "supplier_id": s["supplier_id"],
+                "is_chosen": s["risk_score"] < 60 or place < known["fewest"],
+                "reason": f"Its risk score is {s['risk_score']}.",
+            }
+            for place, s in enumerate(by_risk)
+        ]
+    }

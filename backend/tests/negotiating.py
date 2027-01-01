@@ -8,13 +8,12 @@ from sqlalchemy import Engine, select
 
 from backend.heartbeat import beat
 from backend.tables import threads
-from backend.tests.approvals import THREE_CELL_SUPPLIERS, approve, event
+from backend.tests.approvals import AGENT_KEY, THREE_CELL_SUPPLIERS, event, send_rfq
 from backend.tests.apps import AppStandIn
 from backend.tests.real_time import RealTime
 from backend.tests.sign_in import MAYA, signed_in
 from backend.tests.supplier_sim import answer_all
 
-AGENT_KEY = "agent-key"
 KESTREL = "kestrel-cells"
 WALK_AWAY = {"kind": "walk_away"}
 FINAL_OFFER = {"kind": "final_offer"}
@@ -69,7 +68,7 @@ class Negotiator:
 
 def quote_all(client: TestClient, sim: AppStandIn, engine: Engine, real_time: RealTime) -> None:
     """Approve evt-001's RFQ, and let every quote arrive, which starts each negotiation."""
-    approve(client, THREE_CELL_SUPPLIERS)
+    send_rfq(client, THREE_CELL_SUPPLIERS)
     answer_all(client, sim)
     real_time.pass_by(minutes=1)
     beat(engine)

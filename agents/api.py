@@ -60,11 +60,12 @@ def submit_rfq(run_id: str, tried: Attempt, plan: dict[str, Any]) -> str | None:
     made = plan["plan"]
     if "specs" in made:
         made = made | {"specs": {spec["name"]: spec["value"] for spec in made["specs"]}}
-    reply = _send("POST", f"{RUNS}/{run_id}/rfq", tried.model_dump() | {"plan": made})
-    if reply.status_code == codes.UNPROCESSABLE_CONTENT:
-        return reply.json()["detail"]
-    reply.raise_for_status()
-    return None
+    return _submit(run_id, "rfq", tried, {"plan": made})
+
+
+def submit_shortlist(run_id: str, tried: Attempt, shortlist: dict[str, Any]) -> str | None:
+    """Submit the scout's shortlist, which sends the RFQ. Return the refusal if it breaks a rule."""
+    return _submit(run_id, "shortlist", tried, {"shortlist": shortlist})
 
 
 def stop_event_work(run_id: str, turn: int, reason: str) -> None:
@@ -106,6 +107,15 @@ def record_stop(negotiation_id: str, answered_round: int, reason: str) -> None:
 def record_model_call(negotiation_id: str, call: dict[str, Any]) -> None:
     """Record what a model call used, as `ModelCall` holds it. The same call again is ignored."""
     _send("POST", f"{NEGOTIATIONS}/{negotiation_id}/model-calls", call).raise_for_status()
+
+
+def _submit(run_id: str, operation: str, tried: Attempt, work: dict[str, Any]) -> str | None:
+    """Submit a role's work, which the backend acts on once. Return the refusal, if any."""
+    reply = _send("POST", f"{RUNS}/{run_id}/{operation}", tried.model_dump() | work)
+    if reply.status_code == codes.UNPROCESSABLE_CONTENT:
+        return reply.json()["detail"]
+    reply.raise_for_status()
+    return None
 
 
 def _send(method: str, path: str, body: dict[str, Any] | None = None) -> Response:

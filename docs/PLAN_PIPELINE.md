@@ -105,6 +105,8 @@ These become tests, with one for each delivery term and one for goods from the U
 | `eligibility.py` | Also counts shipping time, and is given the RFQ's certifications by section |
 | `fairness.py` (new) | The same RFQ and deadline for all, at least 14 days away. Moved out of `rfqs.py` |
 | `shortlists.py` (new) | Checks and records the scout's choice, then opens the threads |
+| `candidates.py` (new) | Who could be invited to an event, and why any may not be. Moved out of `rfqs.py` |
+| `shortlist_records.py`, `order_records.py`, `written.py` (new) | Reading the shortlist and past orders, and the text people write |
 | `event_steps.py` (new) | Moves an event from one step to the next, once |
 | `event_input.py` (new) | What the planner, scout and analyst may each know. Like `negotiation_input.py`, the one place that decides it |
 | `comparisons.py` (new) | Works out and ranks the final offers' total costs, and records the recommendation |
@@ -202,13 +204,13 @@ The sourcing graph, the planner, the suggested prices, and the pages to start an
 
 The scout, sending the RFQs, **Leave out**, and the negotiations on one page.
 
-- [ ] Approving an RFQ leads to a shortlist with reasons, and one RFQ to each supplier on it, with no one stepping in
-- [ ] A shortlist with a blocked or unqualified supplier, too few or too many, or a missing reason is refused
-- [ ] A risk score of 60 or more has the scout's reason recorded
-- [ ] Stopping everything during the shortlist and starting it again invites each supplier once
-- [ ] **Leave out** needs a reason, stops that negotiation, and lets the event finish without it
-- [ ] The page shows every negotiation side by side, and each opens in full
-- [ ] Checked in the browser as before, and `npm run check` passes
+- [x] Approving an RFQ leads to a shortlist with reasons, and one RFQ to each supplier on it, with no one stepping in
+- [x] A shortlist with a blocked or unqualified supplier, too few or too many, or a missing reason is refused
+- [x] A risk score of 60 or more has the scout's reason recorded
+- [x] Stopping everything during the shortlist and starting it again invites each supplier once
+- [x] **Leave out** needs a reason, stops that negotiation, and lets the event finish without it
+- [x] The page shows every negotiation side by side, and each opens in full
+- [x] Checked in the browser as before, and `npm run check` passes
 
 ### Phase 4: the comparison, the recommendation and the award
 

@@ -19,6 +19,7 @@ const LOOKS: Record<EventStatus | SupplierStatus, Appearance> = {
   planning: [Bot, "cerulean", "Planning"],
   needs_details: [CircleAlert, "raspberry", "Needs an answer"],
   waiting_for_rfq_approval: [Hourglass, "marigold", "Waiting for RFQ approval"],
+  shortlisting: [Bot, "cerulean", "Choosing suppliers"],
   negotiating: [MessagesSquare, "green", "Negotiating"],
   active: [CircleCheck, "green", "Active"],
   blocked: [Ban, "raspberry", "Blocked"],
@@ -29,6 +30,7 @@ const THREAD_LOOKS: Record<ThreadStatus, Appearance> = {
   final_offer: [Handshake, "green", "Final offer"],
   walk_away: [CircleX, "marigold", "Walking away recommended"],
   needs_manager: [CircleAlert, "raspberry", "Stopped, needs the category manager"],
+  left_out: [Ban, "marigold", "Left out"],
 };
 
 /** Shows where an event or a supplier stands. */

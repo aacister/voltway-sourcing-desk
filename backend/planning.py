@@ -1,10 +1,9 @@
 """Starting an event, answering the planner's questions, and letting stopped work try again."""
 
-from typing import Annotated
 from uuid import uuid4
 
 from fastapi import APIRouter, HTTPException, status
-from pydantic import BaseModel, StringConstraints
+from pydantic import BaseModel
 from sqlalchemy import insert, update
 
 from backend.clock import Speed, now
@@ -18,8 +17,7 @@ from backend.dependencies import (
 from backend.event_steps import give_agents_turn, try_work_again
 from backend.statuses import EventStatus
 from backend.tables import events, questions
-
-Written = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=5000)]
+from backend.written import Written
 
 router = APIRouter(dependencies=[NEEDS_SIGN_IN])
 

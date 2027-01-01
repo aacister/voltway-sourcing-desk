@@ -1,11 +1,10 @@
 """The conversation with each supplier: opening it, and sending a message again."""
 
 from datetime import datetime
-from typing import Annotated
+from typing import NamedTuple
 from uuid import uuid4
 
 from fastapi import APIRouter, HTTPException, status
-from pydantic import BaseModel, StringConstraints
 from sqlalchemy import Connection, insert, select
 
 from backend.clock import now
@@ -24,11 +23,11 @@ FIRST_ROUND = 1
 router = APIRouter()
 
 
-class Invitation(BaseModel):
+class Invitation(NamedTuple):
     """A supplier to invite, with the reason if it is a high-risk one."""
 
     supplier_id: str
-    risk_reason: Annotated[str, StringConstraints(strip_whitespace=True)] | None
+    risk_reason: str | None
 
 
 def open_threads(
@@ -46,7 +45,7 @@ def open_threads(
             event_id=event_id,
             status=ThreadStatus.WAITING_FOR_SUPPLIER,
             negotiation_id=str(uuid4()),
-            **invitation.model_dump(),
+            **invitation._asdict(),
         )
         written = insert(messages).values(
             thread_id=connection.execute(opened.returning(threads.c.id)).scalar_one(),
@@ -81,7 +80,7 @@ def resend_message(message_id: int, email: SignedInEmail, engine: AppEngine) -> 
 def _check_resend(connection: Connection, user: User, message_id: int) -> None:
     """Refuse to send a message again unless it is the manager's, and hasn't arrived."""
     query = (
-        select(messages.c.delivered, threads.c.supplier_id, events.c.category)
+        select(messages.c.delivered, threads.c.supplier_id, threads.c.status, events.c.category)
         .select_from(messages.join(threads).join(events))
         .where(messages.c.id == message_id, messages.c.sender == Sender.VOLTWAY)
     )
@@ -90,5 +89,7 @@ def _check_resend(connection: Connection, user: User, message_id: int) -> None:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "There is no such message.")
     require_manager(user, sent.category)
     refuse_blocked(connection, sent.supplier_id)
+    if sent.status == ThreadStatus.LEFT_OUT:
+        raise HTTPException(status.HTTP_409_CONFLICT, "This supplier was left out.")
     if sent.delivered:
         raise HTTPException(status.HTTP_409_CONFLICT, "The supplier already has this message.")

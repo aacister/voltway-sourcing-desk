@@ -6,7 +6,7 @@ from fastapi.testclient import TestClient
 from sqlalchemy import Engine
 
 from backend.heartbeat import beat
-from backend.tests.approvals import THREE_CELL_SUPPLIERS, approve, event
+from backend.tests.approvals import THREE_CELL_SUPPLIERS, event, send_rfq
 from backend.tests.apps import AppStandIn
 from backend.tests.real_time import RealTime
 from backend.tests.supplier_sim import WEBHOOK, answer, reply_to, signed
@@ -14,7 +14,7 @@ from backend.tests.supplier_sim import WEBHOOK, answer, reply_to, signed
 
 def _first_thread(client: TestClient) -> int:
     """Send an RFQ and return its first thread."""
-    approve(client, THREE_CELL_SUPPLIERS)
+    send_rfq(client, THREE_CELL_SUPPLIERS)
     return event(client)["threads"][0]["id"]
 
 
@@ -78,7 +78,7 @@ def test_a_reply_can_arrive_while_the_rfq_is_still_being_sent(
         answers.append(answer(client, message).status_code)
 
     sim.on_receipt = answer_at_once
-    approve(client, THREE_CELL_SUPPLIERS)
+    send_rfq(client, THREE_CELL_SUPPLIERS)
     assert answers == [204, 204, 204]
     real_time.pass_by(minutes=1)
     beat(seeded)

@@ -25,13 +25,22 @@ class Sender(StrEnum):
 # A reply that the event's clock hasn't reached. Nobody at Voltway may see it yet.
 ON_ITS_WAY = and_(messages.c.sender == Sender.SUPPLIER, messages.c.delivered.is_(False))
 
-# A message of ours that has no reply yet, not even one on its way. Blocked suppliers owe none.
+# One that someone still waits for. Needs the thread joined.
+IS_AWAITED = and_(ON_ITS_WAY, threads.c.status != ThreadStatus.LEFT_OUT)
+
+# A message of ours that has no reply yet, not even one on its way. A supplier that is blocked or
+# left out owes none.
 _reply = messages.alias()
 _thread = threads.alias()
 UNANSWERED = and_(
     messages.c.sender == Sender.VOLTWAY,
     messages.c.thread_id.in_(
-        select(_thread.c.id).join(suppliers).where(suppliers.c.status != SupplierStatus.BLOCKED)
+        select(_thread.c.id)
+        .join(suppliers)
+        .where(
+            suppliers.c.status != SupplierStatus.BLOCKED,
+            _thread.c.status != ThreadStatus.LEFT_OUT,
+        )
     ),
     ~exists()
     .where(
@@ -74,6 +83,7 @@ class Thread(BaseModel):
     supplier_name: str
     status: ThreadStatus
     risk_reason: str | None
+    left_out_reason: str | None
     messages: list[Message]
 
 

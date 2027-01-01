@@ -8,7 +8,7 @@ from httpx2 import Response
 from sqlalchemy import Engine, select
 
 from backend.tables import events
-from backend.tests.negotiating import AGENT_KEY
+from backend.tests.approvals import AGENT_KEY
 from backend.tests.sign_in import MAYA, signed_in
 
 REQUEST = "20,000 21700 cells, please."

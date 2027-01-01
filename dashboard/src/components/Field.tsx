@@ -13,6 +13,7 @@ export function Field({ label, value, type = "text", step, onChange }: Props) {
       {label}
       <input
         type={type}
+        maxLength={5000}
         step={step}
         value={value}
         onChange={(change) => {

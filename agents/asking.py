@@ -6,7 +6,7 @@ from typing import Annotated, Any, NamedTuple
 
 from langchain_core.messages import AIMessage
 from openai import OpenAIError
-from pydantic import AfterValidator, BaseModel, ValidationError
+from pydantic import AfterValidator, BaseModel, ConfigDict, ValidationError
 
 from agents.models import ModelCall, Role, model_call, model_for
 
@@ -27,6 +27,12 @@ def _recordable(text: str) -> str:
 
 
 Text = Annotated[str, AfterValidator(_recordable)]
+
+
+class Shape(BaseModel):
+    """Part of an answer, with nothing added to it."""
+
+    model_config = ConfigDict(extra="forbid")
 
 
 class Answer[T](NamedTuple):

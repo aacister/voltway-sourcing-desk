@@ -9,6 +9,7 @@ class EventStatus(StrEnum):
     PLANNING = "planning"  # The planner's turn
     NEEDS_DETAILS = "needs_details"  # The planner has asked the category manager something
     WAITING_FOR_RFQ_APPROVAL = "waiting_for_rfq_approval"
+    SHORTLISTING = "shortlisting"  # The scout's turn
     NEGOTIATING = "negotiating"
 
 
@@ -20,6 +21,7 @@ class ThreadStatus(StrEnum):
     FINAL_OFFER = "final_offer"
     WALK_AWAY = "walk_away"
     NEEDS_MANAGER = "needs_manager"
+    LEFT_OUT = "left_out"  # By the category manager
 
 
 class SupplierStatus(StrEnum):

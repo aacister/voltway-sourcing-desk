@@ -131,3 +131,17 @@ def test_no_negotiator_learns_of_another_supplier_or_the_budget(desk: Desk) -> N
             for secret in (other, NAMES[other], "920000", *secrets):
                 assert secret not in told, (name, secret)
                 assert secret not in saved, (name, secret)
+
+
+def test_leaving_out_one_that_is_thinking_lets_the_others_finish(desk: Desk) -> None:
+    def leave_out(document: dict[str, Any]) -> object:
+        if document["negotiation"]["supplier_name"] == "Hanbit Energy":
+            desk.watch("hanbit-energy")
+            desk.leave_out("Too slow.")
+        return steady_buyer(document)
+
+    desk.open_router.answer = leave_out
+    ended = _run_all(desk)
+    assert ended.pop("hanbit-energy") == "left_out"
+    assert set(ended.values()) <= {"final_offer", "walk_away"}
+    assert rounds(desk.thread()) == every_round_to(1)

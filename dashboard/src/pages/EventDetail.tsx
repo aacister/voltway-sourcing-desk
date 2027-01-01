@@ -1,15 +1,16 @@
 import { useOutletContext, useParams } from "react-router";
 
 import { getEvent, type SourcingEvent, type User } from "../api";
+import { AgentsWork } from "../components/AgentsWork";
 import { Confidential } from "../components/Confidential";
 import { EventClock } from "../components/EventClock";
 import { Facts } from "../components/Facts";
 import { Loading } from "../components/Loading";
-import { Planning } from "../components/Planning";
+import { NegotiationTable } from "../components/NegotiationTable";
 import { RfqApproval } from "../components/RfqApproval";
 import { RfqCard } from "../components/RfqCard";
+import { Shortlist } from "../components/Shortlist";
 import { EventState } from "../components/Status";
-import { SupplierThread } from "../components/SupplierThread";
 import { type Amount, formatDate, formatName, formatUsd } from "../format";
 import { useLoad } from "../useLoad";
 
@@ -37,8 +38,16 @@ export function EventDetail() {
               canChange={manages(user, event)}
               reload={reload}
             />
-            <Planning event={event} isManager={manages(user, event)} reload={reload} />
-            <Suppliers event={event} isManager={manages(user, event)} reload={reload} />
+            <AgentsWork event={event} isManager={manages(user, event)} reload={reload} />
+            {event.threads.length > 0 && (
+              <NegotiationTable
+                key={event.id}
+                event={event}
+                isManager={manages(user, event)}
+                reload={reload}
+              />
+            )}
+            {event.shortlist.length > 0 && <Shortlist entries={event.shortlist} />}
             <Details event={event} isManager={manages(user, event)} reload={reload} />
           </>
         )}
@@ -53,7 +62,8 @@ function manages(user: User | undefined, event: SourcingEvent): boolean {
 
 /** Whether an agent or a supplier is still to answer. */
 function isMoving(event: SourcingEvent): boolean {
-  if (event.status === "planning") return event.stop_reason === null;
+  if (event.status === "planning" || event.status === "shortlisting")
+    return event.stop_reason === null;
   return event.threads.some(
     ({ status }) => status === "waiting_for_supplier" || status === "negotiating",
   );
@@ -101,32 +111,6 @@ function Request({ event }: { event: SourcingEvent }) {
           ),
       )}
     </section>
-  );
-}
-
-/** What each supplier said, once the RFQ is sent. */
-function Suppliers({ event, isManager, reload }: PartProps) {
-  if (event.threads.length === 0) return null;
-  const quoted = event.threads.filter((thread) =>
-    thread.messages.some((message) => message.sender === "supplier"),
-  ).length;
-  return (
-    <>
-      <p role="status" className="quiet">
-        {quoted} of {event.threads.length} suppliers have quoted.
-      </p>
-      <div className="columns">
-        {event.threads.map((thread) => (
-          <SupplierThread
-            key={thread.id}
-            thread={thread}
-            negotiation={event.negotiations.find((found) => found.thread_id === thread.id)}
-            isManager={isManager}
-            reload={reload}
-          />
-        ))}
-      </div>
-    </>
   );
 }
 
