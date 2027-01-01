@@ -54,8 +54,8 @@ def test_a_counteroffer_reaches_the_supplier_with_its_offer(
         "of 45 days and payment net 45 days, subject to approval."
     )
     [received] = sim.received
-    assert received["offer"] == sent["offer"]
-    assert received["offer"]["unit_price"] == "2.50"
+    assert received["offers"][-1] == sent["offer"]
+    assert received["offers"][-1]["unit_price"] == "2.50"
     assert received["round"] == 2
     assert "Private" not in str(received)
 
@@ -220,7 +220,7 @@ def test_a_price_is_offered_and_checked_to_the_cent(
 ) -> None:
     assert negotiator.move(1, counteroffer(unit_price="2.566")).status_code == 422
     assert negotiator.move(1, counteroffer(unit_price="2.564"), attempt=2).status_code == 204
-    assert sim.received[0]["offer"]["unit_price"] == "2.56"
+    assert sim.received[0]["offers"][-1]["unit_price"] == "2.56"
 
 
 def test_the_second_refusal_in_a_row_stops_the_negotiation(
@@ -284,7 +284,7 @@ def test_a_counteroffer_that_did_not_arrive_is_delivered_as_it_was_written(
     real_time.pass_by(seconds=31)
     beat(seeded)
     [received] = sim.received
-    assert (received["text"], received["offer"]) == (written["text"], written["offer"])
+    assert (received["text"], received["offers"]) == (written["text"], [written["offer"]])
 
 
 def test_a_stopped_negotiation_carries_on_when_the_manager_says(

@@ -3,6 +3,7 @@ import { useState } from "react";
 
 import type { Message, SourcingEvent, Thread } from "../api";
 import { formatCost, formatMoney, formatPaymentTerms } from "../format";
+import { latestOffer } from "../offers";
 import { Progress } from "./Progress";
 import { ThreadState } from "./Status";
 import { SupplierThread } from "./SupplierThread";
@@ -89,10 +90,6 @@ function Opener({ name, isOpen, toggle }: { name: string; isOpen: boolean; toggl
       <Icon aria-hidden /> {name}
     </button>
   );
-}
-
-function latestOffer(thread: Thread, sender: Message["sender"]) {
-  return thread.messages.findLast((message) => message.sender === sender)?.offer;
 }
 
 function latestPrice(thread: Thread, sender: Message["sender"]): string {

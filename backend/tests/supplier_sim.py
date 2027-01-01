@@ -32,6 +32,13 @@ def reply_to(
     return json.dumps(reply | {"text": "Our quote.", "offer": offer}).encode()
 
 
+def leave(client: TestClient, message: dict[str, Any], due_at: str = DUE) -> httpx2.Response:
+    """Answer a message by ending the negotiation, which carries no offer."""
+    reply = {"thread_id": message["thread_id"], "round": message["round"], "due_at": due_at}
+    body = json.dumps(reply | {"text": "We are ending our part.", "offer": None}).encode()
+    return client.post(WEBHOOK, content=body, headers=signed(body))
+
+
 def answer(
     client: TestClient, message: dict[str, Any], due_at: str = DUE, unit_price: str = "3.01"
 ) -> httpx2.Response:

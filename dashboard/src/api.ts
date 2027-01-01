@@ -17,6 +17,7 @@ export type ThreadStatus =
   | "negotiating"
   | "final_offer"
   | "walk_away"
+  | "withdrawn"
   | "needs_manager"
   | "left_out";
 /** How many times faster than real time an event waits for its suppliers. */

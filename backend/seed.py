@@ -88,14 +88,17 @@ def _as_planned(event: Row) -> Row:
 
 
 def _limits(connection: Connection, event: Row) -> Row:
-    """Return an event's limits on total cost. The file's are on price alone."""
+    """Return an event's limits and budget on total cost. The file's are on price alone."""
     paid = paid_lately(connection, event["product"], date.fromisoformat(event["opens_on"]))
     assert paid  # Every seeded event is for a product that Voltway buys regularly
+    on_price = {
+        "target_cost_per_unit_usd": "target_unit_price_usd",
+        "walk_away_cost_per_unit_usd": "walk_away_unit_price_usd",
+        "budget_usd": "budget_usd",
+    }
     return {
-        f"{name}_cost_per_unit_usd": str(
-            with_usual_extras(Decimal(event[f"{name}_unit_price_usd"]), paid)
-        )
-        for name in ("target", "walk_away")
+        name: str(with_usual_extras(Decimal(event[before]), paid))
+        for name, before in on_price.items()
     }
 
 

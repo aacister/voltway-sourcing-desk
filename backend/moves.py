@@ -155,7 +155,7 @@ def _broken(
         return [blocked]
     answer = thread.messages[-1]
     judged = ours or answer.offer
-    assert judged  # Every reply carries an offer
+    assert judged  # A supplier that offers nothing has left, so it is nobody's turn
     today = event.clock.time.date()
     rates = find_cost_rates(connection, supplier, event.rfq.product, today)
     bounds = Bounds(

@@ -33,6 +33,7 @@ const THREAD_LOOKS: Record<ThreadStatus, Appearance> = {
   negotiating: [Bot, "cerulean", "Negotiator's turn"],
   final_offer: [Handshake, "green", "Final offer"],
   walk_away: [CircleX, "marigold", "Walking away recommended"],
+  withdrawn: [CircleX, "marigold", "Supplier withdrew"],
   needs_manager: [CircleAlert, "raspberry", "Stopped, needs the category manager"],
   left_out: [Ban, "marigold", "Left out"],
 };

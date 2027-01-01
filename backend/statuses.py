@@ -24,6 +24,7 @@ class ThreadStatus(StrEnum):
     NEGOTIATING = "negotiating"  # The negotiator's turn
     FINAL_OFFER = "final_offer"
     WALK_AWAY = "walk_away"
+    WITHDRAWN = "withdrawn"  # By the supplier
     NEEDS_MANAGER = "needs_manager"
     LEFT_OUT = "left_out"  # By the category manager
 

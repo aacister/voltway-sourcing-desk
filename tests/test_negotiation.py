@@ -14,7 +14,8 @@ from agents.negotiation import MODEL_FAILED
 from agents.tests.open_router import counteroffer, decision, steady_buyer
 from backend.heartbeat import beat
 from backend.tables import model_calls, moves
-from tests.desk import Desk, Killed, every_round_to, restart, rounds
+from backend.tests.approvals import THREE_CELL_SUPPLIERS
+from tests.desk import INVITED, Desk, Killed, every_round_to, restart, rounds
 
 TOO_HIGH = "3.21"  # On evt-001, a cent above the most that Hanbit may charge
 
@@ -39,11 +40,49 @@ def test_a_negotiation_runs_four_rounds_to_a_final_offer(desk: Desk) -> None:
 
 
 def test_a_supplier_that_stays_too_high_is_walked_away_from(desk: Desk) -> None:
-    desk.open_router.answer = steady_buyer
-    desk.start("evt-006", "tianhe-drive")
+    def offer_the_most(document: dict[str, Any]) -> object:
+        known = document["negotiation"]
+        is_over = known["round"] == known["last_round"]
+        most = known["targets"]["walk_away_unit_price"]
+        return decision("walk_away") if is_over else counteroffer(most)
+
+    desk.open_router.answer = offer_the_most
+    desk.start("evt-006", "formosa-torque")
     thread = desk.run()
     assert thread["status"] == "walk_away"
     assert rounds(thread) == every_round_to(6)
+
+
+def test_a_supplier_that_is_offered_far_too_little_twice_leaves(desk: Desk) -> None:
+    desk.open_router.answer = steady_buyer
+    desk.start("evt-006", "tianhe-drive")
+    thread = desk.run()
+    assert thread["status"] == "withdrawn"
+    assert rounds(thread) == every_round_to(3)
+    assert thread["messages"][-1]["offer"] is None
+    asked = len(desk.open_router.requests)
+    desk.pass_time()
+    assert len(desk.open_router.requests) == asked, "Nobody is left to negotiate with"
+
+
+def test_no_final_offer_is_possible_with_one_that_cannot_meet_the_volume(
+    desk: Desk, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A model that tries to take every offer is refused every time."""
+
+    def answer(document: dict[str, Any]) -> object:
+        if not document["refused"]:
+            return decision("final_offer")
+        is_over = document["negotiation"]["round"] == document["negotiation"]["last_round"]
+        return decision("walk_away") if is_over else counteroffer("2.90")
+
+    monkeypatch.setitem(INVITED, "evt-001", ["solenne-cellules", *THREE_CELL_SUPPLIERS[1:]])
+    desk.open_router.answer = answer
+    desk.start("evt-001", "solenne-cellules")
+    thread = desk.run()
+    assert thread["status"] == "walk_away"
+    offered = [m["offer"]["quantity"] for m in thread["messages"] if m["sender"] == "supplier"]
+    assert offered == [300000] + [60000] * 5
 
 
 def test_the_model_is_never_told_the_budget_or_of_other_suppliers(desk: Desk) -> None:
@@ -52,7 +91,7 @@ def test_the_model_is_never_told_the_budget_or_of_other_suppliers(desk: Desk) ->
     desk.run()
     everything = json.dumps(desk.open_router.requests).lower()
     assert "kestrel cells" in everything
-    for secret in ("920000", "hanbit", "mizuho"):
+    for secret in ("1034516", "hanbit", "mizuho"):
         assert secret not in everything, secret
 
 

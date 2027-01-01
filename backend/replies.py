@@ -1,12 +1,13 @@
 """Suppliers' replies: received by webhook, then held until the event's clock reaches them."""
 
 from datetime import datetime
-from typing import Annotated
+from typing import Annotated, NamedTuple
 
 from fastapi import APIRouter, Depends, Header, HTTPException, Request, status
 from pydantic import AwareDatetime, BaseModel, ValidationError
 from sqlalchemy import Connection, insert, select, update
 
+from backend.comparisons import compare_when_over
 from backend.delivery import mark_delivered
 from backend.dependencies import Database
 from backend.event_clock import read_clock, settle_clock
@@ -25,7 +26,15 @@ class Reply(BaseModel):
     round: int
     due_at: AwareDatetime
     text: str
-    offer: Offer
+    offer: Offer | None  # None ends the negotiation
+
+
+class Due(NamedTuple):
+    """A reply whose time has come."""
+
+    message_id: int
+    thread_id: int
+    has_offer: bool
 
 
 async def signed_reply(
@@ -62,7 +71,7 @@ def receive_reply(reply: Annotated[Reply, Depends(signed_reply)], database: Data
             text=reply.text,
             sent_at=reply.due_at,
             delivered=False,
-            **offer_columns(reply.offer),
+            **(offer_columns(reply.offer) if reply.offer else {}),
         )
     )
 
@@ -74,14 +83,21 @@ def events_with_replies(connection: Connection) -> list[str]:
 
 
 def release_due(connection: Connection, event_id: str) -> None:
-    """Let in each reply that the event's clock has reached, which makes it a negotiator's turn."""
+    """Let in each reply that the event's clock has reached.
+
+    One with an offer makes it a negotiator's turn. One without means that the supplier has left.
+    """
     if not _due(connection, event_id, read_clock(connection, event_id).time):
         return
     time = settle_clock(connection, event_id)
-    for message_id, thread_id in _due(connection, event_id, time):
-        mark_delivered(connection, message_id)
-        its_turn = {"status": ThreadStatus.NEGOTIATING, "asked_at": None}
-        connection.execute(update(threads).where(threads.c.id == thread_id).values(its_turn))
+    due = _due(connection, event_id, time)
+    for reply in due:
+        mark_delivered(connection, reply.message_id)
+        status = ThreadStatus.NEGOTIATING if reply.has_offer else ThreadStatus.WITHDRAWN
+        moved_on = update(threads).where(threads.c.id == reply.thread_id)
+        connection.execute(moved_on.values(status=status, asked_at=None))
+    if not all(reply.has_offer for reply in due):
+        compare_when_over(connection, event_id)
 
 
 def _message_answered(connection: Connection, reply: Reply) -> int:
@@ -95,11 +111,12 @@ def _message_answered(connection: Connection, reply: Reply) -> int:
     return in_round[Sender.VOLTWAY]
 
 
-def _due(connection: Connection, event_id: str, time: datetime) -> list[tuple[int, int]]:
-    """Return the message and thread of each reply due by a time."""
-    query = select(messages.c.id, messages.c.thread_id).join(threads)
+def _due(connection: Connection, event_id: str, time: datetime) -> list[Due]:
+    """Return each reply due by a time."""
+    has_offer = messages.c.offer_unit_price.is_not(None)
+    query = select(messages.c.id, messages.c.thread_id, has_offer).join(threads)
     due = query.where(threads.c.event_id == event_id, IS_AWAITED, messages.c.sent_at <= time)
-    return [(message_id, thread_id) for message_id, thread_id in connection.execute(due)]
+    return [Due(*row) for row in connection.execute(due)]
 
 
 def _not_waiting() -> HTTPException:

@@ -10,6 +10,7 @@ import {
   type Thread,
 } from "../api";
 import { formatCount, formatDays, formatMoney, formatPaymentTerms, formatTime } from "../format";
+import { latestOffer } from "../offers";
 import { isUnfinished } from "../roles";
 import { ActionButton } from "./ActionButton";
 import { Facts } from "./Facts";
@@ -29,7 +30,7 @@ interface Props {
 /** One supplier: where it stands, its latest offer, and the conversation. */
 export function SupplierThread({ thread, negotiation, isManager, reload }: Props) {
   const heading = `thread-${String(thread.id)}`;
-  const quote = thread.messages.findLast((message) => message.sender === "supplier")?.offer;
+  const quote = latestOffer(thread, "supplier");
   const asked = thread.messages.findLast((message) => message.sender === "voltway");
   return (
     <section className="panel wide" aria-labelledby={heading}>

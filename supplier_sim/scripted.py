@@ -1,39 +1,43 @@
 """Replies in fixed text, with no model."""
 
-from supplier_sim.concession import asking_price
+from supplier_sim.concession import Position, agreed_payment_days, position_after
 from supplier_sim.conversation import DeliverMessage, Offer, Reply
 from supplier_sim.personas import CURRENCY, persona
 from supplier_sim.profiles import profile
 from supplier_sim.timing import due_at
 
-PAYMENT_STRETCH_DAYS = 15  # How much later than usual a supplier agrees to be paid
+LEAVING = (
+    "Thank you for your interest. Your offers are too far from what we can do, "
+    "so we are ending our part in this negotiation."
+)
 
 
 def reply_to(message: DeliverMessage) -> Reply:
     """Answer an RFQ with a quote, or a counteroffer with the supplier's next offer."""
-    offer = _next_offer(message)
+    position = position_after(persona(message.supplier_id), message.rfq.product, message.offers)
+    offer = None if position.has_left else _offer_at(position, message)
     return Reply(
         thread_id=message.thread_id,
         round=message.round,
         due_at=due_at(message.supplier_id, message.round, message.sent_at),
-        text=_text(message, offer),
+        text=_text(message, offer) if offer else LEAVING,
         offer=offer,
     )
 
 
-def _next_offer(message: DeliverMessage) -> Offer:
-    """Return the price the round asks, or ours if it is as good, on the supplier's own terms."""
-    price = asking_price(persona(message.supplier_id), message.rfq.product, message.round)
+def _offer_at(position: Position, message: DeliverMessage) -> Offer:
+    """Return the supplier's price, on its own terms but for how late it may be paid."""
     usual = profile(message.supplier_id)
-    payment_days = usual.payment_terms_days
-    if message.offer:
-        price = max(price, message.offer.unit_price)
-        latest = payment_days + PAYMENT_STRETCH_DAYS
-        payment_days = min(message.offer.payment_terms_days, latest)
+    quantity, payment_days = message.rfq.quantity, usual.payment_terms_days
+    if message.offers:
+        most = persona(message.supplier_id).max_quantity
+        quantity = min(quantity, most or quantity)
+        asked = message.offers[-1].payment_terms_days
+        payment_days = agreed_payment_days(message.supplier_id, asked)
     return Offer(
-        unit_price=price,
+        unit_price=position.price,
         currency=CURRENCY,
-        quantity=message.rfq.quantity,
+        quantity=quantity,
         incoterm=usual.incoterm,
         lead_time_days=usual.lead_time_days,
         payment_terms_days=payment_days,
@@ -48,8 +52,11 @@ def _text(message: DeliverMessage, offer: Offer) -> str:
         f"with a lead time of {offer.lead_time_days} days "
         f"and payment net {offer.payment_terms_days} days."
     )
-    if message.offer is None:
+    if not message.offers:
         return f"Thank you for your request. We can supply {terms}"
-    if offer.unit_price == message.offer.unit_price:
+    if offer.quantity < message.rfq.quantity:
+        most = f"{offer.quantity:,} units is the most we can supply for this order"
+        return f"Thank you for your offer. We have to tell you that {most}. We can offer {terms}"
+    if message.offers[-1].unit_price >= offer.unit_price:
         return f"Thank you for your offer. We can agree to your price: {terms}"
     return f"Thank you for your offer. We can't meet your price, but we can offer {terms}"

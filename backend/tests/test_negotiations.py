@@ -107,8 +107,8 @@ def test_a_negotiator_knows_nothing_of_other_suppliers_or_the_budget(
     assert knows["trading_room"]["max_lead_time_days"] == 107  # January 12 to May 31, less 32
     everything = json.dumps(knows).lower()
     budget = event(client)["budget_usd"]
-    assert budget == "920000.00"
-    for secret in (budget, "920000", "budget", "hanbit", "mizuho", "3.28", "3.42", "maya", "risk"):
+    assert budget == "1034516.61"
+    for secret in (budget, "1034516", "budget", "hanbit", "mizuho", "3.28", "3.42", "maya", "risk"):
         assert secret not in everything, secret
 
 

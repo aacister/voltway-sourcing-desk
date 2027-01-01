@@ -2,6 +2,7 @@
 
 import logging
 from datetime import timedelta
+from typing import Any
 
 from sqlalchemy import Connection, Engine, select, update
 
@@ -12,7 +13,7 @@ from backend.runtime_calls import Unreachable
 from backend.statuses import ThreadStatus
 from backend.supplier_service import SupplierMessage, deliver_message
 from backend.tables import messages, threads
-from backend.thread_records import UNANSWERED, offer_in
+from backend.thread_records import UNANSWERED, Sender, offer_in
 
 RETRY_AFTER = timedelta(seconds=30)  # Real time. The Sim answers at once, with a time it is due
 
@@ -64,4 +65,16 @@ def _message(connection: Connection, message_id: int) -> SupplierMessage | None:
     if sent["status"] == ThreadStatus.LEFT_OUT:
         return None
     rfq = rfq_for_suppliers(find_rfq(connection, sent["event_id"]))
-    return SupplierMessage.model_validate({**sent, "rfq": rfq, "offer": offer_in(sent)})
+    offers = _our_offers(connection, sent["thread_id"], sent["round"])
+    return SupplierMessage.model_validate({**sent, "rfq": rfq, "offers": offers})
+
+
+def _our_offers(connection: Connection, thread_id: int, up_to_round: int) -> list[dict[str, Any]]:
+    """Return our offers on a thread up to a round, oldest first."""
+    ours = select(messages).where(
+        messages.c.thread_id == thread_id,
+        messages.c.sender == Sender.VOLTWAY,
+        messages.c.round <= up_to_round,
+    )
+    found = connection.execute(ours.order_by(messages.c.round)).mappings()
+    return [offer for row in found if (offer := offer_in(row))]

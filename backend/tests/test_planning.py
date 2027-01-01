@@ -79,7 +79,7 @@ def test_the_planner_is_never_given_a_price(planner: Planner) -> None:
     assert len(known["spec_library"]) == 10
     assert {section["id"][:5] for section in known["policy"]} == {"POL-2", "POL-3", "POL-5"}
     everything = json.dumps(known)
-    for price in ("$", "_usd", "920000", "50,000"):
+    for price in ("$", "_usd", "1034516", "50,000"):
         assert price not in everything, price
 
 

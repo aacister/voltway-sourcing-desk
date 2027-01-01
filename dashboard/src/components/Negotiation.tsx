@@ -18,6 +18,7 @@ interface Props {
 const ENDINGS: Partial<Record<Thread["status"], string>> = {
   final_offer: "The negotiator takes the supplier's latest offer to you. Nothing is accepted yet.",
   walk_away: "The negotiator recommends walking away. The supplier hasn't been told.",
+  withdrawn: "The supplier has ended the negotiation.",
 };
 const DECISIONS: Record<Move["kind"], string> = {
   counteroffer: "Counteroffer",
@@ -36,7 +37,8 @@ export function NegotiationSummary({ thread, negotiation, canTryAgain, reload }:
       </p>
       {ending && (
         <p>
-          <strong>{ending}</strong> {negotiation.moves.at(-1)?.reason}
+          <strong>{ending}</strong>{" "}
+          {thread.status !== "withdrawn" && negotiation.moves.at(-1)?.reason}
         </p>
       )}
       {thread.status === "needs_manager" && (
