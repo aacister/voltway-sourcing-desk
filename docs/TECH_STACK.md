@@ -59,6 +59,16 @@ The buyer agents, in parts kept apart as `docs/CODE_STANDARDS.md` describes.
   - The negotiator's reply is a Structured Output: the message text and the structured offer.
   - A conditional edge chooses the next node in code: the round count, the walk-away limit and the guardrail results.
   - `wait_for_reply` holds only the `interrupt()`, resumed with the answered round's number when the backend says a supplier has replied. The reply itself is read from the backend.
+- **The award review** (`award_review.py`) is a swarm: a LangGraph `StateGraph` of its own, with a node for each specialist and its own checkpoints, one run for each review.
+
+  ```
+  cost ⇄ supplier_risk ⇄ policy, each to either of the others, or to END
+  ```
+
+  - A specialist's answer is a Structured Output: what it found, and either a handover or the conclusion. Its node returns `Command(goto=...)` with the specialist it chose, so the agents choose the route and no supervisor does.
+  - Code holds the limits: every specialist before a conclusion, the number of turns and the spending.
+  - The backend starts a review, builds each specialist's input and records each turn. The sourcing graph doesn't wait for it.
+  - We don't use the `langgraph-swarm` package. Its agents hand over as tool calls and share one list of messages, while ours each see different records and save each turn through the app.
 - **Each negotiator's input** is built by the backend's `negotiation_input.py`, so the budget and other suppliers' offers never reach the agents. Its target and walk-away prices are worked out for its supplier from the event's limits on total cost.
 - **The guardrails:**
   - `check_outgoing` runs the code checks in `outgoing_rules.py` first, then a second model with a Structured Output verdict.
@@ -151,7 +161,7 @@ All models run through OpenRouter. This is a starting point; the evaluations con
 | Role | Model | Effort |
 |---|---|---|
 | Negotiators | `openai/gpt-6-luna` | high |
-| Planner, scout, analyst's explanation, contract drafter | `meta/muse-ember-1.1` | default |
+| Planner, scout, analyst's explanation, award review, contract drafter | `meta/muse-ember-1.1` | default |
 | `screen_incoming`, `check_outgoing` | `meta/muse-ember-1.1` | default |
 | Supplier personas | `meta/muse-ember-1.1` | default |
 | Judge | `deepseek/deepseek-v4.1-flash` (a different family from the negotiators) | max |

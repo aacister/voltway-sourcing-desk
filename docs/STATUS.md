@@ -1,6 +1,6 @@
 # Status
 
-Stages 1 to 3 are built: the backend and dashboard from `docs/PLAN.md`, one negotiator from `docs/PLAN_NEGOTIATOR.md`, and the whole pipeline from `docs/PLAN_PIPELINE.md`. Stage 4, the evaluations, is next.
+Stages 1 to 3 are built: the backend and dashboard from `docs/PLAN.md`, one negotiator from `docs/PLAN_NEGOTIATOR.md`, and the whole pipeline from `docs/PLAN_PIPELINE.md`. Stage 4, the evaluations, is next, and then the award review swarm in `docs/SWARM.md`.
 
 | Stage 3 phase | What it adds | Status |
 |---|---|---|

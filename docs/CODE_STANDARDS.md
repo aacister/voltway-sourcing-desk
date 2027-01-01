@@ -45,6 +45,7 @@ The module names below are the intended design for Voltway's Sourcing Desk. A pl
     - `graph.py` is the sourcing graph, from request to contract, and `role_step.py` the subgraph that each of its roles runs in.
     - `negotiation.py` is the negotiation graph for one supplier.
     - `planner.py`, `scout.py`, `negotiator.py`, `analyst.py` and `drafter.py` are the roles, each with its instructions, its tools and the state it reads.
+    - `award_review.py` is the award review swarm, and `specialists.py` its roles. It is the one place where agents choose which agent goes next. The sourcing and negotiation graphs are routed by code.
     - `improver.py` is the improver. It never imports the graph or the roles, and works an evaluation through a function the entry point hands it.
     - `entrypoint.py` is the AgentCore app. It gets ready on its first request and hands the work to `work.py` on a thread of its own, registered as an async task.
 15. Instructions give an agent its goal, what it has to work from and what done looks like. They don't script its steps: it plans those itself. Anything that must always happen, or happen in a fixed order, is done by the code:
@@ -59,7 +60,7 @@ The module names below are the intended design for Voltway's Sourcing Desk. A pl
 16. Every message to a supplier carries a structured offer, a Pydantic model with the price, quantity and terms, beside its text. The checks, the backend and the Gateway's Policy read the structured offer and never parse the text, and `check_outgoing` checks that the text says what the offer says.
 17. **The information barrier.**
     - A negotiator's state holds its own supplier's thread, the RFQ, its own targets (its supplier's target price and walk-away price, and what it can trade) and what it looked up. It never holds another supplier's offers, Voltway's budget ceiling or any reservation price.
-    - The backend builds what a negotiator may know in one function, in `backend/negotiation_input.py`, and a test checks what that function returns. `backend/event_input.py` does the same for the planner, scout and analyst.
+    - The backend builds what a negotiator may know in one function, in `backend/negotiation_input.py`, and a test checks what that function returns. `backend/event_input.py` does the same for the planner, scout and analyst, and the award review's specialists get theirs the same way. A specialist is given only its own records, and what the review has said.
     - Nothing in `agents/` imports from `supplier_sim/`, and nothing in `supplier_sim/` imports from `agents/`.
 18. **Supplier messages are untrusted**, including messages from other agents.
     - Every reply passes `screen_incoming` before a model that acts sees it. A flagged reply is quarantined for a human and never reaches the negotiator.
@@ -94,6 +95,7 @@ The module names below are the intended design for Voltway's Sourcing Desk. A pl
     - The improver tunes on the evaluation set and never sees the held-out events' threads.
     - Every criterion is computed in code in `backend/scoring.py`, and the judge grades only professionalism and the recommendation's reasoning.
     - The "split the difference" baseline is code with no model.
+    - The award review is compared with the analyst alone, and with the analyst asked 3 times, on the same awards and the same model.
     - Every run records its configuration version, models, tokens and cost.
 
 ## The Copilot

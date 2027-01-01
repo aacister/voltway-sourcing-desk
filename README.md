@@ -10,6 +10,7 @@ A multi-agent AI application that negotiates with suppliers for Voltway, a ficti
 - **Scout**: shortlists suppliers
 - **Negotiators**: one per supplier, bargaining in parallel over several rounds
 - **Analyst**: ranks the offers on total cost of ownership
+- **Award review swarm**: cost, supplier risk and policy specialists that hand a close award to each other
 - **Contract drafter**: assembles the contract
 - **Improver**: proposes better agent configurations from evaluation results
 - **Copilot**: a chat assistant for category managers
@@ -17,6 +18,7 @@ A multi-agent AI application that negotiates with suppliers for Voltway, a ficti
 ## AI components
 
 - **Orchestration**: LangGraph and LangChain, with parallel subgraphs, human-in-the-loop approvals and durable checkpoints
+- **Swarm**: agents that choose who goes next, measured against a single agent
 - **Tools**: MCP servers for market data and supplier intelligence
 - **RAG**: policy, playbook and contract clause search on pgvector
 - **Guardrails**: checks for leaks, unapproved commitments and prompt injection
@@ -41,4 +43,4 @@ Open http://localhost:5173 and sign in as a user from `data/users.json`, with `U
 
 ## Process
 
-Built in seven stages, plus the AWS deployment. Each stage is planned, reviewed, then built in small, tested phases. See the [spec](docs/SPEC.md), [tech stack](docs/TECH_STACK.md) and [process](docs/PROCESS.md).
+Built in seven stages, plus the award review swarm and the AWS deployment. Each stage is planned, reviewed, then built in small, tested phases. See the [spec](docs/SPEC.md), [tech stack](docs/TECH_STACK.md) and [process](docs/PROCESS.md).
