@@ -6,6 +6,8 @@ from enum import StrEnum
 class EventStatus(StrEnum):
     """Where a sourcing event stands."""
 
+    PLANNING = "planning"  # The planner's turn
+    NEEDS_DETAILS = "needs_details"  # The planner has asked the category manager something
     WAITING_FOR_RFQ_APPROVAL = "waiting_for_rfq_approval"
     NEGOTIATING = "negotiating"
 

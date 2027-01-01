@@ -1,5 +1,6 @@
 import type { Rfq } from "../api";
 import { formatCount, formatDate, formatPaymentTerms, formatSpec } from "../format";
+import { Citations } from "./Citations";
 import { Facts } from "./Facts";
 import { Items } from "./Items";
 
@@ -21,6 +22,7 @@ export function RfqCard({ rfq }: { rfq: Rfq }) {
           ["Quote in", rfq.currency],
         ]}
       />
+      <Citations citations={rfq.citations} />
     </section>
   );
 }

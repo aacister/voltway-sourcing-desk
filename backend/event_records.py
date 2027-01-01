@@ -9,8 +9,10 @@ from sqlalchemy import Connection, Select, select
 
 from backend.event_clock import EventClock, read_clock
 from backend.negotiation_records import NegotiationRecord, negotiations_of
-from backend.statuses import EventStatus
-from backend.tables import events, rfqs, users
+from backend.policy_records import Citation, cited
+from backend.question_records import Question, questions_of
+from backend.statuses import EventStatus, ThreadStatus
+from backend.tables import events, rfqs, stops, threads, users
 from backend.thread_records import Thread, threads_of
 
 
@@ -26,27 +28,30 @@ class Rfq(BaseModel):
     quote_deadline: date
     payment_terms_days: int
     currency: str
+    citations: list[Citation]
+    few_suppliers_reason: str | None
     approved_by: str | None
     approved_at: datetime | None
 
 
 class EventSummary(BaseModel):
-    """An event as the list shows it."""
+    """An event as the list shows it. It has no product or dates until it has an RFQ."""
 
     id: str
     title: str
     category: str
     status: EventStatus
+    is_stopped: bool  # The event's own work, or any of its negotiations
     manager_name: str
-    product: str
-    quantity: int
-    quote_deadline: date
-    delivery_by: date
-    budget_usd: Decimal
+    product: str | None
+    quantity: int | None
+    quote_deadline: date | None
+    delivery_by: date | None
+    budget_usd: Decimal | None
 
 
-class Event(BaseModel):
-    """An event in full, with its RFQ, its suppliers' threads and any negotiations on them."""
+class Event(BaseModel, frozen=True):
+    """An event in full, whatever step it has reached."""
 
     id: str
     title: str
@@ -56,13 +61,31 @@ class Event(BaseModel):
     request: str
     opens_on: date
     clock: EventClock
+    turn: int  # Goes up each time the agents are to work on the whole event
+    stop_reason: str | None  # Only while the agents' work on it is stopped
+    questions: list[Question]
+    budget_usd: Decimal | None
+    target_unit_price_usd: Decimal | None
+    walk_away_unit_price_usd: Decimal | None
+    floor_unit_price_usd: Decimal | None
+    rfq: Rfq | None
+    threads: list[Thread]
+    negotiations: list[NegotiationRecord]
+
+
+class PlannedEvent(Event, frozen=True):
+    """An event that has an RFQ."""
+
+    rfq: Rfq
+
+
+class ApprovedEvent(PlannedEvent, frozen=True):
+    """An event whose RFQ and prices a category manager has approved."""
+
     budget_usd: Decimal
     target_unit_price_usd: Decimal
     walk_away_unit_price_usd: Decimal
     floor_unit_price_usd: Decimal
-    rfq: Rfq
-    threads: list[Thread]
-    negotiations: list[NegotiationRecord]
 
 
 def all_events(connection: Connection) -> list[EventSummary]:
@@ -70,32 +93,58 @@ def all_events(connection: Connection) -> list[EventSummary]:
     details = (rfqs.c.product, rfqs.c.quantity, rfqs.c.quote_deadline, rfqs.c.delivery_by)
     query = (
         _events_with_manager()
-        .join(rfqs, rfqs.c.event_id == events.c.id)
+        .outerjoin(rfqs, rfqs.c.event_id == events.c.id)
         .add_columns(*details)
         .order_by(events.c.opens_on, events.c.id)
     )
-    return [EventSummary.model_validate(row) for row in connection.execute(query).mappings()]
+    needs_manager = threads.c.status == ThreadStatus.NEEDS_MANAGER
+    stopped = set(connection.execute(select(threads.c.event_id).where(needs_manager)).scalars())
+    return [
+        EventSummary.model_validate(
+            {**row, "is_stopped": row["is_stopped"] or row["id"] in stopped}
+        )
+        for row in connection.execute(query).mappings()
+    ]
 
 
-def find_event(connection: Connection, event_id: str) -> Event | None:
-    """Return an event with its RFQ and threads, or None."""
+def find_event[E: Event](connection: Connection, event_id: str, kind: type[E]) -> E | None:
+    """Return an event, which must have reached the kind asked for, or None."""
     query = _events_with_manager().where(events.c.id == event_id)
     row = connection.execute(query).mappings().one_or_none()
     if row is None:
         return None
     parts = {
-        "rfq": find_rfq(connection, event_id),
+        "rfq": _rfq_of(connection, event_id),
+        "questions": questions_of(connection, event_id),
+        "stop_reason": _last_stop(connection, event_id) if row["is_stopped"] else None,
         "clock": read_clock(connection, event_id),
         "threads": threads_of(connection, event_id),
         "negotiations": negotiations_of(connection, event_id),
     }
-    return Event.model_validate({**row, **parts})
+    return kind.model_validate({**row, **parts})
 
 
 def find_rfq(connection: Connection, event_id: str) -> Rfq:
-    """Return an event's RFQ."""
+    """Return the RFQ of an event that has one."""
+    rfq = _rfq_of(connection, event_id)
+    assert rfq
+    return rfq
+
+
+def _rfq_of(connection: Connection, event_id: str) -> Rfq | None:
+    """Return an event's RFQ, or None before it is planned."""
     query = select(rfqs).where(rfqs.c.event_id == event_id)
-    return Rfq.model_validate(connection.execute(query).mappings().one())
+    row = connection.execute(query).mappings().one_or_none()
+    if row is None:
+        return None
+    return Rfq.model_validate({**row, "citations": cited(connection, row["citations"])})
+
+
+def _last_stop(connection: Connection, event_id: str) -> str:
+    """Return why the agents' work on the whole event last stopped."""
+    on_event = (stops.c.event_id == event_id, stops.c.thread_id.is_(None))
+    query = select(stops.c.reason).where(*on_event).order_by(stops.c.id.desc()).limit(1)
+    return connection.execute(query).scalar_one()
 
 
 def _events_with_manager() -> Select[Any]:

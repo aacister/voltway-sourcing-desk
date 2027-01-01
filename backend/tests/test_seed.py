@@ -22,6 +22,8 @@ COUNTS = {
     "threads": 0,
     "messages": 0,
     "moves": 0,
+    "questions": 0,
+    "submissions": 0,
     "model_calls": 0,
     "stops": 0,
 }

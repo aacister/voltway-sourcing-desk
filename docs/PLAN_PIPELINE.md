@@ -68,7 +68,7 @@ The RFQs go out in the same transaction that records the shortlist, so a supplie
 - The clock runs fast only while a reply is on its way **and** no negotiator on the event has a turn to take. Today one supplier's wait could use up another's days.
 - It doesn't run fast while a message of ours is still being delivered either, because the time its answer is due isn't known yet. In a test, 20 seconds of that used up nine simulated days.
 - A negotiation that stopped for the manager doesn't slow the clock, since it isn't thinking.
-- A new event opens today, by the real date. Its clock stands still until its RFQ is approved, like the test events'.
+- A new event opens today, by the real date in UTC. Its clock stands still until its RFQ is approved, like the test events'.
 
 ## Total cost of ownership
 
@@ -109,15 +109,19 @@ These become tests, with one for each delivery term and one for goods from the U
 | `event_input.py` (new) | What the planner, scout and analyst may each know. Like `negotiation_input.py`, the one place that decides it |
 | `comparisons.py` (new) | Works out and ranks the final offers' total costs, and records the recommendation |
 | `awards.py` (new) | Router for people: approve an award, or end an event |
+| `drafts.py` (new) | Takes the planner's RFQ or question, if it breaks no rule |
+| `submissions.py` (new) | Records each piece of work the agents submit on an event, and acts on it once |
+| `question_records.py`, `model_calls.py` (new) | Reading the planner's questions, and recording what each role's calls cost |
+| `agent_event_api.py` (new) | The agents' operations on a whole event: `get_event_work`, `submit_rfq`, `submit_shortlist` and `submit_recommendation` |
 | `turns.py` | Also finds the events that are the agents' turn |
 | `negotiations.py` | Starts each negotiation as its quote arrives. **Leave out** joins **Try again** |
-| `agent_api.py`, `agent_service.py` | Gain the event's operations: `get_event_work`, `submit_rfq`, `submit_shortlist`, `submit_recommendation`, and `resume_event` |
+| `agent_service.py` | Gains `resume_event` |
 
 `offers.py` counts the transit days in the delivery rule, and the negotiator is told the latest lead time it may agree to.
 
 **The tables**
 
-- New: `products`, `sections`, `duty_rates` and `freight_rates`, loaded by `npm run seed`; `questions`, `shortlist_entries`, `cost_breakdowns`, `recommendations` and `awards`
+- New: `products`, `sections`, `duty_rates` and `freight_rates`, loaded by `npm run seed`; `questions`, `submissions`, `shortlist_entries`, `cost_breakdowns`, `recommendations` and `awards`
 - `events`: the run id, how it ended and why. Statuses as in the diagram above, with `needs_details` while the planner waits for an answer
 - `threads`: a `left_out` status with its reason. The index that allowed one running negotiation goes
 - `stops` and `model_calls` belong to an event, and to a thread only for a negotiation. `model_calls` also records the role
@@ -131,7 +135,8 @@ These become tests, with one for each delivery term and one for goods from the U
 | `planner.py`, `scout.py`, `analyst.py` (new) | Each role's instructions, as goals, and its Structured Output |
 | `asking.py` (new) | Asks a model for a Structured Output and says what it cost. Moved out of `negotiator.py`, now that four roles need it |
 | `models.py` | The model and effort for each role |
-| `work.py` | Carries on an event as well as a negotiation |
+| `event_work.py` (new) | Carries on an event, as `work.py` does a negotiation |
+| `one_at_a_time.py` (new) | Keeps two requests for the same work from doing it at once |
 
 The planner, scout and analyst use `meta/muse-ember-1.1`, as `docs/TECH_STACK.md` says, and the negotiators `openai/gpt-6-luna`.
 
@@ -183,15 +188,15 @@ The new reference data, `tco.py`, shipping time, the clock rule, and negotiation
 
 The sourcing graph, the planner, the suggested prices, and the pages to start an event and approve its RFQ.
 
-- [ ] With a stub model, a typed request becomes an RFQ waiting for approval, with the sections it cites
-- [ ] A request with no quantity gets a question. Answering it brings the RFQ
-- [ ] A draft with an unknown product, a missing certification, too short a deadline or a made-up section goes back to the planner. The third failure stops the event, and **Try again** works
-- [ ] The suggested prices match a hand calculation for one product, and the planner is never given a price
-- [ ] Only the category's manager can start and approve. The RFQ sent is exactly the one approved
-- [ ] Approval asks for a reason when fewer than 3 suppliers qualify, and is refused when none do
-- [ ] Stopping the work at each point of the step and starting it again asks, records and submits once
-- [ ] Checked in the browser in light and dark mode and at phone width
-- [ ] `npm run check` passes
+- [x] With a stub model, a typed request becomes an RFQ waiting for approval, with the sections it cites
+- [x] A request with no quantity gets a question. Answering it brings the RFQ
+- [x] A draft with an unknown product, a missing certification, too short a deadline or a made-up section goes back to the planner. The third failure stops the event, and **Try again** works
+- [x] The suggested prices match a hand calculation for one product, and the planner is never given a price
+- [x] Only the category's manager can start and approve. The RFQ sent is exactly the one approved
+- [x] Approval asks for a reason when fewer than 3 suppliers qualify, and is refused when none do
+- [x] Stopping the work at each point of the step and starting it again asks, records and submits once. The exception is dying in the moment between the model's answer and saving it, which asks again
+- [x] Checked in the browser in light and dark mode and at phone width
+- [x] `npm run check` passes
 
 ### Phase 3: the shortlist and side-by-side negotiations
 

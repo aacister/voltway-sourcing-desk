@@ -1,13 +1,14 @@
 """Tests of approving an RFQ and sending it to suppliers."""
 
 import json
+from typing import Any
 
 import pytest
 from fastapi.testclient import TestClient
 from sqlalchemy import Engine, update
 
 from backend.tables import suppliers
-from backend.tests.approvals import THREE_CELL_SUPPLIERS, approve, event
+from backend.tests.approvals import THREE_CELL_SUPPLIERS, approve, candidates, event
 from backend.tests.apps import AppStandIn
 from backend.tests.sign_in import HELEN, TOMAS, signed_in
 
@@ -37,11 +38,9 @@ def test_no_supplier_of_a_test_event_is_too_far_away(client: TestClient) -> None
     found = client.get("/api/events", headers=signed_in()).json()
     assert len(found) == 6
     for listed in found:
-        path = f"/api/events/{listed['id']}/candidates"
-        candidates = client.get(path, headers=signed_in()).json()
-        qualify = [c for c in candidates if not c["refusals"]]
-        assert len(qualify) >= 3, listed["id"]
-        assert "days to deliver" not in str(candidates)
+        found_for_it = candidates(client, listed["id"])
+        assert len([c for c in found_for_it if not c["refusals"]]) >= 3, listed["id"]
+        assert "days to deliver" not in str(found_for_it)
 
 
 def test_a_supplier_must_have_time_to_make_and_ship_the_goods(
@@ -52,8 +51,7 @@ def test_a_supplier_must_have_time_to_make_and_ship_the_goods(
         with seeded.begin() as connection:
             kestrel = update(suppliers).where(suppliers.c.id == "kestrel-cells")
             connection.execute(kestrel.values(lead_time_days=lead_time))
-        found = client.get("/api/events/evt-001/candidates", headers=signed_in()).json()
-        candidate = next(c for c in found if c["supplier"]["id"] == "kestrel-cells")
+        candidate = next(c for c in candidates(client) if c["supplier"]["id"] == "kestrel-cells")
         assert len(candidate["refusals"]) == refusals
     refused = approve(client, THREE_CELL_SUPPLIERS)
     assert refused.status_code == 422
@@ -161,3 +159,53 @@ def test_an_rfq_is_approved_once(client: TestClient, sim: AppStandIn) -> None:
     again = approve(client, [*THREE_CELL_SUPPLIERS, "solenne-cellules"])
     assert again.status_code == 409
     assert len(event(client)["threads"]) == len(sim.received) == 3
+
+
+def test_too_few_suppliers_need_a_reason_and_none_is_refused(
+    client: TestClient, sim: AppStandIn, seeded: Engine
+) -> None:
+    """Only Solenne and Redwater accept an order of 5,000 cells."""
+    both = ["solenne-cellules", "redwater-power"]
+    why = {"risk_reason": "A second source", "quantity": 5000}
+    refused = approve(client, both, **why)
+    assert refused.status_code == 422
+    assert "only 2 qualify needs a reason (POL-3.1)" in refused.json()["detail"]
+    one = approve(client, both[:1], few_suppliers_reason="Urgent", **why)
+    assert one.status_code == 422
+    assert approve(client, both, few_suppliers_reason="Urgent", **why).status_code == 204
+    assert event(client)["rfq"]["few_suppliers_reason"] == "Urgent"
+    assert len(sim.received) == 2
+
+    nobody = approve(client, FRAMES, "evt-003", TOMAS, few_suppliers_reason="Urgent", quantity=1)
+    assert "No supplier qualifies" in nobody.json()["detail"]
+
+
+@pytest.mark.parametrize(
+    "changes",
+    [
+        {"floor_unit_price_usd": "0"},
+        {"floor_unit_price_usd": "2.61"},
+        {"target_unit_price_usd": "2.96"},
+        {"budget_usd": "0"},
+        {"quantity": 0},
+        {"required_certifications": []},
+        {"payment_terms_days": 15},
+        {"delivery_by": "2027-01-25"},
+    ],
+)
+def test_a_correction_that_breaks_a_rule_is_refused(
+    client: TestClient, sim: AppStandIn, changes: dict[str, Any]
+) -> None:
+    refused = approve(client, THREE_CELL_SUPPLIERS, **changes)
+    assert refused.status_code == 422
+    assert "POL-" in refused.json()["detail"]
+    assert sim.received == []
+
+
+def test_a_reason_that_did_not_apply_is_not_recorded(client: TestClient, sim: AppStandIn) -> None:
+    approve(client, THREE_CELL_SUPPLIERS, few_suppliers_reason="An old list")
+    assert event(client)["rfq"]["few_suppliers_reason"] is None
+
+
+def test_candidates_are_listed_before_any_certification_is_named(client: TestClient) -> None:
+    assert len(candidates(client, required_certifications=[])) == 5

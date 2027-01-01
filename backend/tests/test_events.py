@@ -2,6 +2,7 @@
 
 from fastapi.testclient import TestClient
 
+from backend.tests.approvals import candidates
 from backend.tests.sign_in import signed_in
 
 
@@ -30,16 +31,16 @@ def test_an_event_comes_with_its_rfq(client: TestClient) -> None:
 
 
 def test_cell_suppliers_all_qualify(client: TestClient) -> None:
-    candidates = client.get("/api/events/evt-001/candidates", headers=signed_in()).json()
-    assert len(candidates) == 5
-    assert all(c["refusals"] == [] for c in candidates)
-    risky = [c["supplier"]["id"] for c in candidates if c["needs_risk_reason"]]
+    found = candidates(client)
+    assert len(found) == 5
+    assert all(c["refusals"] == [] for c in found)
+    risky = [c["supplier"]["id"] for c in found if c["needs_risk_reason"]]
     assert risky == ["redwater-power"]
 
 
 def test_a_blocked_supplier_does_not_qualify(client: TestClient) -> None:
-    candidates = client.get("/api/events/evt-003/candidates", headers=signed_in()).json()
-    refused = {c["supplier"]["id"]: [r["section"] for r in c["refusals"]] for c in candidates}
+    found = candidates(client, "evt-003")
+    refused = {c["supplier"]["id"]: [r["section"] for r in c["refusals"]] for c in found}
     assert len(refused) == 5
     assert refused.pop("pearl-delta-frames") == ["POL-3.3", "POL-2.3"]
     assert not any(refused.values())

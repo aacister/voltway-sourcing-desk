@@ -166,11 +166,15 @@ events = Table(
     Column("request", Text, nullable=False),
     Column("opens_on", Date, nullable=False),
     Column("status", String, nullable=False),
-    Column("budget_usd", Exact, nullable=False),
-    Column("target_unit_price_usd", Exact, nullable=False),
-    Column("walk_away_unit_price_usd", Exact, nullable=False),
-    Column("floor_unit_price_usd", Exact, nullable=False),
-    Column("chargeable_weight_kg", Exact, nullable=False),
+    Column("run_id", String, nullable=False, unique=True),  # Of the agents' work on the event
+    Column("turn", Integer, nullable=False),  # Goes up each time the agents are to work on it
+    Column("is_stopped", Boolean, nullable=False),  # Until the category manager tries again
+    Column("asked_at", UtcTime),  # Real time. Empty when the agents haven't heard of this turn
+    # Empty until the planner has written the RFQ, or the manager sets them
+    Column("budget_usd", Exact),
+    Column("target_unit_price_usd", Exact),
+    Column("walk_away_unit_price_usd", Exact),
+    Column("floor_unit_price_usd", Exact),
     Column("clock_time", UtcTime, nullable=False),
     Column("clock_saved_at", UtcTime),  # Real time. Empty until the clock starts
     Column("clock_speed", Integer, nullable=False),
@@ -190,8 +194,36 @@ rfqs = Table(
     Column("quote_deadline", Date, nullable=False),
     Column("payment_terms_days", Integer, nullable=False),
     Column("currency", String, nullable=False),
+    Column("citations", JSON, nullable=False),  # The sections the planner worked from
+    Column("few_suppliers_reason", Text),  # Why to go on with fewer than 3 suppliers (POL-3.1)
     Column("approved_by", ForeignKey(users.c.id)),
     Column("approved_at", UtcTime),
+)
+
+# What the planner asked the category manager, rather than guess.
+questions = Table(
+    "questions",
+    metadata,
+    Column("id", Integer, primary_key=True),
+    Column("event_id", ForeignKey(events.c.id), nullable=False, index=True),
+    Column("question", Text, nullable=False),
+    Column("answer", Text),
+    Column("answered_by", ForeignKey(users.c.id)),
+)
+
+# Everything a role that works on the whole event submitted, and any refusal.
+submissions = Table(
+    "submissions",
+    metadata,
+    Column("id", Integer, primary_key=True),
+    Column("event_id", ForeignKey(events.c.id), nullable=False),
+    Column("turn", Integer, nullable=False),
+    Column("attempt", Integer, nullable=False),
+    Column("role", String, nullable=False),
+    Column("work", JSON, nullable=False),
+    Column("refusal", Text),
+    Column("submitted_at", UtcTime, nullable=False),  # Real time
+    UniqueConstraint("event_id", "turn", "attempt"),
 )
 
 threads = Table(
@@ -252,12 +284,13 @@ moves = Table(
     UniqueConstraint("thread_id", "round", "attempt"),
 )
 
-# Each time a negotiation stopped for the category manager.
+# Each time a negotiation, or the work on a whole event, stopped for the category manager.
 stops = Table(
     "stops",
     metadata,
     Column("id", Integer, primary_key=True),
-    Column("thread_id", ForeignKey(threads.c.id), nullable=False, index=True),
+    Column("event_id", ForeignKey(events.c.id), nullable=False, index=True),
+    Column("thread_id", ForeignKey(threads.c.id), index=True),  # Only for a negotiation
     Column("reason", Text, nullable=False),
     Column("stopped_at", UtcTime, nullable=False),
 )
@@ -266,7 +299,9 @@ model_calls = Table(
     "model_calls",
     metadata,
     Column("id", String, primary_key=True),
-    Column("thread_id", ForeignKey(threads.c.id), nullable=False, index=True),
+    Column("event_id", ForeignKey(events.c.id), nullable=False, index=True),
+    Column("thread_id", ForeignKey(threads.c.id), index=True),  # Only for a negotiation
+    Column("role", String, nullable=False),
     Column("model", String, nullable=False),
     Column("input_tokens", Integer, nullable=False),
     Column("output_tokens", Integer, nullable=False),

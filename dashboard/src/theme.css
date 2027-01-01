@@ -342,13 +342,37 @@ label {
   font-weight: 600;
 }
 
-input {
+input,
+select,
+textarea {
   padding: 8px 10px;
   border: 1px solid var(--quiet);
   border-radius: 6px;
   background: var(--page);
   color: var(--ink);
   font: 14px var(--sans);
+}
+
+input,
+textarea {
+  width: 100%;
+}
+
+textarea {
+  resize: vertical;
+}
+
+.fields {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(190px, 100%), 1fr));
+  align-items: end;
+  gap: 8px 10px;
+}
+
+input[type="number"],
+input[type="date"] {
+  font-family: var(--mono);
+  text-align: right;
 }
 
 input[type="checkbox"] {

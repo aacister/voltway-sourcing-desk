@@ -10,7 +10,7 @@ from sqlalchemy import Connection, Engine
 
 from backend.auth import InvalidSignIn, signed_in_email
 from backend.database import MAX_CONNECTIONS, create_database, database_url
-from backend.event_records import Event, find_event
+from backend.event_records import Event, PlannedEvent, find_event
 from backend.users import User, find_user
 
 
@@ -74,10 +74,22 @@ def require_manager(user: User, category: str) -> None:
 
 def get_requested_event(event_id: str, database: Database) -> Event:
     """Return the event named in the request's path."""
-    event = find_event(database, event_id)
+    event = find_event(database, event_id, Event)
     if event is None:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "There is no such event.")
     return event
 
 
 RequestedEvent = Annotated[Event, Depends(get_requested_event, scope="function")]
+
+
+def get_requested_planned_event(event: RequestedEvent) -> PlannedEvent:
+    """Return the event named in the request's path, once it has an RFQ."""
+    if event.rfq is None:
+        raise HTTPException(status.HTTP_409_CONFLICT, "This event has no RFQ yet.")
+    return PlannedEvent.model_validate(dict(event))
+
+
+RequestedPlannedEvent = Annotated[
+    PlannedEvent, Depends(get_requested_planned_event, scope="function")
+]

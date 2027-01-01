@@ -16,6 +16,8 @@ import { type Color, Mark } from "./Mark";
 type Appearance = [LucideIcon, Color, string];
 
 const LOOKS: Record<EventStatus | SupplierStatus, Appearance> = {
+  planning: [Bot, "cerulean", "Planning"],
+  needs_details: [CircleAlert, "raspberry", "Needs an answer"],
   waiting_for_rfq_approval: [Hourglass, "marigold", "Waiting for RFQ approval"],
   negotiating: [MessagesSquare, "green", "Negotiating"],
   active: [CircleCheck, "green", "Active"],
@@ -32,6 +34,11 @@ const THREAD_LOOKS: Record<ThreadStatus, Appearance> = {
 /** Shows where an event or a supplier stands. */
 export function Status({ status }: { status: EventStatus | SupplierStatus }) {
   return <Look look={LOOKS[status]} />;
+}
+
+/** Shows where an event stands, and whether it has stopped for its category manager. */
+export function EventState({ status, isStopped }: { status: EventStatus; isStopped: boolean }) {
+  return <Look look={isStopped ? THREAD_LOOKS.needs_manager : LOOKS[status]} />;
 }
 
 /** Shows where the conversation with a supplier stands. */

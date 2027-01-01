@@ -1,22 +1,22 @@
-"""The operations that only Voltway's agents may call."""
+"""The operations on one negotiation that only Voltway's agents may call."""
 
-from decimal import Decimal
 from typing import Annotated, NamedTuple
 
 from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Response, status
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel
-from sqlalchemy import insert, select
+from sqlalchemy import select
 
 from backend import moves
 from backend.api_key import NEEDS_AGENT_KEY
 from backend.delivery import deliver_all
 from backend.dependencies import AppEngine, Database
 from backend.event_lock import lock_event
-from backend.event_records import Event, find_event
+from backend.event_records import ApprovedEvent, find_event
 from backend.market_rates import find_transit_days
+from backend.model_calls import ModelCall, Role, record_call
 from backend.negotiation_input import NegotiationInput, negotiation_input
-from backend.tables import model_calls, threads
+from backend.tables import threads
 from backend.thread_records import Thread
 
 router = APIRouter(prefix="/agent/negotiations/{negotiation_id}", dependencies=[NEEDS_AGENT_KEY])
@@ -25,7 +25,7 @@ router = APIRouter(prefix="/agent/negotiations/{negotiation_id}", dependencies=[
 class Negotiation(NamedTuple):
     """The event and thread that a negotiator works on."""
 
-    event: Event
+    event: ApprovedEvent
     thread: Thread
 
 
@@ -36,16 +36,6 @@ class Stop(BaseModel):
     reason: str
 
 
-class ModelCall(BaseModel):
-    """What one call to a model used."""
-
-    id: str
-    model: str
-    input_tokens: int
-    output_tokens: int
-    cost_usd: Decimal
-
-
 def get_requested_negotiation(negotiation_id: str, database: Database) -> Negotiation:
     """Return the negotiation in the request's path, held until the request is done."""
     query = select(threads.c.id, threads.c.event_id)
@@ -53,7 +43,7 @@ def get_requested_negotiation(negotiation_id: str, database: Database) -> Negoti
     if found is None:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "There is no such negotiation.")
     lock_event(database, found.event_id)
-    event = find_event(database, found.event_id)
+    event = find_event(database, found.event_id, ApprovedEvent)
     assert event  # The thread's foreign key says so
     return Negotiation(event, next(t for t in event.threads if t.id == found.id))
 
@@ -106,7 +96,5 @@ def record_model_call(
     call: ModelCall, negotiation: RequestedNegotiation, database: Database
 ) -> None:
     """Record what a model call used, once."""
-    recorded = select(model_calls.c.id).where(model_calls.c.id == call.id)
-    if database.execute(recorded).first() is None:
-        thread_id = negotiation.thread.id
-        database.execute(insert(model_calls).values(thread_id=thread_id, **call.model_dump()))
+    thread = negotiation.thread
+    record_call(database, call, Role.NEGOTIATOR, negotiation.event.id, thread.id)

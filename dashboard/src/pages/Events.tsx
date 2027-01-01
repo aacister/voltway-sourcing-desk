@@ -1,30 +1,34 @@
-import { Link } from "react-router";
+import { Link, useOutletContext } from "react-router";
 
-import { type EventSummary, listEvents } from "../api";
+import { type EventSummary, listEvents, type User } from "../api";
 import { Loading } from "../components/Loading";
-import { Status } from "../components/Status";
+import { StartEvent } from "../components/StartEvent";
+import { EventState } from "../components/Status";
 import { type Column, Table } from "../components/Table";
 import { formatCount, formatDate, formatName, formatUsd } from "../format";
 import { useLoad } from "../useLoad";
 
 const COLUMNS: Column<EventSummary>[] = [
   { heading: "Event", cell: (e) => <Link to={`/events/${e.id}`}>{e.title}</Link> },
-  { heading: "Status", cell: (e) => <Status status={e.status} /> },
+  { heading: "Status", cell: (e) => <EventState status={e.status} isStopped={e.is_stopped} /> },
   { heading: "Category", cell: (e) => formatName(e.category) },
-  { heading: "Product", cell: (e) => <code>{e.product}</code> },
-  { heading: "Quantity", numeric: true, cell: (e) => formatCount(e.quantity) },
-  { heading: "Budget", numeric: true, cell: (e) => formatUsd(e.budget_usd) },
-  { heading: "Quotes due", numeric: true, cell: (e) => formatDate(e.quote_deadline) },
-  { heading: "Deliver by", numeric: true, cell: (e) => formatDate(e.delivery_by) },
+  { heading: "Product", cell: (e) => known(e.product, (code) => <code>{code}</code>) },
+  { heading: "Quantity", numeric: true, cell: (e) => known(e.quantity, formatCount) },
+  { heading: "Budget", numeric: true, cell: (e) => known(e.budget_usd, formatUsd) },
+  { heading: "Quotes due", numeric: true, cell: (e) => known(e.quote_deadline, formatDate) },
+  { heading: "Deliver by", numeric: true, cell: (e) => known(e.delivery_by, formatDate) },
   { heading: "Manager", cell: (e) => e.manager_name },
 ];
 
-/** Every sourcing event, with where each stands. */
+/** Every sourcing event, with where each stands, and a way for a manager to start another. */
 export function Events() {
+  const user = useOutletContext<User | undefined>();
+  const { reload, ...loaded } = useLoad(listEvents, "", isPlanning);
   return (
     <main>
       <h1>Events</h1>
-      <Loading loaded={useLoad(listEvents)}>
+      {user?.role === "category_manager" && <StartEvent user={user} reload={reload} />}
+      <Loading loaded={loaded}>
         {(events) => (
           <section className="panel">
             <Table label="Events" columns={COLUMNS} rows={events} rowKey={(e) => e.id} />
@@ -33,4 +37,14 @@ export function Events() {
       </Loading>
     </main>
   );
+}
+
+/** Shows a value, or a dash until the event has an RFQ. */
+function known<T>(value: T | null, show: (value: T) => React.ReactNode) {
+  return value === null ? "-" : show(value);
+}
+
+/** Whether the planner is at work on any event. */
+function isPlanning(events: EventSummary[]): boolean {
+  return events.some((event) => event.status === "planning" && !event.is_stopped);
 }

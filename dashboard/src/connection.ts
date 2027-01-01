@@ -10,6 +10,11 @@ export async function get<T>(path: string): Promise<T> {
   return (await (await send(path, {})).json()) as T;
 }
 
+/** Asks the backend to make something, and returns its answer. */
+export async function create<T>(path: string, body: object): Promise<T> {
+  return (await (await send(path, { method: "POST", body: JSON.stringify(body) })).json()) as T;
+}
+
 /** Asks the backend to do something. */
 export async function post(path: string, body?: object): Promise<void> {
   await send(path, { method: "POST", body: body && JSON.stringify(body) });

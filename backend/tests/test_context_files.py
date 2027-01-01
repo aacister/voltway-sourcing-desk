@@ -1,8 +1,12 @@
 """Tests of reading the policy and the spec library."""
 
+import json
+from decimal import Decimal
+
 from sqlalchemy import Engine, select
 
-from backend.tables import events, products, rfqs, sections
+from backend.seed import DATA
+from backend.tables import products, sections
 
 
 def test_every_section_is_loaded_whole(seeded: Engine) -> None:
@@ -31,13 +35,10 @@ def test_a_product_has_what_an_rfq_needs(seeded: Engine) -> None:
 
 
 def test_the_products_agree_with_the_events(seeded: Engine) -> None:
-    query = (
-        select(events.c.category, events.c.chargeable_weight_kg, products)
-        .join(rfqs, rfqs.c.event_id == events.c.id)
-        .join(products, products.c.code == rfqs.c.product)
-    )
+    planned = json.loads((DATA / "events.json").read_text(encoding="utf-8"))
     with seeded.connect() as connection:
-        rows = connection.execute(query).all()
-    assert len(rows) == 6
-    assert all(row.category == row.category_1 for row in rows)
-    assert all(row.chargeable_weight_kg == row.chargeable_weight_kg_1 for row in rows)
+        known = {row["code"]: row for row in connection.execute(select(products)).mappings()}
+    for event in planned:
+        product = known[event["product"]]
+        assert product["category"] == event["category"]
+        assert product["chargeable_weight_kg"] == Decimal(event["chargeable_weight_kg"])

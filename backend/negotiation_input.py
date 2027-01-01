@@ -5,7 +5,7 @@ from decimal import Decimal
 
 from pydantic import BaseModel
 
-from backend.event_records import Event
+from backend.event_records import ApprovedEvent
 from backend.offers import (
     INCOTERMS,
     LAST_ROUND,
@@ -61,7 +61,7 @@ class NegotiationInput(BaseModel):
     messages: list[Said]
 
 
-def negotiation_input(event: Event, thread: Thread, transit_days: int) -> NegotiationInput:
+def negotiation_input(event: ApprovedEvent, thread: Thread, transit_days: int) -> NegotiationInput:
     """Return what the negotiator on one thread may know."""
     today = event.clock.time.date()
     return NegotiationInput(

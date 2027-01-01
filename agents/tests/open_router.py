@@ -1,7 +1,9 @@
 """A stand-in for OpenRouter, at the network's edge."""
 
 import json
+import re
 from collections.abc import Callable
+from datetime import date, timedelta
 from decimal import Decimal
 from itertools import count
 from typing import Any
@@ -80,3 +82,42 @@ def steady_buyer(document: dict[str, Any], final_from: int = 4) -> dict[str, Any
         return decision("walk_away")
     price = limit * (Decimal("0.80") + Decimal("0.02") * known["round"])
     return counteroffer(str(price.quantize(Decimal("0.01"))))
+
+
+def careful_planner(document: dict[str, Any]) -> dict[str, Any]:
+    """Play a planner that asks how many when nobody has said, and drafts an RFQ once it knows."""
+    known = document["planning"]
+    said = " ".join([known["request"], *(a["answer"] for a in known["answers"])])
+    how_many = re.search(r"\b\d{1,3}(,\d{3})+\b", said)
+    if how_many is None:
+        return question("How many do you need?")
+    return draft(known, quantity=int(how_many[0].replace(",", "")))
+
+
+def question(text: str) -> dict[str, Any]:
+    """Return a question as the model writes it."""
+    return {"plan": {"kind": "question", "question": text}}
+
+
+def draft(known: dict[str, Any], **changes: Any) -> dict[str, Any]:
+    """Return an RFQ as the model writes it, for 21700 cells and within every rule."""
+    today = date.fromisoformat(known["today"])
+    rfq = {
+        "kind": "draft",
+        "title": "21700 cells",
+        "product": "cell-21700",
+        "specs": [{"name": "Capacity", "value": "5,000 mAh"}],
+        "quantity": 20000,
+        "required_certifications": ["UN 38.3"],
+        "ship_to": known["usual_delivery_place"],
+        "delivery_by": str(today + timedelta(days=150)),
+        "quote_deadline": str(today + timedelta(days=known["min_days_to_quote"])),
+        "payment_terms_days": 45,
+        "citations": ["SPEC-01", "POL-2.3"],
+    }
+    return {"plan": rfq | changes}
+
+
+def steady_team(document: dict[str, Any]) -> dict[str, Any]:
+    """Play every role, each told apart by the document it is given."""
+    return careful_planner(document) if "planning" in document else steady_buyer(document)

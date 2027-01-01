@@ -17,6 +17,8 @@ const EVENT: api.SourcingEvent = {
   request: "2,500 hub motors, please.",
   opens_on: "2027-01-18",
   clock: { time: "2027-01-18T09:00:00Z", speed: 40320 },
+  stop_reason: null,
+  questions: [],
   budget_usd: "295000.00",
   target_unit_price_usd: "95.00",
   walk_away_unit_price_usd: "112.00",
@@ -31,9 +33,23 @@ const EVENT: api.SourcingEvent = {
     quote_deadline: "2027-02-01",
     payment_terms_days: 45,
     currency: "USD",
+    citations: [{ id: "SPEC-03", title: "Hub motor" }],
   },
   threads: [],
   negotiations: [],
+};
+const SUMMARY: api.EventSummary = {
+  id: "evt-1",
+  title: "Hub motors",
+  category: "motors",
+  status: "waiting_for_rfq_approval",
+  is_stopped: false,
+  manager_name: "Tomas Rivera",
+  product: "hub-motor-250w",
+  quantity: 2500,
+  quote_deadline: "2027-02-01",
+  delivery_by: "2027-05-14",
+  budget_usd: "295000.00",
 };
 const SUPPLIER: api.Supplier = {
   id: "ardent-motors",
@@ -195,7 +211,7 @@ function open(path: string, signedIn = true) {
 
 beforeEach(() => {
   vi.mocked(api.getMe).mockResolvedValue(TOMAS);
-  vi.mocked(api.listEvents).mockResolvedValue([{ ...EVENT, ...EVENT.rfq }]);
+  vi.mocked(api.listEvents).mockResolvedValue([SUMMARY]);
   vi.mocked(api.getEvent).mockResolvedValue(EVENT);
   vi.mocked(api.listCandidates).mockResolvedValue(CANDIDATES);
   vi.mocked(api.listSuppliers).mockResolvedValue([SUPPLIER]);
@@ -222,6 +238,7 @@ it("opens on the events, with where each stands", async () => {
 });
 
 it("shows an event's RFQ apart from Voltway's own limits", async () => {
+  vi.mocked(api.getMe).mockResolvedValue({ ...TOMAS, categories: [] });
   open("/events/evt-1");
   const rfq = await screen.findByRole("region", { name: "Request for quotation" });
   const limits = screen.getByRole("region", { name: "Limits" });
@@ -230,6 +247,7 @@ it("shows an event's RFQ apart from Voltway's own limits", async () => {
   expect(within(rfq).queryByText("$112.00")).toBeNull();
   expect(within(limits).getByText("$112.00")).toBeTruthy();
   expect(within(limits).getByText(/Confidential/)).toBeTruthy();
+  expect(within(rfq).getByText("SPEC-03")).toBeTruthy();
 });
 
 it("marks a blocked supplier in the list", async () => {
@@ -285,7 +303,8 @@ it("sends the RFQ only to 3 to 5 suppliers, with a reason for a risky one", asyn
   vi.mocked(api.getEvent).mockResolvedValue(WAITING);
   fireEvent.click(sendButton());
   expect(await screen.findByRole("region", { name: "Ardent" })).toBeTruthy();
-  expect(api.approveRfq).toHaveBeenCalledExactlyOnceWith("evt-1", [
+  expect(api.approveRfq).toHaveBeenCalledOnce();
+  expect(vi.mocked(api.approveRfq).mock.calls[0]?.[1].invitations).toEqual([
     { supplier_id: "ardent", risk_reason: null },
     { supplier_id: "balaton", risk_reason: null },
     { supplier_id: "risky", risk_reason: "Only source" },

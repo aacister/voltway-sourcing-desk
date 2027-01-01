@@ -6,7 +6,7 @@ from fastapi.testclient import TestClient
 from langchain_core.runnables import RunnableConfig
 from sqlalchemy import Engine, select, update
 
-from agents import work
+from agents import checkpoints, event_work, work
 from agents.tests.open_router import OpenRouterStandIn
 from backend.heartbeat import beat
 from backend.tables import model_calls, suppliers, threads
@@ -51,7 +51,14 @@ class Desk:
         self.thread_id = 0
         self.only_supplier_id: str | None = None  # None lets every supplier answer
         apps.sim.on_receipt = self.supplier_answers
-        apps.agents.on_receipt = lambda asked: work.carry_on(asked["negotiation_id"])
+        apps.agents.on_receipt = self.agents_work
+
+    def agents_work(self, asked: dict[str, Any]) -> None:
+        """Take the turn that the backend asks for, as the agents' app does."""
+        if asked["operation"] == "resume_event":
+            event_work.carry_on_event(asked["run_id"])
+        else:
+            work.carry_on(asked["negotiation_id"])
 
     def supplier_answers(self, message: dict[str, Any]) -> None:
         """Answer a message as the scripted Supplier Sim does, unless its supplier is silent."""
@@ -142,6 +149,8 @@ def saved_state(negotiation_id: str) -> str:
 def restart() -> None:
     """Give the agents a new graph, which knows only what was saved."""
     work.get_graph.cache_clear()
+    event_work.get_graph.cache_clear()
+    checkpoints._open.cache_clear()
 
 
 def rounds(thread: dict[str, Any]) -> list[tuple[int, str]]:

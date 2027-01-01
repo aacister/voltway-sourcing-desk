@@ -1,8 +1,8 @@
 /** The backend's operations, one function for each. */
-import { get, post } from "./connection";
+import { create, get, post } from "./connection";
 import type { Amount } from "./format";
 
-export type EventStatus = "waiting_for_rfq_approval" | "negotiating";
+export type EventStatus = "planning" | "needs_details" | "waiting_for_rfq_approval" | "negotiating";
 export type ThreadStatus =
   "waiting_for_supplier" | "negotiating" | "final_offer" | "walk_away" | "needs_manager";
 /** How many times faster than real time an event waits for its suppliers. */
@@ -23,16 +23,18 @@ export interface EventSummary {
   title: string;
   category: string;
   status: EventStatus;
+  /** Whether the agents' work has stopped, on the event or on one of its negotiations. */
+  is_stopped: boolean;
   manager_name: string;
-  product: string;
-  quantity: number;
-  quote_deadline: string;
-  delivery_by: string;
-  budget_usd: Amount;
+  product: string | null;
+  quantity: number | null;
+  quote_deadline: string | null;
+  delivery_by: string | null;
+  budget_usd: Amount | null;
 }
 
-export interface Rfq {
-  product: string;
+/** What an RFQ asks for, apart from the product. */
+export interface Terms {
   specs: Record<string, string | number | boolean>;
   quantity: number;
   required_certifications: string[];
@@ -40,7 +42,28 @@ export interface Rfq {
   delivery_by: string;
   quote_deadline: string;
   payment_terms_days: number;
+}
+
+export interface Rfq extends Terms {
+  product: string;
   currency: string;
+  /** The sections that the planner worked from. */
+  citations: { id: string; title: string }[];
+}
+
+/** What an event may spend. No supplier may learn any of it. */
+export interface Prices {
+  budget_usd: Amount;
+  target_unit_price_usd: Amount;
+  walk_away_unit_price_usd: Amount;
+  floor_unit_price_usd: Amount;
+}
+
+/** What the planner asked the category manager. */
+export interface Question {
+  id: number;
+  question: string;
+  answer: string | null;
 }
 
 /** An event's simulated time, and how many times faster than real time it waits. */
@@ -58,11 +81,13 @@ export interface SourcingEvent {
   request: string;
   opens_on: string;
   clock: Clock;
-  budget_usd: Amount;
-  target_unit_price_usd: Amount;
-  walk_away_unit_price_usd: Amount;
-  floor_unit_price_usd: Amount;
-  rfq: Rfq;
+  stop_reason: string | null;
+  questions: Question[];
+  budget_usd: Amount | null;
+  target_unit_price_usd: Amount | null;
+  walk_away_unit_price_usd: Amount | null;
+  floor_unit_price_usd: Amount | null;
+  rfq: Rfq | null;
   threads: Thread[];
   negotiations: Negotiation[];
 }
@@ -125,6 +150,14 @@ export interface Invitation {
   risk_reason: string | null;
 }
 
+/** The RFQ and prices exactly as the category manager approves them, and who receives it. */
+export interface Approval {
+  terms: Terms;
+  prices: Prices;
+  few_suppliers_reason: string | null;
+  invitations: Invitation[];
+}
+
 export interface Supplier {
   id: string;
   name: string;
@@ -172,10 +205,17 @@ export const getMe = () => get<User>("/me");
 export const listEvents = () => get<EventSummary[]>("/events");
 export const getEvent = (eventId: string) =>
   get<SourcingEvent>(`/events/${encodeURIComponent(eventId)}`);
-export const listCandidates = (eventId: string) =>
-  get<Candidate[]>(`/events/${encodeURIComponent(eventId)}/candidates`);
-export const approveRfq = (eventId: string, invitations: Invitation[]) =>
-  post(`/events/${encodeURIComponent(eventId)}/approve-rfq`, { invitations });
+export const startEvent = (category: string, request: string) =>
+  create<{ id: string }>("/events", { category, request });
+export const answerQuestion = (eventId: string, questionId: number, answer: string) =>
+  post(`/events/${encodeURIComponent(eventId)}/questions/${String(questionId)}/answer`, { answer });
+export const tryEventAgain = (eventId: string) =>
+  post(`/events/${encodeURIComponent(eventId)}/try-again`);
+/** Lists the suppliers in an event's category, and which qualify for what `asked` holds. */
+export const listCandidates = (eventId: string, asked: string) =>
+  get<Candidate[]>(`/events/${encodeURIComponent(eventId)}/candidates?${asked}`);
+export const approveRfq = (eventId: string, approval: Approval) =>
+  post(`/events/${encodeURIComponent(eventId)}/approve-rfq`, approval);
 export const setClockSpeed = (eventId: string, speed: ClockSpeed) =>
   post(`/events/${encodeURIComponent(eventId)}/clock-speed`, { speed });
 export const resendMessage = (messageId: number) => post(`/messages/${String(messageId)}/resend`);

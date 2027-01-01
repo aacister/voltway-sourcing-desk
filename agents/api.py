@@ -8,6 +8,7 @@ from pydantic import BaseModel
 from agents import connection
 
 NEGOTIATIONS = "/api/agent/negotiations"
+RUNS = "/api/agent/runs"
 
 
 class BackendUnavailable(Exception):
@@ -31,9 +32,56 @@ class Refusal(BaseModel):
     is_stopped: bool
 
 
+class EventWork(BaseModel):
+    """What the agents are to do on an event, and what the role that does it may know."""
+
+    event_id: str
+    title: str
+    step: str
+    turn: int
+    is_agents_turn: bool
+    known: dict[str, Any]
+
+
+class Attempt(BaseModel):
+    """Which try, in which of the agents' turns, a piece of work is."""
+
+    turn: int
+    attempt: int
+
+
+def get_event_work(run_id: str) -> EventWork:
+    """Return what the agents are to do on an event."""
+    return EventWork.model_validate_json(_send("GET", f"{RUNS}/{run_id}").raise_for_status().text)
+
+
+def submit_rfq(run_id: str, tried: Attempt, plan: dict[str, Any]) -> str | None:
+    """Submit the planner's RFQ or question. Return the refusal if it breaks a rule."""
+    made = plan["plan"]
+    if "specs" in made:
+        made = made | {"specs": {spec["name"]: spec["value"] for spec in made["specs"]}}
+    reply = _send("POST", f"{RUNS}/{run_id}/rfq", tried.model_dump() | {"plan": made})
+    if reply.status_code == codes.UNPROCESSABLE_CONTENT:
+        return reply.json()["detail"]
+    reply.raise_for_status()
+    return None
+
+
+def stop_event_work(run_id: str, turn: int, reason: str) -> None:
+    """Stop a turn on an event until the category manager tries again."""
+    body = {"turn": turn, "reason": reason}
+    _send("POST", f"{RUNS}/{run_id}/stop", body).raise_for_status()
+
+
+def record_event_call(run_id: str, role: str, call: dict[str, Any]) -> None:
+    """Record what a role's model call used. The same call again is ignored."""
+    body = {"role": role, **call}
+    _send("POST", f"{RUNS}/{run_id}/model-calls", body).raise_for_status()
+
+
 def get_negotiation(negotiation_id: str) -> Negotiation:
     """Return a negotiation as it stands."""
-    known = _send("GET", negotiation_id).raise_for_status().json()
+    known = _send("GET", f"{NEGOTIATIONS}/{negotiation_id}").raise_for_status().json()
     return Negotiation.model_validate({**known, "known": known})
 
 
@@ -42,7 +90,7 @@ def make_move(
 ) -> Refusal | None:
     """Make a move after a round's answer. The same attempt again changes nothing."""
     body = {"round": answered_round, "attempt": attempt, **move}
-    reply = _send("POST", f"{negotiation_id}/moves", body)
+    reply = _send("POST", f"{NEGOTIATIONS}/{negotiation_id}/moves", body)
     if reply.status_code == codes.UNPROCESSABLE_CONTENT:
         return Refusal.model_validate_json(reply.content)
     reply.raise_for_status()
@@ -52,18 +100,18 @@ def make_move(
 def record_stop(negotiation_id: str, answered_round: int, reason: str) -> None:
     """Stop a negotiation in this round, until the category manager lets it carry on."""
     body = {"round": answered_round, "reason": reason}
-    _send("POST", f"{negotiation_id}/stop", body).raise_for_status()
+    _send("POST", f"{NEGOTIATIONS}/{negotiation_id}/stop", body).raise_for_status()
 
 
 def record_model_call(negotiation_id: str, call: dict[str, Any]) -> None:
     """Record what a model call used, as `ModelCall` holds it. The same call again is ignored."""
-    _send("POST", f"{negotiation_id}/model-calls", call).raise_for_status()
+    _send("POST", f"{NEGOTIATIONS}/{negotiation_id}/model-calls", call).raise_for_status()
 
 
 def _send(method: str, path: str, body: dict[str, Any] | None = None) -> Response:
-    """Send a request about one negotiation."""
+    """Send a request to the backend."""
     try:
-        reply = connection.client().request(method, f"{NEGOTIATIONS}/{path}", json=body)
+        reply = connection.client().request(method, path, json=body)
     except TransportError as error:
         raise BackendUnavailable from error
     if reply.is_server_error:
