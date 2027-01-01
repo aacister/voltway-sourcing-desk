@@ -7,7 +7,17 @@ from typing import Any
 from pydantic import BaseModel
 from sqlalchemy import Connection, Select, select
 
+from backend.award_records import Award, Ending, award_on, ending_of
+from backend.comparison_records import (
+    ComparedOffer,
+    Recommendation,
+    are_nearly_tied,
+    compared_offers,
+    is_sole_source,
+    recommendation_on,
+)
 from backend.event_clock import EventClock, read_clock
+from backend.model_calls import RoleCost, costs_by_role
 from backend.negotiation_records import NegotiationRecord, negotiations_of
 from backend.policy_records import Citation, cited
 from backend.question_records import Question, questions_of
@@ -73,6 +83,13 @@ class Event(BaseModel, frozen=True):
     shortlist: list[ShortlistEntry]
     threads: list[Thread]
     negotiations: list[NegotiationRecord]
+    offers: list[ComparedOffer]  # Empty until every negotiation is over
+    is_near_tie: bool
+    is_sole_source: bool
+    recommendation: Recommendation | None
+    award: Award | None
+    ending: Ending | None
+    costs: list[RoleCost]
 
 
 class PlannedEvent(Event, frozen=True):
@@ -115,14 +132,23 @@ def find_event[E: Event](connection: Connection, event_id: str, kind: type[E]) -
     row = connection.execute(query).mappings().one_or_none()
     if row is None:
         return None
+    on_event = threads_of(connection, event_id)
+    offers = compared_offers(connection, event_id, on_event)
     parts = {
         "rfq": _rfq_of(connection, event_id),
         "questions": questions_of(connection, event_id),
         "stop_reason": _last_stop(connection, event_id) if row["is_stopped"] else None,
         "clock": read_clock(connection, event_id),
         "shortlist": shortlist_of(connection, event_id),
-        "threads": threads_of(connection, event_id),
+        "threads": on_event,
         "negotiations": negotiations_of(connection, event_id),
+        "offers": offers,
+        "is_near_tie": are_nearly_tied(offers),
+        "is_sole_source": is_sole_source(on_event),
+        "recommendation": recommendation_on(connection, event_id),
+        "award": award_on(connection, event_id),
+        "ending": ending_of(connection, row),
+        "costs": costs_by_role(connection, event_id),
     }
     return kind.model_validate({**row, **parts})
 

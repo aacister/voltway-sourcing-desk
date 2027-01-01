@@ -79,7 +79,7 @@ def test_each_new_turn_is_asked_about_at_once(
     negotiator.move(2, WALK_AWAY)
     real_time.pass_by(seconds=11)
     beat(seeded)
-    assert len(agents.received) == 1
+    assert [asked["operation"] for asked in agents.received] == ["resume_thread", "resume_event"]
 
 
 def test_stopped_agents_are_asked_when_they_are_back(

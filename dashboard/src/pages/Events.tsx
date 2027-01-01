@@ -6,6 +6,7 @@ import { StartEvent } from "../components/StartEvent";
 import { EventState } from "../components/Status";
 import { type Column, Table } from "../components/Table";
 import { formatCount, formatDate, formatName, formatUsd } from "../format";
+import { isAgentsTurn } from "../roles";
 import { useLoad } from "../useLoad";
 
 const COLUMNS: Column<EventSummary>[] = [
@@ -23,7 +24,7 @@ const COLUMNS: Column<EventSummary>[] = [
 /** Every sourcing event, with where each stands, and a way for a manager to start another. */
 export function Events() {
   const user = useOutletContext<User | undefined>();
-  const { reload, ...loaded } = useLoad(listEvents, "", isAgentsTurn);
+  const { reload, ...loaded } = useLoad(listEvents, "", isAnyAgentsTurn);
   return (
     <main>
       <h1>Events</h1>
@@ -45,8 +46,6 @@ function known<T>(value: T | null, show: (value: T) => React.ReactNode) {
 }
 
 /** Whether an agent is at work on any whole event. */
-function isAgentsTurn(events: EventSummary[]): boolean {
-  return events.some(
-    (event) => ["planning", "shortlisting"].includes(event.status) && !event.is_stopped,
-  );
+function isAnyAgentsTurn(events: EventSummary[]): boolean {
+  return events.some((event) => isAgentsTurn(event.status) && !event.is_stopped);
 }

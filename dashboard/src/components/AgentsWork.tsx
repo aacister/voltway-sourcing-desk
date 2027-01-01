@@ -15,6 +15,7 @@ interface Props {
 const DOING: Partial<Record<SourcingEvent["status"], string>> = {
   planning: "The planner is turning the request into an RFQ.",
   shortlisting: "The scout is choosing which suppliers to invite.",
+  analyzing: "The analyst is comparing the final offers.",
 };
 
 /** What an agent is doing with the event, and what it needs from the category manager. */
@@ -42,7 +43,7 @@ export function AgentsWork({ event, isManager, reload }: Props) {
       </p>
     );
   const open = event.questions.find((asked) => asked.answer === null);
-  if (!open) return null;
+  if (!open || event.status !== "needs_details") return null;
   return (
     <section className="panel" aria-labelledby="question">
       <h2 id="question">The planner needs to know</h2>

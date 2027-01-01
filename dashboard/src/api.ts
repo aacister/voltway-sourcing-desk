@@ -3,7 +3,15 @@ import { create, get, post } from "./connection";
 import type { Amount } from "./format";
 
 export type EventStatus =
-  "planning" | "needs_details" | "waiting_for_rfq_approval" | "shortlisting" | "negotiating";
+  | "planning"
+  | "needs_details"
+  | "waiting_for_rfq_approval"
+  | "shortlisting"
+  | "negotiating"
+  | "analyzing"
+  | "waiting_for_award"
+  | "done"
+  | "ended";
 export type ThreadStatus =
   | "waiting_for_supplier"
   | "negotiating"
@@ -50,11 +58,17 @@ export interface Terms {
   payment_terms_days: number;
 }
 
+/** A section of the policy or the spec library. */
+export interface Citation {
+  id: string;
+  title: string;
+}
+
 export interface Rfq extends Terms {
   product: string;
   currency: string;
   /** The sections that the planner worked from. */
-  citations: { id: string; title: string }[];
+  citations: Citation[];
 }
 
 /** What an event may spend. No supplier may learn any of it. */
@@ -97,7 +111,61 @@ export interface SourcingEvent {
   shortlist: ShortlistEntry[];
   threads: Thread[];
   negotiations: Negotiation[];
+  /** The final offers, the lowest total cost first. Empty until every negotiation is over. */
+  offers: ComparedOffer[];
+  is_near_tie: boolean;
+  is_sole_source: boolean;
+  recommendation: Recommendation | null;
+  award: Award | null;
+  ending: { reason: string; ended_by: string; ended_at: string } | null;
+  costs: { role: string; cost_usd: Amount }[];
 }
+
+/** A final offer, its total cost in US dollars, and each rate it was worked out from. */
+export interface ComparedOffer {
+  rank: number;
+  supplier_id: string;
+  supplier_name: string;
+  country: string;
+  offer: Offer;
+  price: Amount;
+  freight: Amount;
+  duty: Amount;
+  quality_risk: Amount;
+  payment_credit: Amount;
+  total: Amount;
+  per_unit: Amount;
+  chargeable_weight_kg: string;
+  freight_usd_per_kg: Amount;
+  freight_effective_from: string;
+  duty_rate_pct: string;
+  duty_effective_from: string;
+  defect_rate_pct: string;
+  more_than_first: Amount;
+  more_than_first_pct: string;
+  /** Whether its price is over the category manager's approval limit. */
+  needs_director: boolean;
+}
+
+/** What the analyst recommends. No supplier means no award. */
+export interface Recommendation {
+  supplier_id: string | null;
+  supplier_name: string | null;
+  explanation: string;
+  citations: Citation[];
+}
+
+export interface Award {
+  supplier_id: string;
+  supplier_name: string;
+  reason: string | null;
+  sole_source_reason: string | null;
+  approved_by: string;
+  approved_at: string;
+}
+
+/** A supplier to award to, with the reasons that some awards need. */
+export type AwardChoice = Pick<Award, "supplier_id" | "reason" | "sole_source_reason">;
 
 /** A supplier that qualified, and why the scout chose it or left it out. */
 export interface ShortlistEntry {
@@ -226,6 +294,10 @@ export const listCandidates = (eventId: string, asked: string) =>
   get<Candidate[]>(`/events/${encodeURIComponent(eventId)}/candidates?${asked}`);
 export const approveRfq = (eventId: string, approval: Approval) =>
   post(`/events/${encodeURIComponent(eventId)}/approve-rfq`, approval);
+export const approveAward = (eventId: string, choice: AwardChoice) =>
+  post(`/events/${encodeURIComponent(eventId)}/award`, choice);
+export const endEvent = (eventId: string, reason: string) =>
+  post(`/events/${encodeURIComponent(eventId)}/end`, { reason });
 export const setClockSpeed = (eventId: string, speed: ClockSpeed) =>
   post(`/events/${encodeURIComponent(eventId)}/clock-speed`, { speed });
 export const resendMessage = (messageId: number) => post(`/messages/${String(messageId)}/resend`);

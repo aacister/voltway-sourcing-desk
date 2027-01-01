@@ -109,6 +109,11 @@ def record_model_call(negotiation_id: str, call: dict[str, Any]) -> None:
     _send("POST", f"{NEGOTIATIONS}/{negotiation_id}/model-calls", call).raise_for_status()
 
 
+def submit_recommendation(run_id: str, tried: Attempt, made: dict[str, Any]) -> str | None:
+    """Submit the analyst's recommendation. Return the refusal if it breaks a rule."""
+    return _submit(run_id, "recommendation", tried, {"recommendation": made})
+
+
 def _submit(run_id: str, operation: str, tried: Attempt, work: dict[str, Any]) -> str | None:
     """Submit a role's work, which the backend acts on once. Return the refusal, if any."""
     reply = _send("POST", f"{RUNS}/{run_id}/{operation}", tried.model_dump() | work)

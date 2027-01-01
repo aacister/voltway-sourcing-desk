@@ -1,31 +1,27 @@
 """What the category manager can do about a negotiation: try it again, or leave it out."""
 
+from typing import NamedTuple
+
 from fastapi import APIRouter, HTTPException, status
-from pydantic import BaseModel
 from sqlalchemy import Connection, select, update
 
+from backend.comparisons import compare_when_over
 from backend.dependencies import NEEDS_SIGN_IN, Database, SignedIn, require_manager
 from backend.event_clock import settle_clock
-from backend.statuses import ThreadStatus
+from backend.statuses import UNFINISHED, ThreadStatus
 from backend.suppliers import refuse_blocked
 from backend.tables import events, threads
 from backend.users import User
-from backend.written import Written
-
-# A negotiation that could still go on
-UNFINISHED = (
-    ThreadStatus.WAITING_FOR_SUPPLIER,
-    ThreadStatus.NEGOTIATING,
-    ThreadStatus.NEEDS_MANAGER,
-)
+from backend.written import Reason
 
 router = APIRouter(dependencies=[NEEDS_SIGN_IN])
 
 
-class Reason(BaseModel):
-    """Why the category manager does something."""
+class Held(NamedTuple):
+    """A thread that nothing else can change until the request is done."""
 
-    reason: Written
+    event_id: str
+    supplier_id: str
 
 
 @router.post(
@@ -35,7 +31,7 @@ class Reason(BaseModel):
 )
 def try_again(thread_id: int, user: SignedIn, database: Database) -> None:
     """Let a negotiation that stopped carry on. Only the category's manager may."""
-    refuse_blocked(database, _hold_thread(database, user, thread_id))
+    refuse_blocked(database, _hold_thread(database, user, thread_id).supplier_id)
     handed_over = (
         update(threads)
         .where(threads.c.id == thread_id, threads.c.status == ThreadStatus.NEEDS_MANAGER)
@@ -52,7 +48,7 @@ def try_again(thread_id: int, user: SignedIn, database: Database) -> None:
 )
 def leave_out(thread_id: int, why: Reason, user: SignedIn, database: Database) -> None:
     """Finish an event without one of its suppliers. Only the category's manager may."""
-    _hold_thread(database, user, thread_id)
+    thread = _hold_thread(database, user, thread_id)
     left_out = (
         update(threads)
         .where(threads.c.id == thread_id, threads.c.status.in_(UNFINISHED))
@@ -60,14 +56,15 @@ def leave_out(thread_id: int, why: Reason, user: SignedIn, database: Database) -
     )
     if database.execute(left_out).rowcount == 0:
         raise HTTPException(status.HTTP_409_CONFLICT, "This negotiation has already ended.")
+    compare_when_over(database, thread.event_id)
 
 
-def _hold_thread(connection: Connection, user: User, thread_id: int) -> str:
-    """Hold a thread's event for its category's manager, and return the thread's supplier."""
+def _hold_thread(connection: Connection, user: User, thread_id: int) -> Held:
+    """Hold a thread's event for its category's manager, and return the thread."""
     query = select(threads.c.supplier_id, threads.c.event_id, events.c.category).join(events)
     thread = connection.execute(query.where(threads.c.id == thread_id)).one_or_none()
     if thread is None:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "There is no such thread.")
     require_manager(user, thread.category)
     settle_clock(connection, thread.event_id)
-    return thread.supplier_id
+    return Held(thread.event_id, thread.supplier_id)

@@ -1,7 +1,7 @@
-import type { Rfq } from "../api";
+import type { Citation } from "../api";
 
-/** The policy and spec library sections that an RFQ is based on. */
-export function Citations({ citations }: Pick<Rfq, "citations">) {
+/** The policy and spec library sections that an agent's work is based on. */
+export function Citations({ citations }: { citations: Citation[] }) {
   if (citations.length === 0) return null;
   return (
     <p className="quiet">

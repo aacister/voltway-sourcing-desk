@@ -8,6 +8,7 @@ from pydantic import BaseModel, Field
 from sqlalchemy import Connection, insert, select, update
 
 from backend.clock import now
+from backend.comparisons import compare_when_over
 from backend.eligibility import blocked_refusal
 from backend.event_clock import settle_clock
 from backend.event_records import ApprovedEvent
@@ -88,6 +89,7 @@ def make_move(connection: Connection, event: ApprovedEvent, thread: Thread, move
     if isinstance(decision, Counteroffer) and ours:
         return Outcome(message_id=_send(connection, event, thread, decision.text, ours))
     _end_turn(connection, event, thread, ThreadStatus(decision.kind))
+    compare_when_over(connection, event.id)
     return Outcome()
 
 

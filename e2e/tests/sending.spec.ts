@@ -60,3 +60,13 @@ for (const [who, email, name] of [
     await expect(page.getByRole("button", { name: "Approve RFQ" })).toHaveCount(0);
   });
 }
+
+test("the manager ends an event without an award", async ({ page }) => {
+  await openAs(page, TOMAS, "Tomas Rivera", "/events/evt-006");
+  await page.getByLabel("Reason for ending this event").fill("We no longer need these.");
+  await page.getByRole("button", { name: "End event" }).click();
+  await expect(page.getByRole("region", { name: "Ended without an award" })).toContainText(
+    "We no longer need these.",
+  );
+  await expect(page.getByRole("button", { name: "Approve RFQ" })).toHaveCount(0);
+});

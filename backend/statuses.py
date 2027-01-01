@@ -11,6 +11,10 @@ class EventStatus(StrEnum):
     WAITING_FOR_RFQ_APPROVAL = "waiting_for_rfq_approval"
     SHORTLISTING = "shortlisting"  # The scout's turn
     NEGOTIATING = "negotiating"
+    ANALYZING = "analyzing"  # The analyst's turn
+    WAITING_FOR_AWARD = "waiting_for_award"
+    DONE = "done"
+    ENDED = "ended"  # Without an award
 
 
 class ThreadStatus(StrEnum):
@@ -22,6 +26,14 @@ class ThreadStatus(StrEnum):
     WALK_AWAY = "walk_away"
     NEEDS_MANAGER = "needs_manager"
     LEFT_OUT = "left_out"  # By the category manager
+
+
+# A negotiation that could still go on
+UNFINISHED = (
+    ThreadStatus.WAITING_FOR_SUPPLIER,
+    ThreadStatus.NEGOTIATING,
+    ThreadStatus.NEEDS_MANAGER,
+)
 
 
 class SupplierStatus(StrEnum):

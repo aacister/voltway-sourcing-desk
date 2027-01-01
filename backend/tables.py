@@ -178,6 +178,10 @@ events = Table(
     Column("clock_time", UtcTime, nullable=False),
     Column("clock_saved_at", UtcTime),  # Real time. Empty until the clock starts
     Column("clock_speed", Integer, nullable=False),
+    # Only for an event that a person ended without an award
+    Column("end_reason", Text),
+    Column("ended_by", ForeignKey(users.c.id)),
+    Column("ended_at", UtcTime),
 )
 
 # What suppliers are told. One for each event, so every supplier gets the same RFQ and deadline.
@@ -317,4 +321,45 @@ model_calls = Table(
     Column("input_tokens", Integer, nullable=False),
     Column("output_tokens", Integer, nullable=False),
     Column("cost_usd", Exact, nullable=False),
+)
+
+# The total cost of each final offer (POL-6.1), with every rate it was worked out from.
+cost_breakdowns = Table(
+    "cost_breakdowns",
+    metadata,
+    Column("thread_id", ForeignKey(threads.c.id), primary_key=True),
+    Column("price", Exact, nullable=False),
+    Column("freight", Exact, nullable=False),
+    Column("duty", Exact, nullable=False),
+    Column("quality_risk", Exact, nullable=False),
+    Column("payment_credit", Exact, nullable=False),
+    Column("total", Exact, nullable=False),
+    Column("per_unit", Exact, nullable=False),
+    Column("chargeable_weight_kg", Exact, nullable=False),
+    Column("freight_usd_per_kg", Exact, nullable=False),
+    Column("freight_effective_from", Date, nullable=False),
+    Column("duty_rate_pct", Exact, nullable=False),
+    Column("duty_effective_from", Date, nullable=False),
+    Column("defect_rate_pct", Exact, nullable=False),
+)
+
+# What the analyst recommends. No supplier when there are no final offers.
+recommendations = Table(
+    "recommendations",
+    metadata,
+    Column("event_id", ForeignKey(events.c.id), primary_key=True),
+    Column("supplier_id", ForeignKey(suppliers.c.id)),
+    Column("explanation", Text, nullable=False),
+    Column("citations", JSON, nullable=False),
+)
+
+awards = Table(
+    "awards",
+    metadata,
+    Column("event_id", ForeignKey(events.c.id), primary_key=True),
+    Column("thread_id", ForeignKey(threads.c.id), nullable=False),  # Whose final offer it takes
+    Column("reason", Text),  # Only against the recommendation
+    Column("sole_source_reason", Text),  # Only after negotiating with one supplier (POL-6.4)
+    Column("approved_by", ForeignKey(users.c.id), nullable=False),
+    Column("approved_at", UtcTime, nullable=False),
 )

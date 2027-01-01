@@ -7,8 +7,8 @@ Stage 1 is built, from `docs/PLAN.md`, and stage 2, one negotiator, from `docs/P
 | 1 | Total cost, shipping time, and several negotiations at once | Done |
 | 2 | From a request to an approved RFQ | Done |
 | 3 | The shortlist, and negotiations side by side | Done |
-| 4 | The comparison and the award | Next |
-| 5 | Real runs | |
+| 4 | The comparison and the award | Done |
+| 5 | Real runs | Next |
 
 ## Running it
 
@@ -18,7 +18,9 @@ The manager corrects the RFQ and prices, sees who qualifies, and approves it all
 
 A negotiator starts on each supplier as soon as it quotes, so approving an RFQ starts 3 to 5 negotiations at once. Each bargains by itself for up to 6 rounds, and ends with a final offer or a recommendation to walk away. The page shows them side by side, with what each has cost, and each opens in full. The manager can leave out a supplier whose negotiation hasn't ended, with a reason.
 
-The planner, the scout and the negotiators call real models through OpenRouter. Without `MODEL_NAME` in `.env`, each uses its own.
+Once every negotiation is over, our systems rank the final offers by total cost, with every rate and its date, and the analyst recommends one, or no award. A person decides. The category manager can award up to their approval limit on price, and only the procurement director above it. Either can end an event at any point without an award, with a reason, and that stops everything on it. An awarded event is done: contracts come in stage 6.
+
+The planner, the scout, the negotiators and the analyst call real models through OpenRouter. Without `MODEL_NAME` in `.env`, each uses its own.
 
 ```powershell
 uv sync

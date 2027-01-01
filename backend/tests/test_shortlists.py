@@ -10,7 +10,7 @@ from sqlalchemy import Connection, Engine, select, update
 
 from backend import replies
 from backend.delivery import deliver_all
-from backend.event_input import QualifyingSupplier
+from backend.event_input import SupplierFacts
 from backend.heartbeat import beat
 from backend.rfq_message import RfqForSuppliers
 from backend.tables import submissions, suppliers, threads
@@ -77,7 +77,7 @@ def test_what_the_scout_knows(client: TestClient, seeded: Engine) -> None:
             assert name not in everything
             assert limit not in json.dumps([known["rfq"], known["policy"]])
     assert set(known["rfq"]) == set(RfqForSuppliers.model_fields)
-    assert set(redwater) == set(QualifyingSupplier.model_fields)
+    assert set(redwater) == set(SupplierFacts.model_fields)
 
 
 def test_the_shortlist_is_recorded_with_every_reason(client: TestClient, sim: AppStandIn) -> None:

@@ -2,6 +2,7 @@ import { expect, type Page } from "@playwright/test";
 
 import { PASSWORD } from "./settings";
 
+export const HELEN = "helen.okafor@voltway.example";
 export const MAYA = "maya.lindqvist@voltway.example";
 export const PRIYA = "priya.nair@voltway.example";
 export const TOMAS = "tomas.rivera@voltway.example";

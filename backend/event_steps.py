@@ -6,11 +6,11 @@ from fastapi import HTTPException, status
 from sqlalchemy import ColumnElement, Connection, insert, update
 
 from backend.event_clock import settle_clock
-from backend.statuses import EventStatus
-from backend.tables import events, stops
+from backend.statuses import UNFINISHED, EventStatus, ThreadStatus
+from backend.tables import events, stops, threads
 
 # The steps at which the agents work on the whole event
-AGENTS_STEPS = (EventStatus.PLANNING, EventStatus.SHORTLISTING)
+AGENTS_STEPS = (EventStatus.PLANNING, EventStatus.SHORTLISTING, EventStatus.ANALYZING)
 
 
 def move_on(connection: Connection, event_id: str, at: EventStatus, to: EventStatus) -> None:
@@ -44,6 +44,22 @@ def try_work_again(connection: Connection, event_id: str) -> None:
     """Let work that stopped start afresh, as a new turn."""
     afresh = {"is_stopped": False, "turn": events.c.turn + 1, "asked_at": None}
     _change(connection, event_id, afresh, events.c.is_stopped.is_(True))
+
+
+def end_without_award(connection: Connection, event_id: str, user_id: str, reason: str) -> None:
+    """End an event at any step but its last, with everything still running on it."""
+    ended = {
+        "status": EventStatus.ENDED,
+        "is_stopped": False,
+        "end_reason": reason,
+        "ended_by": user_id,
+        "ended_at": settle_clock(connection, event_id),
+    }
+    is_open = events.c.status.not_in((EventStatus.DONE, EventStatus.ENDED))
+    _change(connection, event_id, ended, is_open)
+    still_on = (threads.c.event_id == event_id, threads.c.status.in_(UNFINISHED))
+    left_out = {"status": ThreadStatus.LEFT_OUT, "left_out_reason": "The event was ended."}
+    connection.execute(update(threads).where(*still_on).values(left_out))
 
 
 def _change(

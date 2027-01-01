@@ -8,10 +8,10 @@ from sqlalchemy import select
 
 from agents.asking import MODEL_FAILED
 from agents.event_work import WORK_FAILED, carry_on_event
-from agents.tests.open_router import careful_planner, draft, steady_team
+from agents.tests.open_router import careful_planner, draft
 from backend.heartbeat import beat
 from backend.tables import stops
-from backend.tests.approvals import approve, event
+from backend.tests.approvals import event
 from backend.tests.planning import start_event
 from backend.tests.sign_in import signed_in
 from tests.desk import DYING_POINTS, Desk, Killed, die_once, restart
@@ -35,23 +35,14 @@ def _post(desk: Desk, path: str, body: dict[str, str] | None = None) -> None:
     assert sent.status_code == 204, sent.text
 
 
-def test_a_typed_request_becomes_an_rfq_and_then_negotiations(desk: Desk) -> None:
-    desk.open_router.answer = steady_team
+def test_a_typed_request_becomes_an_rfq(desk: Desk) -> None:
+    desk.open_router.answer = careful_planner
     planned = _start(desk)
     assert planned["status"] == "waiting_for_rfq_approval"
     assert planned["rfq"]["quantity"] == 20000
     assert [c["id"] for c in planned["rfq"]["citations"]] == ["POL-2.3", "SPEC-01"]
     assert len(desk.open_router.requests) == desk.calls_recorded() == 1
     assert desk.open_router.requests[0]["model"] == "meta/muse-ember-1.1"
-
-    assert approve(desk.client, desk.event_id).status_code == 204
-    for _ in range(60):
-        found = _after_a_beat(desk)
-        statuses = {t["status"] for t in found["threads"]}
-        if statuses and statuses <= {"final_offer", "walk_away"}:
-            assert len(found["threads"]) == 4
-            return
-    raise AssertionError("The negotiations never ended")
 
 
 def test_a_request_with_no_quantity_gets_a_question_not_a_guess(desk: Desk) -> None:

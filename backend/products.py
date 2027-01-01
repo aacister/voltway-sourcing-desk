@@ -1,5 +1,6 @@
 """The products that Voltway buys, as the spec library describes them."""
 
+from decimal import Decimal
 from typing import Any
 
 from pydantic import BaseModel
@@ -16,6 +17,7 @@ class Product(BaseModel):
     category: str
     specs: dict[str, Any]
     certifications: list[str]
+    chargeable_weight_kg: Decimal
 
 
 def find_product(connection: Connection, code: str) -> Product | None:

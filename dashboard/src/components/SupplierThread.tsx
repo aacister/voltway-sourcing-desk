@@ -1,14 +1,21 @@
-import { CircleAlert, RotateCw } from "lucide-react";
+import { CircleAlert, RotateCw, UserX } from "lucide-react";
 import { Fragment } from "react";
 
-import { type Message, type Negotiation, type Offer, resendMessage, type Thread } from "../api";
+import {
+  leaveOut,
+  type Message,
+  type Negotiation,
+  type Offer,
+  resendMessage,
+  type Thread,
+} from "../api";
 import { formatCount, formatDays, formatMoney, formatPaymentTerms, formatTime } from "../format";
 import { ActionButton } from "./ActionButton";
 import { Facts } from "./Facts";
-import { LeaveOut } from "./LeaveOut";
 import { Mark } from "./Mark";
 import { Decision, NegotiationSummary } from "./Negotiation";
 import { OfferLine } from "./OfferLine";
+import { ReasonForm } from "./ReasonForm";
 import { ThreadState } from "./Status";
 
 interface Props {
@@ -48,7 +55,13 @@ export function SupplierThread({ thread, negotiation, isManager, reload }: Props
           )}
           {thread.left_out_reason && <p>Left out: {thread.left_out_reason}</p>}
           {isManager && UNFINISHED.includes(thread.status) && (
-            <LeaveOut threadId={thread.id} reload={reload} />
+            <ReasonForm
+              icon={UserX}
+              why="Reason for leaving this supplier out"
+              label="Leave out"
+              act={(reason) => leaveOut(thread.id, reason)}
+              reload={reload}
+            />
           )}
         </div>
         <div>

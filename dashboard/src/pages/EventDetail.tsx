@@ -1,17 +1,25 @@
+import { Ban } from "lucide-react";
 import { useOutletContext, useParams } from "react-router";
 
-import { getEvent, type SourcingEvent, type User } from "../api";
+import { endEvent, getEvent, type SourcingEvent, type User } from "../api";
 import { AgentsWork } from "../components/AgentsWork";
+import { AwardForm } from "../components/AwardForm";
+import { Comparison } from "../components/Comparison";
 import { Confidential } from "../components/Confidential";
 import { EventClock } from "../components/EventClock";
+import { EventCost } from "../components/EventCost";
 import { Facts } from "../components/Facts";
 import { Loading } from "../components/Loading";
 import { NegotiationTable } from "../components/NegotiationTable";
+import { Outcome } from "../components/Outcome";
+import { ReasonForm } from "../components/ReasonForm";
+import { Recommendation } from "../components/Recommendation";
 import { RfqApproval } from "../components/RfqApproval";
 import { RfqCard } from "../components/RfqCard";
 import { Shortlist } from "../components/Shortlist";
 import { EventState } from "../components/Status";
 import { type Amount, formatDate, formatName, formatUsd } from "../format";
+import { isAgentsTurn, isDirector, manages } from "../roles";
 import { useLoad } from "../useLoad";
 
 /** One sourcing event in full. */
@@ -32,13 +40,31 @@ export function EventDetail() {
               <span>Opens {formatDate(event.opens_on)}</span>
               <code>{event.id}</code>
             </p>
-            <EventClock
-              eventId={event.id}
-              clock={event.clock}
-              canChange={manages(user, event)}
-              reload={reload}
-            />
+            {!isOver(event) && (
+              <EventClock
+                eventId={event.id}
+                clock={event.clock}
+                canChange={manages(user, event)}
+                reload={reload}
+              />
+            )}
             <AgentsWork event={event} isManager={manages(user, event)} reload={reload} />
+            <Outcome event={event} />
+            {event.recommendation && (
+              <Recommendation recommendation={event.recommendation} offers={event.offers} />
+            )}
+            {event.status === "waiting_for_award" && (
+              <AwardForm
+                key={`award-${event.id}`}
+                event={event}
+                user={user}
+                mayAward={oversees(user, event)}
+                reload={reload}
+              />
+            )}
+            {event.offers.length > 0 && (
+              <Comparison offers={event.offers} isNearTie={event.is_near_tie} />
+            )}
             {event.threads.length > 0 && (
               <NegotiationTable
                 key={event.id}
@@ -49,6 +75,21 @@ export function EventDetail() {
             )}
             {event.shortlist.length > 0 && <Shortlist entries={event.shortlist} />}
             <Details event={event} isManager={manages(user, event)} reload={reload} />
+            {event.costs.length > 0 && <EventCost costs={event.costs} />}
+            {!isOver(event) && oversees(user, event) && (
+              <section className="panel" aria-labelledby="end">
+                <h2 id="end">End without an award</h2>
+                <p className="quiet">This stops everything still running on the event.</p>
+                <ReasonForm
+                  key={event.id}
+                  icon={Ban}
+                  why="Reason for ending this event"
+                  label="End event"
+                  act={(reason) => endEvent(event.id, reason)}
+                  reload={reload}
+                />
+              </section>
+            )}
           </>
         )}
       </Loading>
@@ -56,14 +97,19 @@ export function EventDetail() {
   );
 }
 
-function manages(user: User | undefined, event: SourcingEvent): boolean {
-  return user?.role === "category_manager" && user.categories.includes(event.category);
+/** Whether the person may award or end the event, like its manager and the director. */
+function oversees(user: User | undefined, event: SourcingEvent): boolean {
+  return isDirector(user) || manages(user, event);
+}
+
+/** Whether the event has its award, or ended without one. */
+function isOver(event: SourcingEvent): boolean {
+  return event.status === "done" || event.status === "ended";
 }
 
 /** Whether an agent or a supplier is still to answer. */
 function isMoving(event: SourcingEvent): boolean {
-  if (event.status === "planning" || event.status === "shortlisting")
-    return event.stop_reason === null;
+  if (isAgentsTurn(event.status)) return event.stop_reason === null;
   return event.threads.some(
     ({ status }) => status === "waiting_for_supplier" || status === "negotiating",
   );

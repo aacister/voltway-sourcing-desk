@@ -109,7 +109,9 @@ These become tests, with one for each delivery term and one for goods from the U
 | `shortlist_records.py`, `order_records.py`, `written.py` (new) | Reading the shortlist and past orders, and the text people write |
 | `event_steps.py` (new) | Moves an event from one step to the next, once |
 | `event_input.py` (new) | What the planner, scout and analyst may each know. Like `negotiation_input.py`, the one place that decides it |
-| `comparisons.py` (new) | Works out and ranks the final offers' total costs, and records the recommendation |
+| `comparisons.py` (new) | Works out each final offer's total cost once every negotiation is over, and hands the event to the analyst |
+| `comparison_records.py`, `award_records.py` (new) | Reading the ranking, the recommendation, and how an event finished |
+| `recommendations.py`, `figures.py` (new) | Checks the analyst's recommendation and its figures against what it was given, and records it |
 | `awards.py` (new) | Router for people: approve an award, or end an event |
 | `drafts.py` (new) | Takes the planner's RFQ or question, if it breaks no rule |
 | `submissions.py` (new) | Records each piece of work the agents submit on an event, and acts on it once |
@@ -214,17 +216,17 @@ The scout, sending the RFQs, **Leave out**, and the negotiations on one page.
 
 ### Phase 4: the comparison, the recommendation and the award
 
-- [ ] When the last negotiation ends, the event moves to the analyst once, whatever order they end in
-- [ ] The ranking and each breakdown on the page match `tco.py`, with every rate and its date
-- [ ] An explanation with a figure it wasn't given goes back to the analyst
-- [ ] A near-tie and the cost of a recommendation that isn't first are shown
-- [ ] With no final offers, the recommendation is not to award
-- [ ] A category manager is refused an award over $50,000 and the director isn't. No agent can award, approve or end an event
-- [ ] A sole-source award, and one against the recommendation, each need a reason
-- [ ] Ending an event stops its negotiations, and nothing more is sent
-- [ ] An end-to-end test goes from a typed request to an award, with the real graphs and a stub model
-- [ ] A test stops and restarts the whole event at every step and wait, and finds nothing missing or repeated
-- [ ] Checked in the browser as before, and `npm run check` passes
+- [x] When the last negotiation ends, the event moves to the analyst once, whatever order they end in
+- [x] The ranking and each breakdown on the page match `tco.py`, with every rate and its date
+- [x] An explanation with a figure it wasn't given goes back to the analyst
+- [x] A near-tie and the cost of a recommendation that isn't first are shown
+- [x] With no final offers, the recommendation is not to award
+- [x] A category manager is refused an award over $50,000 and the director isn't. No agent can award, approve or end an event
+- [x] A sole-source award, and one against the recommendation, each need a reason
+- [x] Ending an event stops its negotiations, and nothing more is sent
+- [x] An end-to-end test goes from a typed request to an award, with the real graphs and a stub model
+- [x] A test stops and restarts the whole event at every step and wait, and finds nothing missing or repeated
+- [x] Checked in the browser as before, and `npm run check` passes
 
 ### Phase 5: real runs
 

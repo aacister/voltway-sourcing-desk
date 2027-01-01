@@ -61,8 +61,9 @@ def test_turns_taken_at_the_same_moment_do_not_disturb_each_other(desk: Desk) ->
         return steady_buyer(document)
 
     def take_turn(asked: dict[str, Any]) -> None:
-        at_work.append(Thread(target=work.carry_on, args=(asked["negotiation_id"],)))
-        at_work[-1].start()
+        if asked["operation"] == "resume_thread":  # The analyst is asked once they have all ended
+            at_work.append(Thread(target=work.carry_on, args=(asked["negotiation_id"],)))
+            at_work[-1].start()
 
     def reply_a_day_later(message: dict[str, Any]) -> None:
         asked = DeliverMessage.model_validate(message)

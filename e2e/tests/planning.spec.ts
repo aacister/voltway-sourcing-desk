@@ -1,9 +1,13 @@
 import { expect, test } from "@playwright/test";
 
-import { openAsMaya } from "../signIn";
-import { AGENTS_ANSWER_MS } from "../waits";
+import { PASSWORD } from "../settings";
+import { HELEN, openAsMaya, submitSignIn } from "../signIn";
+import { AGENTS_ANSWER_MS, NEGOTIATIONS_END_MS } from "../waits";
 
-test("a typed request becomes an RFQ that the manager approves", async ({ page }) => {
+test("a typed request becomes an award, with people deciding only the RFQ and the award", async ({
+  page,
+}) => {
+  test.setTimeout(NEGOTIATIONS_END_MS + 60_000);
   await openAsMaya(page, "/events");
   await page.getByLabel("What do you need").fill("We need 21700 cells for the summer build.");
   await page.getByRole("button", { name: "Start event" }).click();
@@ -35,4 +39,20 @@ test("a typed request becomes an RFQ that the manager approves", async ({ page }
   await expect(page.getByRole("table", { name: "Negotiations" })).toBeVisible({
     timeout: AGENTS_ANSWER_MS,
   });
+
+  const award = page.getByRole("region", { name: "Award", exact: true });
+  await expect(award).toContainText("the procurement director must approve it", {
+    timeout: NEGOTIATIONS_END_MS,
+  });
+  await expect(award.getByRole("button", { name: "Approve award" })).toHaveCount(0);
+  await expect(page.getByRole("region", { name: "Recommendation" })).toContainText(
+    "has the lowest total cost",
+  );
+  await expect(page.getByRole("table", { name: "Total cost" })).toBeVisible();
+
+  await page.getByRole("button", { name: "Sign out" }).click();
+  await submitSignIn(page, HELEN, PASSWORD);
+  await award.getByRole("button", { name: "Approve award" }).click();
+  await expect(page.getByRole("region", { name: /Awarded to/ })).toContainText("Helen Okafor");
+  await expect(page.getByRole("region", { name: "Cost of model calls" })).toContainText("Analyst");
 });

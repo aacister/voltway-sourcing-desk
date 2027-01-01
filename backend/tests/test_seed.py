@@ -25,6 +25,9 @@ COUNTS = {
     "questions": 0,
     "submissions": 0,
     "shortlist_entries": 0,
+    "cost_breakdowns": 0,
+    "recommendations": 0,
+    "awards": 0,
     "model_calls": 0,
     "stops": 0,
 }

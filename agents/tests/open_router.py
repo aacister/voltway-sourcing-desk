@@ -122,7 +122,23 @@ def steady_team(document: dict[str, Any]) -> dict[str, Any]:
     """Play every role, each told apart by the document it is given."""
     if "planning" in document:
         return careful_planner(document)
-    return choose_safe(document) if "scouting" in document else steady_buyer(document)
+    if "scouting" in document:
+        return choose_safe(document)
+    return recommend_first(document) if "analysis" in document else steady_buyer(document)
+
+
+def recommend_first(document: dict[str, Any]) -> dict[str, Any]:
+    """Play an analyst that recommends the lowest total cost, if there is any offer."""
+    offers = document["analysis"]["offers"]
+    if not offers:
+        explanation = "I recommend no award, because no supplier came within reach."
+        return {"supplier_id": None, "explanation": explanation, "citations": ["POL-6.2"]}
+    first = offers[0]["cost"]
+    return {
+        "supplier_id": first["supplier_id"],
+        "explanation": f"{first['supplier_name']} has the lowest total cost, ${first['total']}.",
+        "citations": ["POL-6.1", "POL-6.2"],
+    }
 
 
 def choose_safe(document: dict[str, Any]) -> dict[str, Any]:

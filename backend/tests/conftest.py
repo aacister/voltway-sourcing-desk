@@ -13,6 +13,7 @@ from backend.database import create_database
 from backend.dependencies import get_engine
 from backend.main import app
 from backend.seed import rebuild
+from backend.tests.analyzing import Analyst
 from backend.tests.approvals import AGENT_KEY
 from backend.tests.apps import AppStandIn, AppStandIns
 from backend.tests.real_time import RealTime
@@ -72,6 +73,12 @@ def sim(apps: AppStandIns) -> AppStandIn:
 def agents(apps: AppStandIns) -> AppStandIn:
     """Return a stand-in for the buyer agents that is told of every turn."""
     return apps.agents
+
+
+@pytest.fixture
+def analyst(client: TestClient, sim: AppStandIn, seeded: Engine, real_time: RealTime) -> Analyst:
+    """Return evt-001 with its RFQ sent to three suppliers, ready to be negotiated and analyzed."""
+    return Analyst(client, sim, seeded, real_time)
 
 
 @pytest.fixture

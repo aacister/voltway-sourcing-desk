@@ -10,6 +10,7 @@ from fastapi import FastAPI
 from backend import (
     agent_api,
     agent_event_api,
+    awards,
     events,
     me,
     negotiations,
@@ -48,6 +49,7 @@ ROUTERS = (
     threads,
     replies,
     negotiations,
+    awards,
     agent_api,
     agent_event_api,
 )

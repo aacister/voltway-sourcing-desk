@@ -6,6 +6,7 @@ from decimal import Decimal
 from pydantic import BaseModel
 from sqlalchemy import Connection
 
+from backend.comparison_records import ComparedOffer
 from backend.eligibility import MAX_SUPPLIERS, MIN_SUPPLIERS
 from backend.event_records import Event, PlannedEvent
 from backend.fairness import MIN_DAYS_TO_QUOTE
@@ -15,12 +16,15 @@ from backend.policy_records import Section, sections_under
 from backend.rfq_message import RfqForSuppliers, rfq_for_suppliers
 from backend.shortlists import qualifying_for
 from backend.spend import average_price_by_year, late_pct, rejected_pct
-from backend.supplier_records import Ratings, Supplier
+from backend.statuses import ThreadStatus
+from backend.supplier_records import Ratings, Supplier, find_supplier
+from backend.thread_records import Sender, Thread
 
 DELIVERY_PLACE = "Columbus, Ohio, US"  # Where goods go unless a request says otherwise
 PLANNING_POLICY = ("POL-2.", "POL-3.", "POL-5.")
 SPEC_LIBRARY = "SPEC-"
 SCOUTING_POLICY = ("POL-3.",)
+ANALYSIS_POLICY = ("POL-1.3", "POL-3.2", "POL-6.")
 
 
 class Answered(BaseModel):
@@ -68,8 +72,8 @@ class History(BaseModel):
     average_price_usd_by_year: dict[int, Decimal]  # Of the product in the RFQ
 
 
-class QualifyingSupplier(BaseModel):
-    """A supplier that the scout may choose."""
+class SupplierFacts(BaseModel):
+    """A supplier's record, with our history of it."""
 
     supplier_id: str
     name: str
@@ -93,7 +97,7 @@ class ScoutInput(BaseModel):
     rfq: RfqForSuppliers
     fewest: int
     most: int = MAX_SUPPLIERS
-    suppliers: list[QualifyingSupplier]
+    suppliers: list[SupplierFacts]
     policy: list[Section]
 
 
@@ -103,14 +107,12 @@ def scout_input(connection: Connection, event: PlannedEvent) -> ScoutInput:
     return ScoutInput(
         rfq=rfq_for_suppliers(event.rfq),
         fewest=min(MIN_SUPPLIERS, len(qualifying)),
-        suppliers=[_for_scout(connection, event, supplier) for supplier in qualifying],
+        suppliers=[_facts_on(connection, event, supplier) for supplier in qualifying],
         policy=sections_under(connection, *SCOUTING_POLICY),
     )
 
 
-def _for_scout(
-    connection: Connection, event: PlannedEvent, supplier: Supplier
-) -> QualifyingSupplier:
+def _facts_on(connection: Connection, event: PlannedEvent, supplier: Supplier) -> SupplierFacts:
     """Return a supplier's record with our history of it."""
     past = orders_from(connection, supplier.id)
     same_product = [order for order in past if order.product == event.rfq.product]
@@ -120,8 +122,63 @@ def _for_scout(
         rejected_pct=rejected_pct(past),
         average_price_usd_by_year=average_price_by_year(same_product),
     )
-    record = supplier.model_dump(include=set(QualifyingSupplier.model_fields))
+    record = supplier.model_dump(include=set(SupplierFacts.model_fields))
     transit_days = find_transit_days(connection, supplier.id, event.clock.time.date())
-    return QualifyingSupplier(
+    return SupplierFacts(
         supplier_id=supplier.id, transit_days=transit_days, history=history, **record
     )
+
+
+class FinalOffer(BaseModel):
+    """A final offer with its total cost, and its supplier's record."""
+
+    cost: ComparedOffer
+    supplier: SupplierFacts
+
+
+class WithoutOffer(BaseModel):
+    """A supplier whose negotiation ended with no final offer."""
+
+    supplier_name: str
+    outcome: ThreadStatus
+    last_asked_unit_price: Decimal | None
+
+
+class AnalystInput(BaseModel):
+    """What the analyst knows. It never holds the budget, a price limit or a negotiator's reason."""
+
+    rfq: RfqForSuppliers
+    offers: list[FinalOffer]  # The lowest total cost first
+    is_near_tie: bool
+    without_offer: list[WithoutOffer]
+    policy: list[Section]
+
+
+def analyst_input(connection: Connection, event: PlannedEvent) -> AnalystInput:
+    """Return what the analyst may know."""
+    offers: list[FinalOffer] = []
+    for cost in event.offers:
+        supplier = find_supplier(connection, cost.supplier_id)
+        assert supplier  # The thread's foreign key says so
+        offers.append(FinalOffer(cost=cost, supplier=_facts_on(connection, event, supplier)))
+    return AnalystInput(
+        rfq=rfq_for_suppliers(event.rfq),
+        offers=offers,
+        is_near_tie=event.is_near_tie,
+        without_offer=[
+            WithoutOffer(
+                supplier_name=thread.supplier_name,
+                outcome=thread.status,
+                last_asked_unit_price=_last_asked(thread),
+            )
+            for thread in event.threads
+            if thread.status != ThreadStatus.FINAL_OFFER
+        ],
+        policy=sections_under(connection, *ANALYSIS_POLICY),
+    )
+
+
+def _last_asked(thread: Thread) -> Decimal | None:
+    """Return the last price that a supplier asked, if it ever quoted."""
+    asked = [m.offer.unit_price for m in thread.messages if m.sender == Sender.SUPPLIER and m.offer]
+    return asked[-1] if asked else None

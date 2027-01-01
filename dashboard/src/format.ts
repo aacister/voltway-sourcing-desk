@@ -27,6 +27,15 @@ export function formatUsd(amount: Amount): string {
   return formatMoney(amount, "USD");
 }
 
+/** Formats an exact rate or unit cost, such as $3.3877. */
+export function formatRate(amount: Amount): string {
+  return new Intl.NumberFormat("en-US", {
+    style: "currency",
+    currency: "USD",
+    maximumFractionDigits: 4,
+  }).format(amount);
+}
+
 /** Formats what model calls cost, which is often less than a cent, such as $0.0123. */
 export function formatCost(amount: Amount): string {
   return new Intl.NumberFormat("en-US", {

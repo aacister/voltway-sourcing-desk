@@ -21,6 +21,10 @@ const LOOKS: Record<EventStatus | SupplierStatus, Appearance> = {
   waiting_for_rfq_approval: [Hourglass, "marigold", "Waiting for RFQ approval"],
   shortlisting: [Bot, "cerulean", "Choosing suppliers"],
   negotiating: [MessagesSquare, "green", "Negotiating"],
+  analyzing: [Bot, "cerulean", "Comparing offers"],
+  waiting_for_award: [Hourglass, "marigold", "Waiting for award"],
+  done: [CircleCheck, "green", "Awarded"],
+  ended: [Ban, "marigold", "Ended without an award"],
   active: [CircleCheck, "green", "Active"],
   blocked: [Ban, "raspberry", "Blocked"],
 };

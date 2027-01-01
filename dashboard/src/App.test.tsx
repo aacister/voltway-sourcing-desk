@@ -38,6 +38,13 @@ const EVENT: api.SourcingEvent = {
   shortlist: [],
   threads: [],
   negotiations: [],
+  offers: [],
+  is_near_tie: false,
+  is_sole_source: false,
+  recommendation: null,
+  award: null,
+  ending: null,
+  costs: [],
 };
 const SUMMARY: api.EventSummary = {
   id: "evt-1",
