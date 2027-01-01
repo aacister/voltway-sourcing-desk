@@ -37,7 +37,7 @@ FastAPI with SQLAlchemy Core, so each query is written once for both databases.
   - A request with the agents' key is the agents': `api_key.py` compares the `X-API-Key` header with `SOURCING_API_KEY` using `secrets.compare_digest`.
   - Every other route needs a signed-in user. `auth.py` checks each Supabase access token with PyJWT's `PyJWKClient` against the project's public keys, and finds the user by the token's email.
   - The key never stands in for a user.
-- **Scoring and judging.** `scoring.py` computes the evaluation criteria, reading reservation prices only through `supplier_sim/limits.py`. `judge.py` calls the judge model through OpenRouter.
+- **Scoring and judging.** `scoring.py` computes the evaluation criteria, reading suppliers' hidden limits only through `supplier_sim/limits.py`. `judge.py` asks the judge model through the root's `openrouter.py`, and ignores `MODEL_NAME`. An evaluation runs copies of the test events, which people's operations never return as real ones. `baseline.py` takes the baseline's turns through the same function as the agents' moves.
 
 ### `agents/`
 
@@ -100,8 +100,8 @@ The category manager's Copilot, built like the other agents and kept apart from 
 
 The Supplier Sim, an AgentCore app of its own that never imports from `agents/`.
 
-- **The personas.** `personas.py` reads `data/personas.json`, and `limits.py` gives the scorer each persona's reservation price.
-- **The replies.** `concession.py` computes a persona's next price from its opening markup, concession curve and reservation price, in code. `persona.py` asks the persona model to phrase the reply in the persona's style, with a Structured Output whose price must equal the computed one. A persona with tricks adds them from its data.
+- **The personas.** `personas.py` reads `data/personas.json`, and `limits.py` gives the scorer each persona's hidden limits.
+- **The replies.** `concession.py` computes a persona's next price in code, from its opening markup, concession curve and reservation price, and from every offer so far, which the backend sends with each message. `persona.py` asks the persona model, through the root's `openrouter.py`, to phrase the reply in the persona's style. Code adds the sentence that states the offer, and the model is never given the reservation price. A persona with tricks adds them from its data.
 - **Scripted mode.** With `SIM_MODE=scripted`, used in the tests, `scripted.py` replies with fixed text and the computed price, and calls no model.
 - **Delivery.** The app takes `deliver_message`, answers `{"accepted": true}`, and posts the reply to the backend's webhook through `webhook.py` with `httpx2`, signed with `SUPPLIER_WEBHOOK_SECRET`.
 
