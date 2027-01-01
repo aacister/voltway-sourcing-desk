@@ -11,6 +11,7 @@ from backend import (
     agent_api,
     agent_event_api,
     awards,
+    evaluations,
     events,
     me,
     negotiations,
@@ -50,6 +51,7 @@ ROUTERS = (
     replies,
     negotiations,
     awards,
+    evaluations,
     agent_api,
     agent_event_api,
 )

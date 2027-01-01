@@ -14,6 +14,7 @@ from backend.dependencies import (
     SignedIn,
     require_manager,
 )
+from backend.event_ids import new_event_id
 from backend.event_steps import give_agents_turn, try_work_again
 from backend.statuses import EventStatus
 from backend.tables import events, questions
@@ -46,7 +47,7 @@ def start_event(request: Request, user: SignedIn, database: Database) -> Started
     """Start an event today, which hands the request to the planner."""
     require_manager(user, request.category)
     time = now()
-    event_id = f"evt-{uuid4().hex[:8]}"
+    event_id = new_event_id()
     database.execute(
         insert(events).values(
             id=event_id,

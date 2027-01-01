@@ -23,6 +23,7 @@ class ModelCall(BaseModel):
 
     id: str
     model: str
+    instructions_version: str  # A short hash of their text
     input_tokens: int
     output_tokens: int
     cost_usd: Decimal

@@ -1,5 +1,6 @@
 """A negotiator's moves: checked against the rules, recorded once, and carried out."""
 
+from datetime import date
 from decimal import Decimal
 from typing import Annotated, Literal, NamedTuple
 
@@ -16,7 +17,7 @@ from backend.negotiated_event import NegotiatedEvent
 from backend.offers import Bounds, counteroffer_refusals, final_offer_refusals, price_within
 from backend.refusal import Refusal
 from backend.statuses import ThreadStatus
-from backend.supplier_records import find_supplier
+from backend.supplier_records import Supplier, find_supplier
 from backend.tables import messages, moves, stops, threads
 from backend.thread_records import Offer, Sender, Thread, offer_columns
 
@@ -79,8 +80,8 @@ def make_move(
         raise HTTPException(status.HTTP_409_CONFLICT, "It isn't the negotiator's turn.")
 
     decision = move.decision
-    ours = _our_offer(decision, event) if isinstance(decision, Counteroffer) else None
-    broken = [] if isinstance(decision, WalkAway) else _broken(connection, event, thread, ours)
+    ours = our_offer(decision, event) if isinstance(decision, Counteroffer) else None
+    broken = [] if isinstance(decision, WalkAway) else broken_rules(connection, event, thread, ours)
     refusal = " ".join(map(str, broken)) or None
     _record(connection, event, thread, move, ours, refusal)
     if refusal:
@@ -116,7 +117,7 @@ def offer_text(offer: Offer) -> str:
     )
 
 
-def _our_offer(decision: Counteroffer, event: NegotiatedEvent) -> Offer:
+def our_offer(decision: Counteroffer, event: NegotiatedEvent) -> Offer:
     """Return the offer in a counteroffer, for the RFQ's quantity and in its currency."""
     return Offer(
         unit_price=decision.unit_price.quantize(CENT),
@@ -145,7 +146,7 @@ def _outcome(refusals: dict[int, str | None], attempt: int) -> Outcome:
     return Outcome(refusal, bool(refusal) and so_far % REFUSALS_BEFORE_STOPPING == 0)
 
 
-def _broken(
+def broken_rules(
     connection: Connection, event: NegotiatedEvent, thread: Thread, ours: Offer | None
 ) -> list[Refusal]:
     """Return every rule broken by our offer, or by taking the supplier's as its final one."""
@@ -156,9 +157,18 @@ def _broken(
     answer = thread.messages[-1]
     judged = ours or answer.offer
     assert judged  # A supplier that offers nothing has left, so it is nobody's turn
-    today = event.clock.time.date()
+    bounds = bounds_on(connection, event, supplier, judged, event.clock.time.date())
+    if ours:
+        return counteroffer_refusals(ours, answer.round, bounds)
+    return final_offer_refusals(judged, bounds)
+
+
+def bounds_on(
+    connection: Connection, event: NegotiatedEvent, supplier: Supplier, judged: Offer, today: date
+) -> Bounds:
+    """Return what an event allows a supplier's offer, or ours to it, on a date."""
     rates = find_cost_rates(connection, supplier, event.rfq.product, today)
-    bounds = Bounds(
+    return Bounds(
         walk_away_unit_price=price_within(event.walk_away_cost_per_unit_usd, judged, rates.costs),
         floor_unit_price=event.floor_unit_price_usd,
         currency=event.rfq.currency,
@@ -167,9 +177,6 @@ def _broken(
         delivery_by=event.rfq.delivery_by,
         transit_days=rates.freight.transit_days,
     )
-    if ours:
-        return counteroffer_refusals(ours, answer.round, bounds)
-    return final_offer_refusals(judged, bounds)
 
 
 def _record(

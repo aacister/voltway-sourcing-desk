@@ -325,7 +325,8 @@ def test_a_move_already_made_is_not_undone_by_a_stop(negotiator: Negotiator) -> 
 def test_a_model_call_is_recorded_once_with_its_exact_cost(
     negotiator: Negotiator, seeded: Engine
 ) -> None:
-    call = {"id": "gen-1", "model": "a/model", "input_tokens": 3000, "output_tokens": 900}
+    call = {"id": "gen-1", "model": "a/model", "instructions_version": "v1"}
+    call |= {"input_tokens": 3000, "output_tokens": 900}
     for _ in range(2):
         body = call | {"cost_usd": "0.0000107"}
         assert negotiator.tell("model-calls", body).status_code == 204

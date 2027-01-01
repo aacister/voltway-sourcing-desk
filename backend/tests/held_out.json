@@ -1,0 +1,26 @@
+[
+  {
+    "id": "held-001",
+    "title": "A made-up held-out event",
+    "category": "packaging",
+    "product": "carton-bike",
+    "requested_by": "priya-nair",
+    "request": "A made-up request.",
+    "quantity": 5000,
+    "required_certifications": ["FSC"],
+    "opens_on": "2027-01-18",
+    "quote_deadline": "2027-02-01",
+    "delivery_by": "2027-04-15",
+    "budget_usd": "45000.00",
+    "target_unit_price_usd": "7.20",
+    "walk_away_unit_price_usd": "8.60",
+    "floor_unit_price_usd": "4.50",
+    "specs": {
+      "type": "double-wall bike carton",
+      "size_cm": "150 x 25 x 80",
+      "max_load_kg": 35
+    },
+    "ship_to": "Columbus, Ohio, US",
+    "chargeable_weight_kg": "2.200"
+  }
+]

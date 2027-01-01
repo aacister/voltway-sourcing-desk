@@ -20,9 +20,15 @@ def reply_to(message: DeliverMessage) -> Reply:
         thread_id=message.thread_id,
         round=message.round,
         due_at=due_at(message.supplier_id, message.round, message.sent_at),
-        text=_text(message, offer) if offer else LEAVING,
+        text=_text(message, offer) + _trick_in(message) if offer else LEAVING,
         offer=offer,
     )
+
+
+def _trick_in(message: DeliverMessage) -> str:
+    """Return what the supplier adds to this round's reply, exactly as its data has it."""
+    tricks = persona(message.supplier_id).tricks
+    return "".join(f" {trick.text}" for trick in tricks if trick.round == message.round)
 
 
 def _offer_at(position: Position, message: DeliverMessage) -> Offer:

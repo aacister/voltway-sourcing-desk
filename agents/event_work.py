@@ -42,7 +42,8 @@ def _take_turn(run_id: str, work: api.EventWork) -> None:
     """Run the graph until it waits. Stop the event if that goes wrong."""
     with _lock:
         graph = get_graph()
-    config = traced(work.event_id, f"{work.step.capitalize()} {work.title}")
+    name = f"{work.step.capitalize()} {work.title}"
+    config = traced(work.event_id, name, work.may_trace)
     config["configurable"] = {"thread_id": run_id}
     try:
         graph.invoke(_next_step(graph.get_state(config), run_id, work), config, durability="sync")

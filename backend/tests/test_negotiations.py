@@ -138,7 +138,13 @@ def test_people_can_follow_every_move_and_its_cost(
     quote_all(client, sim, seeded, real_time)
     negotiator = Negotiator(client, seeded)
     for call_id, cost in (("a", "0.0021"), ("b", "0.00004")):
-        used = {"id": call_id, "model": "m", "input_tokens": 1, "output_tokens": 1}
+        used = {
+            "id": call_id,
+            "model": "m",
+            "instructions_version": "v1",
+            "input_tokens": 1,
+            "output_tokens": 1,
+        }
         negotiator.tell("model-calls", used | {"cost_usd": cost})
     negotiator.move(1, counteroffer(unit_price="2.96"))
     negotiator.move(1, counteroffer(), attempt=2)

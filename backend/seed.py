@@ -2,21 +2,20 @@
 
 import json
 import os
-from datetime import UTC, date, datetime, time
+from datetime import date
 from decimal import Decimal
 from pathlib import Path
 from typing import Any
-from uuid import uuid4
 
 from sqlalchemy import Column, Connection, Date, Engine, Table, func, insert, select
 from sqlalchemy.schema import CreateSchema
 
 from backend.auth_users import admin_client, save_users
-from backend.clock import Speed
 from backend.context_files import read_products, read_sections
 from backend.database import SCHEMA, SQLITE, create_database, database_url
+from backend.planned_events import waiting_for_approval
 from backend.rfq_rules import CURRENCY
-from backend.statuses import EventStatus
+from backend.statuses import TestSet
 from backend.suggested_prices import paid_lately, with_usual_extras
 from backend.tables import (
     Exact,
@@ -29,62 +28,63 @@ from backend.tables import (
     rfqs,
     sections,
     suppliers,
+    test_events,
     users,
 )
 
 DATA = Path(__file__).parent.parent / "data"
+EVENTS = DATA / "events.json"
+HELD_OUT = DATA / "evals" / "held_out" / "events.json"
 RFQ_PAYMENT_TERMS_DAYS = 45  # The preferred terms in POL-5.1
-OPENING_TIME = time(9, tzinfo=UTC)
 
 Row = dict[str, Any]
 
 
-def rebuild(engine: Engine) -> dict[str, int]:
-    """Drop, recreate and load the app's tables, and return each table's row count."""
+def rebuild(engine: Engine, held_out: Path) -> dict[str, int]:
+    """Drop, recreate and load the app's tables, and return each table's row count.
+
+    Tests pass a made-up held-out file, as only seeding for real may open the real one.
+    """
     with engine.begin() as connection:
         if engine.dialect.name != SQLITE:
             connection.execute(CreateSchema(SCHEMA, if_not_exists=True))
         metadata.drop_all(connection)
         metadata.create_all(connection)
-        _load_data(connection)
+        _load_data(connection, held_out)
         return {
             table.name: connection.execute(select(func.count()).select_from(table)).scalar_one()
             for table in metadata.sorted_tables
         }
 
 
-def _load_data(connection: Connection) -> None:
+def _load_data(connection: Connection, held_out: Path) -> None:
     """Load every file, in an order that satisfies the foreign keys."""
-    seeded_events = _read("events.json")
+    seeded_events = _read(EVENTS)
+    test_sets = ((TestSet.EVALUATION, EVENTS), (TestSet.HELD_OUT, held_out))
     terms = {
         "payment_terms_days": RFQ_PAYMENT_TERMS_DAYS,
         "currency": CURRENCY,
         "citations": [],
     }
-    _insert(connection, users, _read("users.json"))
-    _insert(connection, suppliers, _read("suppliers.json"))
-    _insert(connection, purchase_orders, _read("spend.json"))
+    _insert(connection, users, _read(DATA / "users.json"))
+    _insert(connection, suppliers, _read(DATA / "suppliers.json"))
+    _insert(connection, purchase_orders, _read(DATA / "spend.json"))
     _insert(connection, products, read_products())
     _insert(connection, sections, read_sections())
-    _insert(connection, duty_rates, _read("market/duty_rates.json"))
-    _insert(connection, freight_rates, _read("market/freight_rates.json"))
+    _insert(connection, duty_rates, _read(DATA / "market/duty_rates.json"))
+    _insert(connection, freight_rates, _read(DATA / "market/freight_rates.json"))
     _insert(
-        connection, events, [e | _as_planned(e) | _limits(connection, e) for e in seeded_events]
+        connection,
+        events,
+        [
+            e | waiting_for_approval(date.fromisoformat(e["opens_on"])) | _limits(connection, e)
+            for e in seeded_events
+        ],
     )
+    for name, file in test_sets:
+        copied = [e | terms | {"set": name} | _limits(connection, e) for e in _read(file)]
+        _insert(connection, test_events, copied)
     _insert(connection, rfqs, [e | terms | {"event_id": e["id"]} for e in seeded_events])
-
-
-def _as_planned(event: Row) -> Row:
-    """Return where an event stands once it has an RFQ, its clock still on the morning it opens."""
-    opens = datetime.combine(date.fromisoformat(event["opens_on"]), OPENING_TIME)
-    return {
-        "status": EventStatus.WAITING_FOR_RFQ_APPROVAL,
-        "run_id": str(uuid4()),
-        "turn": 0,
-        "is_stopped": False,
-        "clock_time": opens,
-        "clock_speed": Speed.A_WEEK_IN_15_SECONDS,
-    }
 
 
 def _limits(connection: Connection, event: Row) -> Row:
@@ -102,9 +102,9 @@ def _limits(connection: Connection, event: Row) -> Row:
     }
 
 
-def _read(name: str) -> list[Row]:
-    """Return the records in one of the data files."""
-    return json.loads((DATA / name).read_text(encoding="utf-8"))
+def _read(file: Path) -> list[Row]:
+    """Return the records in a data file."""
+    return json.loads(file.read_text(encoding="utf-8"))
 
 
 def _insert(connection: Connection, table: Table, records: list[Row]) -> None:
@@ -134,9 +134,9 @@ def _parse(column: Column[Any], value: Any) -> Any:
 
 def main() -> None:
     """Rebuild the database, then set up the users' sign-ins."""
-    for name, count in rebuild(create_database(database_url())).items():
+    for name, count in rebuild(create_database(database_url()), HELD_OUT).items():
         print(f"{name}: {count}")
-    emails = [user["email"] for user in _read("users.json")]
+    emails = [user["email"] for user in _read(DATA / "users.json")]
     with admin_client() as client:
         save_users(client, emails, os.environ["USER_PASSWORD"])
     print(f"sign-ins: {len(emails)}")

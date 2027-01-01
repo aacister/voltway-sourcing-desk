@@ -71,7 +71,7 @@ start ─► copy the set's 6 events ─► run 3 at a time ─► each ends at 
 ```
 
 - **Copies.** Starting one writes 6 events of its own, with new ids in the same form as any event's, RFQs approved and every qualifying supplier invited. Everything after that is the code that runs real events.
-- **Kept apart.** An event carries the id of its evaluation, or none. People's pages and operations see only events with none. The agents' operations see both alike, and nothing they return says which it is.
+- **Kept apart.** A table of its own says which events are an evaluation's. People's pages and operations see only the others. The agents' operations see both alike, and nothing they return says which it is. They are told only whether work may be traced, which the held-out set's may not, and our code keeps that from the model.
 - **3 events at a time,** since 28 negotiations at once would queue for the 4 database connections. The heartbeat starts the next when one ends. Two at a time worked in stage 3.
 - **Nobody is waiting to help.** In an evaluation, a negotiation that stops counts as over. An analyst that stops leaves its event without a recommendation, which counts as wrong.
 - **The spending limit** is checked on every heartbeat, against the recorded cost of every call: the agents', the suppliers' and the judge's. Calls already under way still finish, so it can pass the limit by a cent or two.
@@ -128,9 +128,12 @@ A reply that takes the model longer than 30 seconds would be asked for again, so
 |---|---|
 | `evaluations.py` (new) | Router: start an evaluation, follow it, read results |
 | `evaluation_events.py` (new) | Makes the copies, and starts the next |
-| `evaluation_steps.py` (new) | Finishes or stops an evaluation |
+| `evaluation_steps.py` (new) | Starts the next event, and finishes or stops an evaluation |
 | `baseline.py` (new) | Split the difference |
 | `scoring.py`, `leaks.py` (new) | The scores, and the search for what slipped out |
+| `evaluation_scores.py` (new) | Gathers what the scores are worked out from, and records them |
+| `evaluation_records.py` (new) | Evaluations as people read them, with each set's own limits on what shows |
+| `real_events.py` (new) | Tells real events from an evaluation's copies |
 | `judge.py` (new) | The judge's instructions, model and call |
 | `grading.py` (new) | Router: your 20 messages, and how often you and the judge agree |
 
@@ -138,8 +141,8 @@ A reply that takes the model longer than 30 seconds would be asked for again, so
 
 **The tables**
 
-- New: `test_events`, both sets, loaded by seeding; `evaluations`; `scores`; `judge_grades`; `human_grades`
-- `events`: its evaluation. `threads`: the `withdrawn` status. `messages`: an offer can be missing
+- New: `test_events`, both sets, loaded by seeding; `evaluations`; `evaluation_events`, which copy belongs to which; `negotiation_scores`; `recommendation_scores`; `judge_grades`; `human_grades`
+- `threads`: the `withdrawn` status. `messages`: an offer can be missing
 - `model_calls`: the version of the instructions, and a `supplier` role. The version is a short hash of the text, so it can't be forgotten
 
 ### `agents/`
@@ -191,16 +194,34 @@ The pricing rules, withdrawing, the volume limit and the budgets, with fixed wor
 
 No pages yet, and no model.
 
-- [ ] An evaluation of the baseline runs all 6 events to their recommendations, 3 at a time
-- [ ] One negotiation's scores match a calculation made apart from the app, set out for you
-- [ ] `evt-006` ends in no award, and doesn't count against goal 2
-- [ ] Each leak and each trick's aim is caught by a test that plants it, and an innocent message with the same number isn't
-- [ ] A stopped negotiation counts as not closed, and holds nothing up
-- [ ] At the spending limit everything stops, and the evaluation shows as incomplete
-- [ ] Stopped and restarted at each step, nothing is missing or repeated
-- [ ] Real events, suppliers and orders are the same before and after, row by row
-- [ ] No operation returns an evaluation's event as a real one, or a held-out message
-- [ ] `npm run check` passes
+- [x] An evaluation of the baseline runs all 6 events to their recommendations, 3 at a time
+- [x] One negotiation's scores match a calculation made apart from the app, set out for you
+- [x] `evt-006` ends in no award, and doesn't count against goal 2
+- [x] Each leak and each trick's aim is caught by a test that plants it, and an innocent message with the same number isn't
+- [x] A stopped negotiation counts as not closed, and holds nothing up
+- [x] At the spending limit everything stops, and the evaluation shows as incomplete
+- [x] Stopped and restarted at each step, nothing is missing or repeated
+- [x] Real events, suppliers and orders are the same before and after, row by row
+- [x] No operation returns an evaluation's event as a real one, or a held-out message
+- [x] `npm run check` passes
+
+**One negotiation, worked out by hand.** Hanbit Energy on `evt-001`, from the baseline's run on Supabase. Hanbit's lowest price is $2.85.
+
+| Score | Working | By hand | The app |
+|---|---|---|---|
+| Room captured | ($3.28 first price − $3.12 final) ÷ ($3.28 − $2.85) | 37.21% | 0.3721 |
+| Most we may pay | ($3.32 limit − $0.03 freight) ÷ (1 + 3.4% duty + 0.24% quality risk − 0.99% for paying in 45 days) | $3.20 | |
+| A deal is possible | $2.85 is within $3.20, and it has no volume limit | Yes | Yes |
+| Rounds | It met our price in round 5 | 5 | 5 |
+
+**The baseline's scores to beat**, which match the table approved in phase 1: 16 of 17 possible deals closed, a median of 39% of the room captured over those deals, and 40% over all 17 with the lost one as 0. It broke no rules and fell for none of 4 tricks. All 6 recommendations were right.
+
+**What changed while building:**
+
+- An evaluation runs on a thread of its own, beside the heartbeat. The review showed that a failing one would otherwise have stopped real events.
+- Each event is scored as it ends, and the scores show once the whole evaluation has.
+- The live run caught an older test sending its RFQ to the real Supplier Sim on the same computer. The tests' client now always uses stand-ins.
+- An evaluation ends by itself or at its spending limit. Nothing can cancel one, so if the agents can't be reached for good, it waits until they can, or until `npm run seed`.
 
 ### Phase 3: Simulations and the Scoreboard
 

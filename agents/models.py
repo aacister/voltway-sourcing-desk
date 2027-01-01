@@ -3,6 +3,7 @@
 import os
 from decimal import Decimal
 from enum import StrEnum
+from hashlib import sha256
 from typing import NamedTuple
 
 from langchain_core.messages import AIMessage
@@ -46,6 +47,7 @@ class ModelCall(BaseModel):
 
     id: str
     model: str
+    instructions_version: str  # A short hash of their text, so that no change goes unnoticed
     input_tokens: int
     output_tokens: int
     cost_usd: Decimal
@@ -66,12 +68,13 @@ def model_for(role: Role) -> ChatOpenAI:
     )
 
 
-def model_call(answer: AIMessage) -> ModelCall:
+def model_call(answer: AIMessage, instructions: str) -> ModelCall:
     """Return what OpenRouter says an answer used."""
     used = answer.response_metadata["token_usage"]
     return ModelCall(
         id=answer.response_metadata["id"],
         model=answer.response_metadata["model_name"],
+        instructions_version=sha256(instructions.encode()).hexdigest()[:12],
         input_tokens=used["prompt_tokens"],
         output_tokens=used["completion_tokens"],
         cost_usd=Decimal(str(used["cost"])),

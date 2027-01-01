@@ -8,6 +8,7 @@ from typing import NamedTuple
 from sqlalchemy import Column, ColumnElement, Connection, Table, or_, update
 
 from backend.agent_service import resume_event, resume_thread
+from backend.baseline import is_baselines
 from backend.clock import now
 from backend.event_steps import AGENTS_STEPS
 from backend.runtime_calls import Unreachable
@@ -28,13 +29,20 @@ class Turn(NamedTuple):
 
 def claim_turns(connection: Connection) -> list[Turn]:
     """Return the turns to ask the agents to take, each marked as asked."""
-    at_work = (events.c.status.in_(AGENTS_STEPS), events.c.is_stopped.is_(False))
-    negotiating = threads.c.status == ThreadStatus.NEGOTIATING
+    at_work = (
+        events.c.status.in_(AGENTS_STEPS),
+        events.c.is_stopped.is_(False),
+        ~is_baselines(events.c.id),
+    )
+    negotiating = (
+        threads.c.status == ThreadStatus.NEGOTIATING,
+        ~is_baselines(threads.c.event_id),
+    )
     return [
         *(Turn(resume_event, i) for i in _claim(connection, events, events.c.run_id, *at_work)),
         *(
             Turn(resume_thread, i)
-            for i in _claim(connection, threads, threads.c.negotiation_id, negotiating)
+            for i in _claim(connection, threads, threads.c.negotiation_id, *negotiating)
         ),
     ]
 

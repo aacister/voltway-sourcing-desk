@@ -37,6 +37,28 @@ UNFINISHED = (
 )
 
 
+class TestSet(StrEnum):
+    """Which test events an evaluation runs."""
+
+    EVALUATION = "evaluation"
+    HELD_OUT = "held_out"  # Only for scoring. Nobody sees its messages
+
+
+class Contestant(StrEnum):
+    """Who negotiates in an evaluation."""
+
+    AGENTS = "agents"
+    BASELINE = "baseline"  # A rule with no model
+
+
+class EvaluationStatus(StrEnum):
+    """Where an evaluation stands."""
+
+    RUNNING = "running"
+    FINISHED = "finished"
+    INCOMPLETE = "incomplete"  # It reached its spending limit
+
+
 class SupplierStatus(StrEnum):
     """Whether Voltway may deal with a supplier."""
 

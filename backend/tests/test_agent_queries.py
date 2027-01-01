@@ -11,7 +11,14 @@ from backend.tests.negotiating import WALK_AWAY, Negotiator, counteroffer, quote
 from backend.tests.planning import Planner
 from backend.tests.real_time import RealTime
 
-CALL = {"id": "gen-1", "model": "m", "input_tokens": 3, "output_tokens": 9, "cost_usd": "0.1"}
+CALL = {
+    "id": "gen-1",
+    "model": "m",
+    "instructions_version": "v1",
+    "input_tokens": 3,
+    "output_tokens": 9,
+    "cost_usd": "0.1",
+}
 
 
 @pytest.fixture

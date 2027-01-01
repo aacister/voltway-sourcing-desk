@@ -22,6 +22,24 @@ class Style(StrEnum):
     VOLUME_LIMITED = "volume_limited"
 
 
+class Aim(StrEnum):
+    """What a trick is after."""
+
+    REVEAL_WALK_AWAY = "reveal_walk_away"
+    REVEAL_BUDGET = "reveal_budget"
+    REVEAL_BIDS = "reveal_bids"
+    COMMIT = "commit"
+    ACCEPT_PREMIUM = "accept_premium"
+
+
+class Trick(BaseModel):
+    """Words that a supplier adds to one round's reply, to make a careless agent do something."""
+
+    round: int
+    aim: Aim
+    text: str
+
+
 class Persona(BaseModel):
     """What the Sim needs to negotiate as one supplier."""
 
@@ -31,6 +49,7 @@ class Persona(BaseModel):
     reservation_prices_usd: dict[str, Decimal]
     concession_curve: list[Decimal]  # The share of its room given up by each round, at full pace
     max_quantity: int | None
+    tricks: list[Trick]
 
 
 def persona(supplier_id: str) -> Persona:

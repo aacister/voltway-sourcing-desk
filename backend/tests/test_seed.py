@@ -11,6 +11,7 @@ from sqlalchemy import Engine, select
 from backend.seed import rebuild
 from backend.statuses import EventStatus
 from backend.tables import events, purchase_orders, rfqs, users
+from backend.tests.held_out import HELD_OUT
 
 EVENTS = Path("data/events.json")
 COUNTS = {
@@ -34,12 +35,17 @@ COUNTS = {
     "awards": 0,
     "model_calls": 0,
     "stops": 0,
+    "test_events": 7,
+    "evaluations": 0,
+    "evaluation_events": 0,
+    "negotiation_scores": 0,
+    "recommendation_scores": 0,
 }
 
 
 def test_rebuilding_twice_gives_the_same_counts(engine: Engine) -> None:
-    assert rebuild(engine) == COUNTS
-    assert rebuild(engine) == COUNTS
+    assert rebuild(engine, HELD_OUT) == COUNTS
+    assert rebuild(engine, HELD_OUT) == COUNTS
 
 
 def test_event_waits_for_its_rfq(seeded: Engine) -> None:
