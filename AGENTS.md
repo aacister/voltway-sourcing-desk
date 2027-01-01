@@ -8,7 +8,7 @@ They work on Windows, where the terminal in VS Code is PowerShell. Give commands
 
 ## Voltway Sourcing Desk
 
-Voltway is a fictional e-bike maker that buys battery cells, motors, frames, tires and packaging. Its category managers negotiate with suppliers by hand. The Sourcing Desk gives them a pipeline of agents (a planner, a scout, one negotiator per supplier, an analyst and a contract drafter) that bargain with simulated supplier agents over multi-day conversations, under Voltway's policy and guardrails, with a dashboard and a Copilot for the managers. It is built locally in stages, then deployed to AWS on Bedrock AgentCore.
+Voltway is a fictional e-bike maker that buys battery cells, motors, frames, tires and packaging. Its category managers negotiate with suppliers by hand. The Sourcing Desk gives them a pipeline of agents (a planner, a scout, one negotiator per supplier, an analyst and a contract drafter) that bargain with simulated supplier agents over multi-day conversations, and a swarm of specialists that reviews close awards, under Voltway's policy and guardrails, with a dashboard and a Copilot for the managers. It is built locally in stages, then deployed to AWS on Bedrock AgentCore.
 
 ### Start here
 
@@ -32,7 +32,7 @@ Write plans the engineer can review: say what each phase builds and why you chos
 
 ### The stages
 
-The app is built in seven stages, each from its own brief, in two steps with the engineer's review in between. First "Please plan the work in docs/<NAME>.md", which writes the plan to `docs/PLAN_<NAME>.md` and no code, then "Please implement the plan". Stage 1 works from `docs/SPEC.md` itself and writes `docs/PLAN.md`, covering only stage 1's scope.
+The app is built in seven stages, plus the award review swarm and the deployment, each from its own brief, in two steps with the engineer's review in between. First "Please plan the work in docs/<NAME>.md", which writes the plan to `docs/PLAN_<NAME>.md` and no code, then "Please implement the plan". Stage 1 works from `docs/SPEC.md` itself and writes `docs/PLAN.md`, covering only stage 1's scope.
 
 | Stage | Brief | What the stage adds |
 |---|---|---|
@@ -40,6 +40,7 @@ The app is built in seven stages, each from its own brief, in two steps with the
 | 2 | `docs/NEGOTIATOR.md` | One negotiator, waits that survive restarts, and the sim clock |
 | 3 | `docs/PIPELINE.md` | The planner, the scout, parallel negotiators and the analyst |
 | 4 | `docs/EVALS.md` | Supplier personas, evaluations, the baseline, the judge and the scoreboard |
+| Swarm | `docs/SWARM.md` | The award review: specialists that hand a close award to each other, compared with the analyst alone |
 | 5 | `docs/SAFETY.md` | RAG, the Market Data server, memory and guardrails |
 | Deploy | `docs/DEPLOY.md` | The app on AWS with Terraform |
 | 6 | `docs/IMPROVE.md` | The contract drafter and the improver |

@@ -22,10 +22,12 @@ class Need:
     category: str
     quantity: int
     certifications: list[str]
+    days_to_deliver: int  # From the quote deadline, before which no offer is agreed
 
 
-def refusals(supplier: Supplier, need: Need) -> list[Refusal]:
+def refusals(supplier: Supplier, need: Need, transit_days: int) -> list[Refusal]:
     """Return every reason the supplier may not be invited. None means it qualifies."""
+    days = supplier.lead_time_days + transit_days
     missing = [c for c in need.certifications if c not in supplier.certifications]
     checks = [
         (supplier.status == SupplierStatus.BLOCKED, BLOCKED, "Blocked"),
@@ -35,6 +37,11 @@ def refusals(supplier: Supplier, need: Need) -> list[Refusal]:
             supplier.min_order_quantity > need.quantity,
             WHO_QUALIFIES,
             f"Minimum order is {supplier.min_order_quantity:,}",
+        ),
+        (
+            days > need.days_to_deliver,
+            WHO_QUALIFIES,
+            f"Needs {days} days to deliver, and has {need.days_to_deliver} from the quote deadline",
         ),
     ]
     return [Refusal(section, reason) for refused, section, reason in checks if refused]
@@ -47,12 +54,20 @@ def blocked_refusal(supplier: Supplier) -> Refusal | None:
     return Refusal(BLOCKED, f"{supplier.name} is blocked")
 
 
-def number_refusals(supplier_ids: list[str]) -> list[Refusal]:
-    """Return what is wrong with the number of suppliers invited."""
-    if len(set(supplier_ids)) < len(supplier_ids):
-        return [Refusal(HOW_MANY, "Each supplier may be invited only once")]
-    if not MIN_SUPPLIERS <= len(supplier_ids) <= MAX_SUPPLIERS:
-        return [Refusal(HOW_MANY, f"Invite {MIN_SUPPLIERS} to {MAX_SUPPLIERS} suppliers")]
+def shortage_refusals(qualifying: int, reason: str | None) -> list[Refusal]:
+    """Return why an RFQ can't go on with so few suppliers, unless a reason covers it."""
+    if qualifying == 0:
+        return [Refusal(HOW_MANY, "No supplier qualifies for this RFQ")]
+    if qualifying < MIN_SUPPLIERS and not reason:
+        return [Refusal(HOW_MANY, f"Going on when only {qualifying} qualify needs a reason")]
+    return []
+
+
+def number_refusals(chosen: int, qualifying: int) -> list[Refusal]:
+    """Return what is wrong with the number of suppliers invited, of those that qualify."""
+    fewest = min(MIN_SUPPLIERS, qualifying)
+    if not fewest <= chosen <= MAX_SUPPLIERS:
+        return [Refusal(HOW_MANY, f"Invite {fewest} to {MAX_SUPPLIERS} suppliers")]
     return []
 
 

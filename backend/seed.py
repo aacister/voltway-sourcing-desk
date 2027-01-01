@@ -1,4 +1,4 @@
-"""Rebuild the database from data/. Run with npm run seed."""
+"""Rebuild the database from data/ and context/. Run with npm run seed."""
 
 import json
 import os
@@ -6,26 +6,41 @@ from datetime import UTC, date, datetime, time
 from decimal import Decimal
 from pathlib import Path
 from typing import Any
+from uuid import uuid4
 
 from sqlalchemy import Column, Connection, Date, Engine, Table, func, insert, select
 from sqlalchemy.schema import CreateSchema
 
 from backend.auth_users import admin_client, save_users
 from backend.clock import Speed
+from backend.context_files import read_products, read_sections
 from backend.database import SCHEMA, SQLITE, create_database, database_url
+from backend.rfq_rules import CURRENCY
 from backend.statuses import EventStatus
-from backend.tables import Exact, events, metadata, purchase_orders, rfqs, suppliers, users
+from backend.suggested_prices import paid_lately, with_usual_extras
+from backend.tables import (
+    Exact,
+    duty_rates,
+    events,
+    freight_rates,
+    metadata,
+    products,
+    purchase_orders,
+    rfqs,
+    sections,
+    suppliers,
+    users,
+)
 
 DATA = Path(__file__).parent.parent / "data"
 RFQ_PAYMENT_TERMS_DAYS = 45  # The preferred terms in POL-5.1
-RFQ_CURRENCY = "USD"
 OPENING_TIME = time(9, tzinfo=UTC)
 
 Row = dict[str, Any]
 
 
 def rebuild(engine: Engine) -> dict[str, int]:
-    """Drop and recreate the app's tables, load data/, and return each table's row count."""
+    """Drop, recreate and load the app's tables, and return each table's row count."""
     with engine.begin() as connection:
         if engine.dialect.name != SQLITE:
             connection.execute(CreateSchema(SCHEMA, if_not_exists=True))
@@ -41,19 +56,47 @@ def rebuild(engine: Engine) -> dict[str, int]:
 def _load_data(connection: Connection) -> None:
     """Load every file, in an order that satisfies the foreign keys."""
     seeded_events = _read("events.json")
-    waiting = {"status": EventStatus.WAITING_FOR_RFQ_APPROVAL}
-    terms = {"payment_terms_days": RFQ_PAYMENT_TERMS_DAYS, "currency": RFQ_CURRENCY}
+    terms = {
+        "payment_terms_days": RFQ_PAYMENT_TERMS_DAYS,
+        "currency": CURRENCY,
+        "citations": [],
+    }
     _insert(connection, users, _read("users.json"))
     _insert(connection, suppliers, _read("suppliers.json"))
     _insert(connection, purchase_orders, _read("spend.json"))
-    _insert(connection, events, [event | waiting | _clock(event) for event in seeded_events])
+    _insert(connection, products, read_products())
+    _insert(connection, sections, read_sections())
+    _insert(connection, duty_rates, _read("market/duty_rates.json"))
+    _insert(connection, freight_rates, _read("market/freight_rates.json"))
+    _insert(
+        connection, events, [e | _as_planned(e) | _limits(connection, e) for e in seeded_events]
+    )
     _insert(connection, rfqs, [e | terms | {"event_id": e["id"]} for e in seeded_events])
 
 
-def _clock(event: Row) -> Row:
-    """Return an event's clock, standing still on the morning it opens."""
+def _as_planned(event: Row) -> Row:
+    """Return where an event stands once it has an RFQ, its clock still on the morning it opens."""
     opens = datetime.combine(date.fromisoformat(event["opens_on"]), OPENING_TIME)
-    return {"clock_time": opens, "clock_speed": Speed.A_WEEK_IN_15_SECONDS}
+    return {
+        "status": EventStatus.WAITING_FOR_RFQ_APPROVAL,
+        "run_id": str(uuid4()),
+        "turn": 0,
+        "is_stopped": False,
+        "clock_time": opens,
+        "clock_speed": Speed.A_WEEK_IN_15_SECONDS,
+    }
+
+
+def _limits(connection: Connection, event: Row) -> Row:
+    """Return an event's limits on total cost. The file's are on price alone."""
+    paid = paid_lately(connection, event["product"], date.fromisoformat(event["opens_on"]))
+    assert paid  # Every seeded event is for a product that Voltway buys regularly
+    return {
+        f"{name}_cost_per_unit_usd": str(
+            with_usual_extras(Decimal(event[f"{name}_unit_price_usd"]), paid)
+        )
+        for name in ("target", "walk_away")
+    }
 
 
 def _read(name: str) -> list[Row]:

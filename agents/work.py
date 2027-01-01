@@ -1,8 +1,6 @@
 """Carries on with a negotiation from wherever it was left."""
 
 import logging
-from collections.abc import Iterator
-from contextlib import contextmanager
 from functools import cache
 from threading import Lock
 
@@ -13,18 +11,18 @@ from langgraph.types import Command, StateSnapshot
 from agents import api
 from agents.checkpoints import open_checkpoints
 from agents.negotiation import State, build_negotiation, first_state
+from agents.one_at_a_time import alone_on
 from agents.tracing import traced
 
 WORK_FAILED = "The negotiator ran into a problem it couldn't work around."
 
 log = logging.getLogger(__name__)
 _lock = Lock()
-_in_progress: set[str] = set()
 
 
 def carry_on(negotiation_id: str) -> None:
     """Take a negotiation's turn. The backend may ask again at any time without harm."""
-    with _alone_on(negotiation_id) as is_alone:
+    with alone_on(negotiation_id) as is_alone:
         if not is_alone:
             return
         try:
@@ -39,19 +37,6 @@ def carry_on(negotiation_id: str) -> None:
 def get_graph() -> CompiledStateGraph[State]:
     """Return the negotiation graph, made once."""
     return build_negotiation(open_checkpoints())
-
-
-@contextmanager
-def _alone_on(negotiation_id: str) -> Iterator[bool]:
-    """Say whether nothing else is working on a negotiation, and keep it so."""
-    with _lock:
-        is_alone = negotiation_id not in _in_progress
-        _in_progress.add(negotiation_id)
-    try:
-        yield is_alone
-    finally:
-        if is_alone:
-            _in_progress.remove(negotiation_id)
 
 
 def _take_turn(negotiation_id: str, negotiation: api.Negotiation) -> None:

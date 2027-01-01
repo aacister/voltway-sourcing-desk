@@ -12,10 +12,9 @@ from langgraph.graph.state import CompiledStateGraph
 from langgraph.types import interrupt
 
 from agents import api
+from agents.asking import MODEL_FAILED, ModelFailed
 from agents.models import TRIES
-from agents.negotiator import Counteroffer, ModelFailed, Move, RefusedMove, decide
-
-MODEL_FAILED = "The model couldn't be reached, or gave no usable answer."
+from agents.negotiator import Counteroffer, Move, RefusedMove, decide
 
 
 class State(TypedDict):

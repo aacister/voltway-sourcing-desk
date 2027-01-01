@@ -1,17 +1,16 @@
 """Suppliers, and Voltway's history with them."""
 
-from datetime import date
 from decimal import Decimal
 
 from fastapi import APIRouter, HTTPException, status
 from pydantic import BaseModel
-from sqlalchemy import Connection, select
+from sqlalchemy import Connection
 
 from backend.dependencies import NEEDS_SIGN_IN, Database
 from backend.eligibility import blocked_refusal
+from backend.order_records import PurchaseOrder, orders_from
 from backend.spend import late_pct, rejected_pct, spend_by_year
 from backend.supplier_records import Supplier, all_suppliers, find_supplier
-from backend.tables import purchase_orders
 
 RECENT_ORDERS = 10
 
@@ -23,21 +22,6 @@ class YearSpend(BaseModel):
 
     year: int
     total_usd: Decimal
-
-
-class PurchaseOrder(BaseModel):
-    """One past order."""
-
-    id: str
-    product: str
-    ordered_on: date
-    quantity: int
-    currency: str
-    unit_price: Decimal
-    total_usd: Decimal
-    promised_on: date
-    delivered_on: date | None
-    units_rejected: int | None
 
 
 class SupplierProfile(BaseModel):
@@ -63,7 +47,7 @@ def get_supplier(supplier_id: str, database: Database) -> SupplierProfile:
     supplier = find_supplier(database, supplier_id)
     if supplier is None:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "There is no such supplier.")
-    past = _orders(database, supplier_id)
+    past = orders_from(database, supplier_id)
     return SupplierProfile(
         supplier=supplier,
         order_count=len(past),
@@ -80,13 +64,3 @@ def refuse_blocked(connection: Connection, supplier_id: str) -> None:
     refusal = supplier and blocked_refusal(supplier)
     if refusal:
         raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, str(refusal))
-
-
-def _orders(connection: Connection, supplier_id: str) -> list[PurchaseOrder]:
-    """Return a supplier's orders, newest first."""
-    query = (
-        select(purchase_orders)
-        .where(purchase_orders.c.supplier_id == supplier_id)
-        .order_by(purchase_orders.c.ordered_on.desc(), purchase_orders.c.id.desc())
-    )
-    return [PurchaseOrder.model_validate(row) for row in connection.execute(query).mappings()]

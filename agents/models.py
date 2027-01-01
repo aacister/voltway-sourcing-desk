@@ -2,16 +2,43 @@
 
 import os
 from decimal import Decimal
+from enum import StrEnum
+from typing import NamedTuple
 
 from langchain_core.messages import AIMessage
 from langchain_openai import ChatOpenAI
 from pydantic import BaseModel, SecretStr
 
 OPENROUTER = "https://openrouter.ai/api/v1"
-NEGOTIATOR = "openai/gpt-6-luna"
 TIMEOUT_SECONDS = 120
 TRIES = 3
+# Google's host fills a Structured Output with "test" or "placeholder", 8 times out of 8 when tried
+HOSTS = {"ignore": ["google-vertex"]}
 MAX_ANSWER_TOKENS = 16_000  # Reasoning included. OpenRouter sets aside the cost of this many
+
+
+class Role(StrEnum):
+    """An agent that asks a model."""
+
+    PLANNER = "planner"
+    SCOUT = "scout"
+    NEGOTIATOR = "negotiator"
+    ANALYST = "analyst"
+
+
+class Choice(NamedTuple):
+    """A model, and how hard it is to think. None leaves that to the model."""
+
+    model: str
+    effort: str | None
+
+
+CHOICES = {
+    Role.PLANNER: Choice("meta/muse-ember-1.1", None),
+    Role.SCOUT: Choice("meta/muse-ember-1.1", None),
+    Role.ANALYST: Choice("meta/muse-ember-1.1", None),
+    Role.NEGOTIATOR: Choice("openai/gpt-6-luna", "high"),
+}
 
 
 class ModelCall(BaseModel):
@@ -24,11 +51,12 @@ class ModelCall(BaseModel):
     cost_usd: Decimal
 
 
-def negotiator_model() -> ChatOpenAI:
-    """Return the negotiator's model, or the one that MODEL_NAME sets for every role."""
+def model_for(role: Role) -> ChatOpenAI:
+    """Return a role's model, or the one that MODEL_NAME sets for every role."""
+    choice = CHOICES[role]
     return ChatOpenAI(
-        model=os.environ.get("MODEL_NAME") or NEGOTIATOR,
-        reasoning_effort="high",
+        model=os.environ.get("MODEL_NAME") or choice.model,
+        reasoning_effort=choice.effort,
         base_url=OPENROUTER,
         api_key=SecretStr(os.environ["OPENROUTER_API_KEY"]),
         use_responses_api=False,

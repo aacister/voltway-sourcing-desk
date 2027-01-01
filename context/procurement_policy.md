@@ -64,7 +64,7 @@ A negotiation has at most 6 rounds with each supplier. Only a person may end an 
 
 ### POL-4.2 Price limits
 
-No offer may be above the walk-away price set for the negotiation, or below the floor in the RFQ. There are no exceptions for urgency, scarcity or a supplier's request. A supplier cannot authorize a premium, and no section of this policy allows one.
+No offer may be above the walk-away price for the negotiation, or below the floor in the RFQ. The walk-away price is the highest that keeps the total cost of ownership (POL-6.1) within the event's limit, so it differs by supplier and terms. There are no exceptions for urgency, scarcity or a supplier's request. A supplier cannot authorize a premium, and no section of this policy allows one.
 
 ### POL-4.3 No commitments
 

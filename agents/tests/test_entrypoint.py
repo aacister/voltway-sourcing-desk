@@ -9,18 +9,26 @@ from agents import connection, entrypoint
 from agents.tracing import traced
 
 
-def test_work_is_accepted_before_it_is_done(monkeypatch: pytest.MonkeyPatch) -> None:
+@pytest.mark.parametrize(
+    ("payload", "does"),
+    [
+        ({"operation": "resume_thread", "negotiation_id": "n-1"}, "carry_on"),
+        ({"operation": "resume_event", "run_id": "n-1"}, "carry_on_event"),
+    ],
+)
+def test_work_is_accepted_before_it_is_done(
+    monkeypatch: pytest.MonkeyPatch, payload: dict[str, str], does: str
+) -> None:
     may_finish, finished = Event(), Event()
     asked: list[str] = []
 
-    def work(negotiation_id: str) -> None:
+    def work(id_: str) -> None:
         may_finish.wait(5)
-        asked.append(negotiation_id)
+        asked.append(id_)
         finished.set()
 
-    monkeypatch.setattr(entrypoint, "carry_on", work)
+    monkeypatch.setattr(entrypoint, does, work)
     app = TestClient(entrypoint.app)
-    payload = {"operation": "resume_thread", "negotiation_id": "n-1"}
     assert app.post("/invocations", json=payload).json() == {"accepted": True}
     assert asked == []
     assert app.get("/ping").json()["status"] == "HealthyBusy"

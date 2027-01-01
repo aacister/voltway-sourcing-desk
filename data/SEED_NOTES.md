@@ -26,8 +26,8 @@ All figures are plausible but made up. None are real market prices, exchange rat
 
 - There are 12: `evt-001` to `evt-006` for evaluation, and `evt-007` to `evt-012` held out.
 - Every event has at least 3 active suppliers that hold the required certifications and accept the quantity.
-- Three events fall within a category manager's $50,000 limit at the walk-away price. The rest need the procurement director.
-- Target and walk-away prices are stored on each event, and the negotiators use them as they are.
+- Three events fall within a category manager's $50,000 limit at the walk-away price in the file. The rest need the procurement director.
+- Target and walk-away prices are stored on each event. Seeding turns them into limits on total cost, by adding what the last 6 months of orders for the product usually cost beyond the price, such as 12.4% for 21700 cells.
 
 ## Market data
 

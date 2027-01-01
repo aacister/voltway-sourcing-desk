@@ -1,37 +1,58 @@
-"""Asks the agents to take each negotiation's turn, again until they have moved."""
+"""Asks the agents to take each of their turns, again until they have moved."""
 
 import logging
+from collections.abc import Callable
 from datetime import timedelta
+from typing import NamedTuple
 
-from sqlalchemy import Connection, or_, update
+from sqlalchemy import Column, ColumnElement, Connection, Table, or_, update
 
-from backend.agent_service import resume_thread
+from backend.agent_service import resume_event, resume_thread
 from backend.clock import now
+from backend.event_steps import AGENTS_STEPS
 from backend.runtime_calls import Unreachable
 from backend.statuses import ThreadStatus
-from backend.tables import threads
+from backend.tables import events, threads
 
 ASK_AGAIN_AFTER = timedelta(seconds=10)  # Real time
 
 log = logging.getLogger(__name__)
 
 
-def claim_turns(connection: Connection) -> list[str]:
-    """Return the negotiations to ask the agents about, each marked as asked."""
-    is_due = or_(threads.c.asked_at.is_(None), threads.c.asked_at < now() - ASK_AGAIN_AFTER)
-    claim = (
-        update(threads)
-        .where(threads.c.status == ThreadStatus.NEGOTIATING, is_due)
-        .values(asked_at=now())
-    )
-    return list(connection.execute(claim.returning(threads.c.negotiation_id)).scalars())
+class Turn(NamedTuple):
+    """A turn to ask the agents to take, and the operation that asks for it."""
+
+    ask: Callable[[str], None]
+    id: str
 
 
-def ask_agents(negotiation_ids: list[str]) -> None:
+def claim_turns(connection: Connection) -> list[Turn]:
+    """Return the turns to ask the agents to take, each marked as asked."""
+    at_work = (events.c.status.in_(AGENTS_STEPS), events.c.is_stopped.is_(False))
+    negotiating = threads.c.status == ThreadStatus.NEGOTIATING
+    return [
+        *(Turn(resume_event, i) for i in _claim(connection, events, events.c.run_id, *at_work)),
+        *(
+            Turn(resume_thread, i)
+            for i in _claim(connection, threads, threads.c.negotiation_id, negotiating)
+        ),
+    ]
+
+
+def ask_agents(turns: list[Turn]) -> None:
     """Ask the agents to carry on. If they can't be reached, they are asked again later."""
-    for negotiation_id in negotiation_ids:
+    for turn in turns:
         try:
-            resume_thread(negotiation_id)
+            turn.ask(turn.id)
         except Unreachable as error:
             log.warning("The agents were not reached: %r", error.__cause__)
             return
+
+
+def _claim(
+    connection: Connection, table: Table, id_: Column[str], *is_turn: ColumnElement[bool]
+) -> list[str]:
+    """Mark the records whose turn is due as asked, and return their ids."""
+    is_due = or_(table.c.asked_at.is_(None), table.c.asked_at < now() - ASK_AGAIN_AFTER)
+    claim = update(table).where(*is_turn, is_due).values(asked_at=now())
+    return list(connection.execute(claim.returning(id_)).scalars())

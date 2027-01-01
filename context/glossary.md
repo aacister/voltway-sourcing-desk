@@ -44,4 +44,4 @@ Owned by data governance.
 | UL 2849 | A United States safety standard for e-bike electrical systems |
 | UN 38.3 | The United Nations tests that lithium cells must pass before they can be transported |
 | UN 4G | A United Nations rating for fiberboard boxes that carry dangerous goods |
-| Walk-away price | The highest unit price Voltway will pay in a negotiation. Confidential |
+| Walk-away price | The highest unit price Voltway will pay a supplier, which keeps the total cost within the event's walk-away limit. Confidential |

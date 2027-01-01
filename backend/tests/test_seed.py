@@ -13,11 +13,21 @@ COUNTS = {
     "users": 4,
     "suppliers": 25,
     "purchase_orders": 1500,
+    "products": 10,
+    "sections": 37,
+    "duty_rates": 23,
+    "freight_rates": 168,
     "events": 6,
     "rfqs": 6,
     "threads": 0,
     "messages": 0,
     "moves": 0,
+    "questions": 0,
+    "submissions": 0,
+    "shortlist_entries": 0,
+    "cost_breakdowns": 0,
+    "recommendations": 0,
+    "awards": 0,
     "model_calls": 0,
     "stops": 0,
 }
@@ -33,7 +43,7 @@ def test_event_waits_for_its_rfq(seeded: Engine) -> None:
     with seeded.connect() as connection:
         event = connection.execute(query).mappings().one()
     assert event[events.c.status] == EventStatus.WAITING_FOR_RFQ_APPROVAL
-    assert event[events.c.walk_away_unit_price_usd] == Decimal("2.95")
+    assert event[events.c.walk_away_cost_per_unit_usd] == Decimal("3.32")  # 2.95, and 12.4% more
     assert event[rfqs.c.quantity] == 300000
     assert event[rfqs.c.quote_deadline] == date(2027, 1, 25)
     assert event[rfqs.c.currency] == "USD"

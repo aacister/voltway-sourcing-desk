@@ -20,14 +20,14 @@ FastAPI with SQLAlchemy Core, so each query is written once for both databases.
 
   Each message records the policy and playbook sections it cites.
 - **The rules, enforced whatever the agents do:**
-  - `offers.py` refuses an offer above the negotiator's walk-away price or below the RFQ's floor.
+  - `offers.py` refuses an offer above the negotiator's walk-away price or below the RFQ's floor. That price is the highest that keeps the offer's total cost within the event's walk-away limit.
   - `awards.py` makes an award only for a signed-in user within their limit: the procurement director over $50,000, otherwise the category manager. A sole-source award needs a recorded justification.
   - `fairness.py` checks that every invited supplier has the same RFQ and deadline.
   - `suppliers.py` refuses any message to a supplier on the blocked list.
 
-  Each refusal is a 422 naming the policy section.
+  Each refusal is a 422 naming the policy section, or a 403 for an award over the person's limit.
 - **Total cost of ownership** is `tco.py`: pure functions of the offer and the market data (price, freight, duties, payment terms and quality risk), with `Decimal` throughout.
-- **The sim clock** is `clock.py`. Each event has its own simulated time and speed, and every part reads the time only through it. The speed applies while a supplier's reply is on its way; otherwise the clock runs at real speed. A supplier's reply carries the simulated time it's due, and the clock releases it then.
+- **The sim clock** is `clock.py`. Each event has its own simulated time and speed, and every part reads the time only through it. The speed applies only while every message of ours has an answer on its way or in, at least one is on its way, and no negotiator has a turn to take. Otherwise the clock runs at real speed. A supplier's reply carries the simulated time it's due, and the clock releases it then.
 - **The Supplier Sim's webhook** is `POST /api/webhooks/supplier`, checked in `webhook.py`: an HMAC-SHA256 of the body and a timestamp with `SUPPLIER_WEBHOOK_SECRET`, in the `X-Sourcing-Signature` header, compared with `hmac.compare_digest`. A reply that fails the check is refused with a 401. A valid reply is recorded, then the backend asks the buyer agents to resume that supplier's thread.
 - **Reaching the other parts.** The backend reaches the buyer agents through `agent_service.py`, the Copilot through `copilot_service.py` and the Supplier Sim through `supplier_service.py`, one JSON payload per operation. All three send on `runtime_calls.py`, which uses one of two routes:
   - on the laptop: the AgentCore app's `/invocations` at its local port, which only this computer can reach. None of them is sent the agents' key, which proves the agents' identity to the backend
@@ -46,11 +46,11 @@ The buyer agents, in parts kept apart as `docs/CODE_STANDARDS.md` describes.
 - **The sourcing graph** (`graph.py`) is a hand-written LangGraph `StateGraph`:
 
   ```
-  plan_rfq → approve_rfq (interrupt) → scout → negotiate (Send, one per supplier) → analyze → recommend → approve_award (interrupt) → draft_contract
+  plan → wait_for_approval (interrupt) → shortlist → wait_for_negotiations (interrupt) → analyze
   ```
 
-  `max_concurrency` caps the negotiators at once.
-- **The negotiation subgraph** (`negotiation.py`):
+  `plan`, `shortlist` and `analyze` are one subgraph, `role_step.py`, given a different role. The backend starts each negotiation as its supplier's quote arrives, and resumes this graph when the last one ends. The contract drafter joins in stage 6.
+- **The negotiation graph** (`negotiation.py`), one run for each supplier, with its own checkpoints. As `Send` branches of the sourcing graph, each would wait for the slowest:
 
   ```
   send_message → check_outgoing → wait_for_reply (interrupt) → screen_incoming → respond → send_message, final_offer or walk_away
@@ -59,16 +59,26 @@ The buyer agents, in parts kept apart as `docs/CODE_STANDARDS.md` describes.
   - The negotiator's reply is a Structured Output: the message text and the structured offer.
   - A conditional edge chooses the next node in code: the round count, the walk-away limit and the guardrail results.
   - `wait_for_reply` holds only the `interrupt()`, resumed with the answered round's number when the backend says a supplier has replied. The reply itself is read from the backend.
-- **Each negotiator's input** is built by the backend's `negotiation_input.py`, so the budget and other suppliers' offers never reach the agents. Its target and walk-away prices are the ones recorded on the event.
+- **The award review** (`award_review.py`) is a swarm: a LangGraph `StateGraph` of its own, with a node for each specialist and its own checkpoints, one run for each review.
+
+  ```
+  cost ⇄ supplier_risk ⇄ policy, each to either of the others, or to END
+  ```
+
+  - A specialist's answer is a Structured Output: what it found, and either a handover or the conclusion. Its node returns `Command(goto=...)` with the specialist it chose, so the agents choose the route and no supervisor does.
+  - Code holds the limits: every specialist before a conclusion, the number of turns and the spending.
+  - The backend starts a review, builds each specialist's input and records each turn. The sourcing graph doesn't wait for it.
+  - We don't use the `langgraph-swarm` package. Its agents hand over as tool calls and share one list of messages, while ours each see different records and save each turn through the app.
+- **Each negotiator's input** is built by the backend's `negotiation_input.py`, so the budget and other suppliers' offers never reach the agents. Its target and walk-away prices are worked out for its supplier from the event's limits on total cost.
 - **The guardrails:**
   - `check_outgoing` runs the code checks in `outgoing_rules.py` first, then a second model with a Structured Output verdict.
-  - `screen_incoming` runs the check for hidden instructions on the screening model. A flagged reply goes to the backend's quarantine, and the subgraph pauses for a human.
+  - `screen_incoming` runs the check for hidden instructions on the screening model. A flagged reply goes to the backend's quarantine, and the graph pauses for a human.
 - **Checkpoints.** The graphs save their state after every step with `PostgresSaver` in the same Supabase database, in the `sourcing_agents` schema, with `durability="sync"`, on a shared `ConnectionPool` of at most 4 connections. The agents are synchronous throughout, since async Postgres connections don't work with Windows' default event loop.
-- **The models.** `models.py` builds each role's model with `langchain-openai`'s `ChatOpenAI` at OpenRouter's address. Each call's cost comes from OpenRouter's `usage.cost` on the reply. With `MODEL_NAME` set, every role uses that model.
+- **The models.** `models.py` builds each role's model with `langchain-openai`'s `ChatOpenAI` at OpenRouter's address. Each call's cost comes from OpenRouter's `usage.cost` on the reply. With `MODEL_NAME` set, every role uses that model. OpenRouter chooses between the companies that host a model, and we rule out Google's: there, `meta/muse-ember-1.1` fills Structured Outputs with placeholder words.
 - **The tools.** `tool_route.py` chooses the route, and `tools.py` holds the tools and the context they read through `ToolRuntime`: the event, the supplier, the role and the route. The tools fill these in from the context and never take them from the model.
 - **Memory.** With `SOURCING_MEMORY_ID` set and a run that isn't an evaluation, `memory.py` gives the graphs `AgentCoreMemoryStore` from `langgraph-checkpoint-aws` as their store. A finished negotiation saves the supplier's behavior and outcome to `("suppliers", <id>)`, and an event's result to `("categories", <name>)`.
 - **The improver** (`improver.py`) is a LangChain `create_agent` with tools to read evaluation results, propose a configuration version and run an evaluation. It pauses for a manager's approval with `HumanInTheLoopMiddleware`, and `ModelCallLimitMiddleware` caps its model calls in a round at 20.
-- **The AgentCore app.** `entrypoint.py` is a `BedrockAgentCoreApp` with one `@app.entrypoint`. It reads each operation's payload (`start_event`, `resume_thread`, `resume_approval`, `run_evaluation`, `run_improver_round`, `health`) with a Pydantic discriminated union. It answers `{"accepted": true}` at once and runs the work on its own thread, registered with `app.add_async_task`. `identity.py` fetches the credentials on Runtime.
+- **The AgentCore app.** `entrypoint.py` is a `BedrockAgentCoreApp` with one `@app.entrypoint`. It reads each operation's payload (`resume_event`, `resume_thread`, `run_evaluation`, `run_improver_round`, `health`) with a Pydantic discriminated union. It answers `{"accepted": true}` at once and runs the work on its own thread, registered with `app.add_async_task`. `identity.py` fetches the credentials on Runtime.
 - **Tracing.** Every event is traced in Langfuse, in one session per event, with a span per supplier thread.
 
 ### `agents/copilot/`
@@ -151,7 +161,7 @@ All models run through OpenRouter. This is a starting point; the evaluations con
 | Role | Model | Effort |
 |---|---|---|
 | Negotiators | `openai/gpt-6-luna` | high |
-| Planner, scout, analyst's explanation, contract drafter | `meta/muse-ember-1.1` | default |
+| Planner, scout, analyst's explanation, award review, contract drafter | `meta/muse-ember-1.1` | default |
 | `screen_incoming`, `check_outgoing` | `meta/muse-ember-1.1` | default |
 | Supplier personas | `meta/muse-ember-1.1` | default |
 | Judge | `deepseek/deepseek-v4.1-flash` (a different family from the negotiators) | max |

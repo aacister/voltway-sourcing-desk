@@ -6,7 +6,7 @@ from fastapi.testclient import TestClient
 from sqlalchemy import Engine
 
 from backend.heartbeat import beat
-from backend.tests.approvals import THREE_CELL_SUPPLIERS, approve, event
+from backend.tests.approvals import THREE_CELL_SUPPLIERS, event, send_rfq
 from backend.tests.apps import AppStandIn
 from backend.tests.real_time import RealTime
 from backend.tests.supplier_sim import WEBHOOK, answer, reply_to, signed
@@ -14,7 +14,7 @@ from backend.tests.supplier_sim import WEBHOOK, answer, reply_to, signed
 
 def _first_thread(client: TestClient) -> int:
     """Send an RFQ and return its first thread."""
-    approve(client, THREE_CELL_SUPPLIERS)
+    send_rfq(client, THREE_CELL_SUPPLIERS)
     return event(client)["threads"][0]["id"]
 
 
@@ -24,11 +24,13 @@ def test_a_signed_reply_is_recorded_once(
     body = reply_to(_first_thread(client))
     assert client.post(WEBHOOK, content=body, headers=signed(body)).status_code == 204
     assert client.post(WEBHOOK, content=body, headers=signed(body)).status_code == 409
+    for message in sim.received:  # The clock waits for the others' answers, and refuses a second
+        answer(client, message, "2027-01-30T09:00:00Z")
     real_time.pass_by(minutes=1)
     beat(seeded)
     assert client.post(WEBHOOK, content=body, headers=signed(body)).status_code == 409
     thread = event(client)["threads"][0]
-    assert thread["status"] == "quoted"
+    assert thread["status"] == "negotiating"
     assert [m["sender"] for m in thread["messages"]] == ["voltway", "supplier"]
     assert thread["messages"][1]["offer"] == {
         "unit_price": "3.01",
@@ -76,11 +78,11 @@ def test_a_reply_can_arrive_while_the_rfq_is_still_being_sent(
         answers.append(answer(client, message).status_code)
 
     sim.on_receipt = answer_at_once
-    approve(client, THREE_CELL_SUPPLIERS)
+    send_rfq(client, THREE_CELL_SUPPLIERS)
     assert answers == [204, 204, 204]
     real_time.pass_by(minutes=1)
     beat(seeded)
-    assert {t["status"] for t in event(client)["threads"]} == {"quoted"}
+    assert {t["status"] for t in event(client)["threads"]} == {"negotiating"}
 
 
 def test_a_reply_proves_that_the_message_was_delivered(client: TestClient, sim: AppStandIn) -> None:

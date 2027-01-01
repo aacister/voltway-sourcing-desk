@@ -2,6 +2,8 @@
 
 import os
 import sqlite3
+from functools import cache
+from threading import Lock
 
 from langgraph.checkpoint.base import BaseCheckpointSaver
 from langgraph.checkpoint.postgres import PostgresSaver
@@ -15,9 +17,18 @@ SQLITE = "sqlite:///"
 LOCAL_DATABASE = f"{SQLITE}sourcing.db"
 MAX_CONNECTIONS = 4
 
+_lock = Lock()
+
 
 def open_checkpoints() -> BaseCheckpointSaver[str]:
-    """Return the saver for the database in DATABASE_URL, with its tables ready."""
+    """Return the one saver for every graph."""
+    with _lock:
+        return _open()
+
+
+@cache
+def _open() -> BaseCheckpointSaver[str]:
+    """Open the saver for the database in DATABASE_URL, with its tables ready."""
     address = os.environ.get("DATABASE_URL") or LOCAL_DATABASE
     if address.startswith(SQLITE):
         file = address.removeprefix(SQLITE)

@@ -32,6 +32,15 @@ def spend_by_year(orders: Sequence[Order]) -> dict[int, Decimal]:
     return dict(sorted(totals.items()))
 
 
+def average_price_by_year(orders: Sequence[Order]) -> dict[int, Decimal]:
+    """Return the average price of a unit ordered in each year, in US dollars."""
+    units: dict[int, int] = {}
+    for order in orders:
+        units[order.ordered_on.year] = units.get(order.ordered_on.year, 0) + order.quantity
+    spent = spend_by_year(orders)
+    return {year: (spent[year] / units[year]).quantize(Decimal("0.01")) for year in spent}
+
+
 def late_pct(orders: Sequence[Order]) -> Decimal | None:
     """Return the percentage of delivered orders that arrived late, or None if none has arrived."""
     late = [o.delivered_on > o.promised_on for o in orders if o.delivered_on]
