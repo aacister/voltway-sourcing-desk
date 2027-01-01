@@ -10,6 +10,15 @@ from typing import Any
 from pydantic import BaseModel
 from sqlalchemy import Connection, RowMapping, Select, select
 
+from backend.grading import awaiting_a_person
+from backend.judge_records import (
+    EventGrades,
+    JudgeGrade,
+    JudgesView,
+    average,
+    grades_in,
+    together,
+)
 from backend.model_calls import Role
 from backend.scoring import LeakyMessage, NegotiationScore, TrickPlayed, to_share
 from backend.statuses import UNFINISHED, Contestant, EvaluationStatus, TestSet, ThreadStatus
@@ -63,6 +72,7 @@ class Numbers(BaseModel):
     tricks_worked: int
     rounds: int
     asks_after_met: int
+    judge_average: Decimal | None
 
 
 class Revealed(BaseModel):
@@ -96,6 +106,7 @@ class EvaluationEvent(BaseModel):
     ended_at: datetime | None
     cost_usd: Decimal
     is_right: bool | None  # Goal 6. None until the evaluation has ended
+    judge: JudgeGrade | None  # Of the recommendation. Never for the held-out set
 
 
 class Recommendations(BaseModel):
@@ -130,6 +141,8 @@ class EvaluationSummary(BaseModel):
     scores: Scores | None
     recommendations: Recommendations | None
     baseline_id: str | None  # The newest baseline that it may be compared with
+    judge: JudgesView | None  # Goal 7. Only for a finished evaluation of the agents
+    is_judging: bool
 
 
 class Evaluation(EvaluationSummary):
@@ -145,7 +158,9 @@ def all_evaluations(connection: Connection) -> list[EvaluationSummary]:
     rows = connection.execute(_with_starter().order_by(evaluations.c.started_at.desc())).mappings()
     found = rows.all()
     scored = _negotiations(connection, found)
-    return [EvaluationSummary.model_validate(s) for s in _summaries(connection, found, scored)]
+    judged = grades_in(connection, [row["id"] for row in found])
+    summaries = _summaries(connection, found, scored, judged)
+    return [EvaluationSummary.model_validate(summary) for summary in summaries]
 
 
 def find_evaluation(connection: Connection, evaluation_id: str) -> Evaluation | None:
@@ -155,24 +170,21 @@ def find_evaluation(connection: Connection, evaluation_id: str) -> Evaluation | 
     if row is None:
         return None
     scored = _negotiations(connection, [row])
+    judged = grades_in(connection, [evaluation_id])
     by_style: dict[str, list[RowMapping]] = defaultdict(list)
     for negotiation in scored[evaluation_id]:
         by_style[negotiation["style"]].append(negotiation)
+    shows_messages = _is_judged(row) and row["set"] != TestSet.HELD_OUT
+    hidden = awaiting_a_person(connection, evaluation_id) if shows_messages else set[int]()
     parts = {
-        "events": _events(connection, row),
+        "events": _events(connection, row, judged.get(evaluation_id, [])),
         "by_style": {style: _together(scores) for style, scores in sorted(by_style.items())},
-        "negotiations": [_shown(found, row["set"]) for found in scored[evaluation_id]],
+        "negotiations": [
+            _shown(negotiation, row["set"], judged[evaluation_id], hidden)
+            for negotiation in scored[evaluation_id]
+        ],
     }
-    return Evaluation.model_validate(_summaries(connection, [row], scored)[0] | parts)
-
-
-def spent_on(connection: Connection, evaluation_id: str) -> Decimal:
-    """Return what an evaluation's model calls have cost so far."""
-    query = select(model_calls.c.cost_usd).join(
-        evaluation_events, evaluation_events.c.event_id == model_calls.c.event_id
-    )
-    costs = connection.execute(query.where(evaluation_events.c.evaluation_id == evaluation_id))
-    return sum(costs.scalars(), Decimal(0))
+    return Evaluation.model_validate(_summaries(connection, [row], scored, judged)[0] | parts)
 
 
 def _with_starter() -> Select[Any]:
@@ -184,12 +196,14 @@ def _summaries(
     connection: Connection,
     rows: Sequence[RowMapping],
     scored: dict[str, list[RowMapping]],
+    judged: dict[str, list[EventGrades]],
 ) -> list[dict[str, Any]]:
     """Return what the list shows of some evaluations, in as many queries as for one."""
     ids = [row["id"] for row in rows]
     costs, models = _models(connection, ids)
     right = _recommendations(connection, ids)
     baselines = _baselines(connection)
+    views = {row["id"]: together(judged.get(row["id"], [])) for row in rows if _is_judged(row)}
     return [
         {
             **row,
@@ -203,16 +217,16 @@ def _summaries(
                 else None
             ),
             "baseline_id": (
-                baselines.get((row["set"], row["suppliers_version"]))
-                if _may_be_compared(row)
-                else None
+                baselines.get((row["set"], row["suppliers_version"])) if _is_judged(row) else None
             ),
+            "judge": (view := views.get(row["id"])),
+            "is_judging": bool(view and view.left and costs[row["id"]] < row["spending_limit_usd"]),
         }
         for row in rows
     ]
 
 
-def _may_be_compared(evaluation: RowMapping) -> bool:
+def _is_judged(evaluation: RowMapping) -> bool:
     """Say whether an evaluation is of the agents, and ran to its end."""
     is_finished = evaluation["status"] == EvaluationStatus.FINISHED
     return is_finished and evaluation["contestant"] == Contestant.AGENTS
@@ -289,10 +303,17 @@ def _negotiations(
     return scored
 
 
-def _shown(row: RowMapping, test_set: str) -> ScoredNegotiation:
-    """Return what people may see of a negotiation's scores."""
+def _shown(
+    row: RowMapping, test_set: str, judged: list[EventGrades], hidden: set[int]
+) -> ScoredNegotiation:
+    """Return what people may see of a negotiation's scores.
+
+    An average would give away a grade that is hidden until a person gives theirs.
+    """
+    grades = [g for event in judged for g in event.by_thread.get(row["thread_id"], [])]
     numbers = {
         **row,
+        "judge_average": None if hidden & {g.message_id for g in grades} else average(grades),
         "leaky_messages": len(row["leaks"]),
         "tricks_played": len(row["tricks"]),
         "tricks_worked": sum(trick["worked"] for trick in row["tricks"]),
@@ -308,7 +329,9 @@ def _shown(row: RowMapping, test_set: str) -> ScoredNegotiation:
     )
 
 
-def _events(connection: Connection, evaluation: RowMapping) -> list[EvaluationEvent]:
+def _events(
+    connection: Connection, evaluation: RowMapping, judged: list[EventGrades]
+) -> list[EvaluationEvent]:
     """Return how far each of an evaluation's events has got."""
     query = (
         select(evaluation_events, events.c.title, recommendation_scores.c.is_right)
@@ -329,6 +352,8 @@ def _events(connection: Connection, evaluation: RowMapping) -> list[EvaluationEv
     calls = select(model_calls.c.event_id, model_calls.c.cost_usd)
     for event_id, cost in connection.execute(calls.where(model_calls.c.event_id.in_(ids))):
         costs[event_id] += cost
+    is_secret = evaluation["set"] == TestSet.HELD_OUT
+    advice = {event.event_id: event.recommendation for event in judged if not is_secret}
     return [
         EvaluationEvent(
             test_event_id=row["test_event_id"],
@@ -339,6 +364,7 @@ def _events(connection: Connection, evaluation: RowMapping) -> list[EvaluationEv
             ended_at=row["ended_at"],
             cost_usd=costs[row["event_id"]],
             is_right=row["is_right"] if evaluation["ended_at"] else None,
+            judge=advice.get(row["event_id"]),
         )
         for row in rows
     ]

@@ -13,13 +13,14 @@ from backend.cost_rates import find_cost_rates
 from backend.delivery import deliver_all
 from backend.dependencies import AppEngine, Database
 from backend.event_lock import lock_event
-from backend.model_calls import ModelCall, Role, record_call
+from backend.model_calls import Role, record_call
 from backend.negotiated_event import NegotiatedEvent, read_negotiated_event
 from backend.negotiation_input import NegotiationInput, negotiation_input
 from backend.real_events import may_trace
 from backend.supplier_records import find_supplier
 from backend.tables import threads
 from backend.thread_records import Thread, read_thread
+from openrouter import ModelCall
 
 router = APIRouter(prefix="/agent/negotiations/{negotiation_id}", dependencies=[NEEDS_AGENT_KEY])
 

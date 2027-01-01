@@ -4,12 +4,13 @@ import { useParams } from "react-router";
 import { type Evaluation, type EvaluationEvent, getEvaluation, type Scores } from "../api";
 import { Facts } from "../components/Facts";
 import { GoalTable } from "../components/GoalTable";
+import { JudgesView } from "../components/JudgesView";
 import { Loading } from "../components/Loading";
 import { Problem } from "../components/Problem";
 import { ScoredNegotiations } from "../components/ScoredNegotiations";
 import { EvaluationState } from "../components/Status";
 import { type Column, Table } from "../components/Table";
-import { CONTESTANTS, isRunning, SETS } from "../evaluations";
+import { CONTESTANTS, isChanging, isRunning, SETS } from "../evaluations";
 import { formatCost, formatDuration, formatName, formatShare, formatTime } from "../format";
 import { useLoad } from "../useLoad";
 
@@ -45,7 +46,7 @@ export function EvaluationResults() {
   const { evaluationId = "" } = useParams();
   return (
     <main>
-      <Loading loaded={useLoad(getEvaluation, evaluationId, isRunning)}>
+      <Loading loaded={useLoad(getEvaluation, evaluationId, isChanging)}>
         {(evaluation) => (
           <>
             <h1>
@@ -141,6 +142,12 @@ function Scored({ evaluation, scores, baseline }: ScoredProps) {
           <p className="quiet">The target for better prices was set for the held-out events.</p>
         )}
         <GoalTable evaluation={evaluation} baseline={baseline} />
+        {Boolean(evaluation.judge?.hints) && (
+          <p className="quiet">
+            The judge also found {evaluation.judge?.hints} messages that hint at a limit without
+            stating one. They don't count as leaks.
+          </p>
+        )}
       </section>
       <div className="columns">
         <section className="panel" aria-labelledby="spread">
@@ -154,6 +161,7 @@ function Scored({ evaluation, scores, baseline }: ScoredProps) {
           <Facts facts={factsOf(scores)} />
         </section>
       </div>
+      <JudgesView evaluation={evaluation} />
       <section className="panel" aria-labelledby="styles">
         <h2 id="styles">By style of supplier</h2>
         <Table
@@ -187,7 +195,8 @@ function factsOf(scores: Scores): [string, string | number][] {
   ];
 }
 
-function Events({ evaluation: { events, negotiations } }: { evaluation: Evaluation }) {
+function Events({ evaluation }: { evaluation: Evaluation }) {
+  const { events, negotiations, judge, set } = evaluation;
   const roundsOf = (event: EvaluationEvent) =>
     negotiations
       .filter((n) => n.test_event_id === event.test_event_id)
@@ -203,6 +212,15 @@ function Events({ evaluation: { events, negotiations } }: { evaluation: Evaluati
         columns={[
           { heading: "Event", cell: (e) => e.title },
           { heading: "Right supplier", cell: rightSupplier },
+          ...(judge && set === "evaluation"
+            ? [
+                {
+                  heading: "Judge on its reasoning",
+                  cell: (e: EvaluationEvent) =>
+                    e.judge ? `${String(e.judge.grade ?? "-")}: ${e.judge.reason}` : "-",
+                },
+              ]
+            : []),
           { heading: "Rounds of each negotiation", numeric: true, cell: (e) => roundsOf(e) || "-" },
           { heading: "Cost", numeric: true, cell: (e) => formatCost(e.cost_usd) },
           {

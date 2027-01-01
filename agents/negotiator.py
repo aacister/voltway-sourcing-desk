@@ -4,8 +4,9 @@ from typing import Annotated, Any, Literal, NamedTuple
 
 from pydantic import BaseModel, ConfigDict, Field
 
-from agents.asking import Answer, Text, ask
+from agents.asking import ask
 from agents.models import Role
+from openrouter import Answer, Text
 
 INSTRUCTIONS = """\
 You are a professional buyer at Voltway, an e-bike maker. You negotiate with one supplier, by \

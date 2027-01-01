@@ -43,6 +43,7 @@ def test_a_message_is_accepted_then_answered_by_webhook(monkeypatch: pytest.Monk
 
     monkeypatch.setattr("supplier_sim.webhook.httpx2.post", post)
     monkeypatch.setenv("SUPPLIER_WEBHOOK_SECRET", "a-secret")
+    monkeypatch.setenv("SIM_MODE", "scripted")
     client = TestClient(app)
     accepted = client.post("/invocations", json=_message("kestrel-cells"))
     assert accepted.json() == {"accepted": True}

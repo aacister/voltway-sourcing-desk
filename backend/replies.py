@@ -3,7 +3,7 @@
 from datetime import datetime
 from typing import Annotated, NamedTuple
 
-from fastapi import APIRouter, Depends, Header, HTTPException, Request, status
+from fastapi import APIRouter, Depends, Header, HTTPException, Request, Response, status
 from pydantic import AwareDatetime, BaseModel, ValidationError
 from sqlalchemy import Connection, insert, select, update
 
@@ -11,10 +11,12 @@ from backend.comparisons import compare_when_over
 from backend.delivery import mark_delivered
 from backend.dependencies import Database
 from backend.event_clock import read_clock, settle_clock
+from backend.model_calls import Role, record_call
 from backend.statuses import ThreadStatus
 from backend.tables import messages, threads
 from backend.thread_records import IS_AWAITED, Offer, Sender, offer_columns
 from backend.webhook import SIGNATURE_HEADER, is_signed
+from openrouter import ModelCall
 
 router = APIRouter()
 
@@ -27,6 +29,7 @@ class Reply(BaseModel):
     due_at: AwareDatetime
     text: str
     offer: Offer | None  # None ends the negotiation
+    calls: list[ModelCall] = []  # To the model that worded it
 
 
 class Due(NamedTuple):
@@ -54,15 +57,27 @@ async def signed_reply(
 @router.post(
     "/webhooks/supplier", operation_id="receive_reply", status_code=status.HTTP_204_NO_CONTENT
 )
-def receive_reply(reply: Annotated[Reply, Depends(signed_reply)], database: Database) -> None:
-    """Hold a supplier's reply until it is due, once for each round."""
+def receive_reply(
+    reply: Annotated[Reply, Depends(signed_reply)], database: Database, response: Response
+) -> None:
+    """Hold a supplier's reply until it is due, once for each round.
+
+    What its wording cost is recorded even if nobody is waiting for it any more.
+    """
     query = select(threads.c.event_id).where(threads.c.id == reply.thread_id)
     event_id = database.execute(query).scalar_one_or_none()
     if event_id is None:
-        raise _not_waiting()
+        response.status_code = status.HTTP_409_CONFLICT
+        return
     settle_clock(database, event_id)
+    for call in reply.calls:
+        record_call(database, call, Role.SUPPLIER, event_id, reply.thread_id)
+    answered = _message_answered(database, reply)
+    if answered is None:
+        response.status_code = status.HTTP_409_CONFLICT
+        return
     # An answer proves that the message arrived, even if the supplier's receipt for it was lost
-    mark_delivered(database, _message_answered(database, reply))
+    mark_delivered(database, answered)
     database.execute(
         insert(messages).values(
             thread_id=reply.thread_id,
@@ -100,15 +115,13 @@ def release_due(connection: Connection, event_id: str) -> None:
         compare_when_over(connection, event_id)
 
 
-def _message_answered(connection: Connection, reply: Reply) -> int:
-    """Return the message that a reply answers. Refuse a reply to nothing, or a second one."""
+def _message_answered(connection: Connection, reply: Reply) -> int | None:
+    """Return the message that a reply answers, or None for a reply to nothing or a second one."""
     in_its_round = (messages.c.thread_id == reply.thread_id, messages.c.round == reply.round)
     is_open = threads.c.status != ThreadStatus.LEFT_OUT
     query = select(messages.c.sender, messages.c.id).join(threads).where(*in_its_round, is_open)
     in_round = {sender: message_id for sender, message_id in connection.execute(query)}
-    if Sender.VOLTWAY not in in_round or Sender.SUPPLIER in in_round:
-        raise _not_waiting()
-    return in_round[Sender.VOLTWAY]
+    return None if Sender.SUPPLIER in in_round else in_round.get(Sender.VOLTWAY)
 
 
 def _due(connection: Connection, event_id: str, time: datetime) -> list[Due]:
@@ -117,8 +130,3 @@ def _due(connection: Connection, event_id: str, time: datetime) -> list[Due]:
     query = select(messages.c.id, messages.c.thread_id, has_offer).join(threads)
     due = query.where(threads.c.event_id == event_id, IS_AWAITED, messages.c.sent_at <= time)
     return [Due(*row) for row in connection.execute(due)]
-
-
-def _not_waiting() -> HTTPException:
-    """Return the answer to a reply that no message is waiting for."""
-    return HTTPException(status.HTTP_409_CONFLICT, "This thread isn't waiting for a reply.")

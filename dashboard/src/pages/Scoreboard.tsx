@@ -4,7 +4,7 @@ import { type EvaluationSummary, listEvaluations } from "../api";
 import { Loading } from "../components/Loading";
 import { EvaluationState } from "../components/Status";
 import { type Column, Table } from "../components/Table";
-import { CONTESTANTS, isRunning, SETS } from "../evaluations";
+import { CONTESTANTS, isChanging, SETS } from "../evaluations";
 import { formatCost, formatDuration, formatTime } from "../format";
 import { GOALS } from "../goals";
 import { useLoad } from "../useLoad";
@@ -32,6 +32,12 @@ const COLUMNS: Column<EvaluationSummary>[] = [
     numeric: true,
     cell: (e) => score(e) ?? "-",
   })),
+  { heading: "Judge, messages", numeric: true, cell: (e) => e.judge?.message_average ?? "-" },
+  {
+    heading: "Judge, reasoning",
+    numeric: true,
+    cell: (e) => e.judge?.recommendation_average ?? "-",
+  },
   { heading: "Cost", numeric: true, cell: (e) => formatCost(e.cost_usd) },
   {
     heading: "Time",
@@ -75,5 +81,5 @@ export function Scoreboard() {
 }
 
 function isAnyRunning(evaluations: EvaluationSummary[]): boolean {
-  return evaluations.some(isRunning);
+  return evaluations.some(isChanging);
 }

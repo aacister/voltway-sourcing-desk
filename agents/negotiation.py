@@ -12,9 +12,10 @@ from langgraph.graph.state import CompiledStateGraph
 from langgraph.types import interrupt
 
 from agents import api
-from agents.asking import MODEL_FAILED, ModelFailed
+from agents.asking import MODEL_FAILED
 from agents.models import TRIES
 from agents.negotiator import Counteroffer, Move, RefusedMove, decide
+from openrouter import ModelFailed
 
 
 class State(TypedDict):

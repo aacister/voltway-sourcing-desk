@@ -40,6 +40,8 @@ COUNTS = {
     "evaluation_events": 0,
     "negotiation_scores": 0,
     "recommendation_scores": 0,
+    "judge_grades": 0,
+    "human_grades": 0,
 }
 
 

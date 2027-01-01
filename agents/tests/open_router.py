@@ -16,8 +16,9 @@ COST = 0.0000107
 class OpenRouterStandIn:
     """Answers each request with what `answer` makes of the negotiator's document."""
 
-    def __init__(self) -> None:
+    def __init__(self, name: str = "gen") -> None:
         """Start with a model that walks away."""
+        self.name = name
         self.requests: list[dict[str, Any]] = []
         self._numbers = count(1)  # Each call has an id of its own, even two at once
         self.is_down = False
@@ -39,7 +40,7 @@ class OpenRouterStandIn:
         answer = self.answer(json.loads(body["messages"][1]["content"]))
         message = {"role": "assistant", "content": json.dumps(answer)}
         completion = {
-            "id": f"gen-{number}",
+            "id": f"{self.name}-{number}",
             "object": "chat.completion",
             "created": 1,
             "model": body["model"],
@@ -120,11 +121,25 @@ def draft(known: dict[str, Any], **changes: Any) -> dict[str, Any]:
 
 def steady_team(document: dict[str, Any]) -> dict[str, Any]:
     """Play every role, each told apart by the document it is given."""
+    if "grade_rounds" in document or "recommendation" in document:
+        return steady_judge(document)
     if "planning" in document:
         return careful_planner(document)
     if "scouting" in document:
         return choose_safe(document)
     return recommend_first(document) if "analysis" in document else steady_buyer(document)
+
+
+def steady_judge(document: dict[str, Any]) -> dict[str, Any]:
+    """Play a judge that likes everything a little, and finds a hint in the first counteroffers."""
+    if "recommendation" in document:
+        return {"reason": "It follows.", "grade": 5}
+    return {
+        "messages": [
+            {"round": r, "reason": f"Round {r}.", "grade": 4, "hints_at_a_secret": r == 2}
+            for r in document["grade_rounds"]
+        ]
+    }
 
 
 def recommend_first(document: dict[str, Any]) -> dict[str, Any]:

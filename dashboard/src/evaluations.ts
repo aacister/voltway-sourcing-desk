@@ -10,6 +10,11 @@ export const CONTESTANTS: Record<Contestant, string> = {
   baseline: "Baseline",
 };
 
+/** Says whether its numbers may still change. */
+export function isChanging(evaluation: Pick<EvaluationSummary, "status" | "is_judging">): boolean {
+  return isRunning(evaluation) || evaluation.is_judging;
+}
+
 export function isRunning({ status }: Pick<EvaluationSummary, "status">): boolean {
   return status === "running";
 }

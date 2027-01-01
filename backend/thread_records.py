@@ -100,6 +100,13 @@ def read_thread(connection: Connection, thread_id: int) -> Thread:
     return thread
 
 
+def read_threads(connection: Connection, thread_ids: list[int]) -> dict[int, Thread]:
+    """Return some threads by id, in as many queries as for one."""
+    return {
+        thread.id: thread for thread in _threads_where(connection, threads.c.id.in_(thread_ids))
+    }
+
+
 def _threads_where(connection: Connection, is_wanted: ColumnElement[bool]) -> list[Thread]:
     """Return the threads wanted, by supplier name."""
     query = (

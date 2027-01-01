@@ -19,6 +19,8 @@ from backend.evaluation_records import (
     find_evaluation,
 )
 from backend.evaluation_steps import stop
+from backend.grading import awaiting_a_person
+from backend.judge_records import MessageGrade, grades_in
 from backend.negotiation_records import NegotiationRecord, negotiations_of
 from backend.statuses import Contestant, EvaluationStatus, TestSet
 from backend.tables import evaluation_events, evaluations, threads
@@ -47,6 +49,8 @@ class Conversation(BaseModel):
 
     thread: Thread
     negotiation: NegotiationRecord
+    judged: list[MessageGrade]
+    awaiting_you: list[int]  # Messages to grade before the judge's grade is shown
 
 
 @router.post("", operation_id="start_evaluation", status_code=status.HTTP_201_CREATED)
@@ -113,7 +117,16 @@ def get_conversation(evaluation_id: str, thread_id: int, database: Database) -> 
         reason = "The messages can be read once the evaluation has ended."
         raise HTTPException(status.HTTP_409_CONFLICT, reason)
     records = negotiations_of(database, found.event_id)
+    thread = read_thread(database, thread_id)
+    hidden = awaiting_a_person(database, evaluation_id)
+    judged = [
+        grade
+        for event in grades_in(database, [evaluation_id])[evaluation_id]
+        for grade in event.by_thread.get(thread_id, [])
+    ]
     return Conversation(
-        thread=read_thread(database, thread_id),
+        thread=thread,
+        judged=[grade for grade in judged if grade.message_id not in hidden],
+        awaiting_you=sorted(hidden & {grade.message_id for grade in judged}),
         negotiation=next(record for record in records if record.thread_id == thread_id),
     )

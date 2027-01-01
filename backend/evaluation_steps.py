@@ -9,12 +9,12 @@ from backend.clock import now
 from backend.comparisons import compare_when_over
 from backend.delivery import deliver_all
 from backend.evaluation_events import start_next
-from backend.evaluation_records import spent_on
 from backend.evaluation_scores import score_negotiations, score_recommendation
 from backend.event_clock import settle_clock
 from backend.event_lock import lock_event
 from backend.event_steps import end_without_award
 from backend.leaving_out import leave_out_where
+from backend.spending import spent_on
 from backend.statuses import Contestant, EvaluationStatus, EventStatus, ThreadStatus
 from backend.tables import evaluation_events, evaluations, events, threads
 

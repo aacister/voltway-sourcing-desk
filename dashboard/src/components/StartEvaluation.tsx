@@ -16,10 +16,9 @@ export function StartEvaluation({ reload }: { reload: () => Promise<void> }) {
   const [contestant, setContestant] = useState<Contestant>("baseline");
   const [set, setSet] = useState<TestSet>("evaluation");
   const [limit, setLimit] = useState(USUAL_LIMIT);
-  const isPaid = contestant === "agents";
-  const isReady = !isPaid || (Number(limit) > 0 && Number(limit) <= MOST);
+  const isReady = Number(limit) > 0 && Number(limit) <= MOST;
   const { run, busy, problem } = useAction(
-    () => startEvaluation({ set, contestant, ...(isPaid && { spending_limit_usd: limit }) }),
+    () => startEvaluation({ set, contestant, spending_limit_usd: limit }),
     reload,
   );
   return (
@@ -33,20 +32,18 @@ export function StartEvaluation({ reload }: { reload: () => Promise<void> }) {
           choose={setContestant}
         />
         <Choice label="Test events" options={SETS} value={set} choose={setSet} />
-        {isPaid && (
-          <Field
-            label={`Spending limit, up to $${String(MOST)}`}
-            type="number"
-            step="0.01"
-            value={limit}
-            onChange={setLimit}
-          />
-        )}
+        <Field
+          label={`Spending limit, up to $${String(MOST)}`}
+          type="number"
+          step="0.01"
+          value={limit}
+          onChange={setLimit}
+        />
       </div>
       <p className="quiet">
-        {isPaid
-          ? "The agents call real models, which costs money."
-          : "The baseline splits the difference by rule. It uses no model, so it is free."}
+        {contestant === "agents"
+          ? "The agents, the suppliers' wording and the judge call real models, which costs money."
+          : "The baseline splits the difference by rule. Only the suppliers' wording costs money."}
         {set === "held_out" && " The held-out set shows scores only, never its messages."}
       </p>
       <Problem text={problem} />

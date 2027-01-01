@@ -34,3 +34,21 @@ test("an evaluation is stopped, and the baseline runs to the scoreboard", async 
   await expect(page.getByText("messages and hidden limits of the held-out set")).toBeVisible();
   await expect(page.locator(".recharts-bar-rectangle path").first()).toBeVisible();
 });
+
+test("the judge grades an evaluation of the agents", async ({ page }) => {
+  test.setTimeout(NEGOTIATIONS_END_MS + 60_000);
+  await openAs(page, HELEN, "Helen Okafor", "/simulations");
+  await page.getByLabel("Who negotiates").selectOption("Agents");
+  await page.getByLabel("Test events").selectOption("Held-out set");
+  await page.getByRole("button", { name: "Start evaluation" }).click();
+  const followed = page.getByRole("region", { name: "Agents, held-out set" });
+  await expect(followed.getByRole("status")).toHaveText("Finished", {
+    timeout: NEGOTIATIONS_END_MS,
+  });
+
+  await followed.getByRole("link", { name: "See its results" }).click();
+  const judge = page.getByRole("region", { name: "The judge's grades" });
+  await expect(judge).toContainText("Recommendations, average of 1 to 55.0", { timeout: 60_000 });
+  await expect(judge).toContainText("Messages, average of 1 to 54.0");
+  await expect(judge.getByText("The judge is at work")).toHaveCount(0, { timeout: 60_000 });
+});

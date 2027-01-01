@@ -453,3 +453,33 @@ recommendation_scores = Table(
     Column("event_id", ForeignKey(events.c.id), primary_key=True),
     Column("is_right", Boolean, nullable=False),
 )
+
+# The judge's grade for a message of ours, or for an event's recommendation if there is no message.
+judge_grades = Table(
+    "judge_grades",
+    metadata,
+    Column("id", Integer, primary_key=True),
+    Column("event_id", ForeignKey(events.c.id), nullable=False, index=True),
+    Column("message_id", ForeignKey(messages.c.id), unique=True),
+    Column("grade", Integer),  # None if the judge gave none that could be used
+    Column("hints", Boolean, nullable=False),
+    Column("reason", Text, nullable=False),
+)
+_is_advice = text("message_id IS NULL")
+Index(
+    "one_grade_for_a_recommendation",
+    judge_grades.c.event_id,
+    unique=True,
+    postgresql_where=_is_advice,
+    sqlite_where=_is_advice,
+)
+
+# A person's grade for the same message, given before the judge's is shown.
+human_grades = Table(
+    "human_grades",
+    metadata,
+    Column("message_id", ForeignKey(messages.c.id), primary_key=True),
+    Column("grade", Integer, nullable=False),
+    Column("graded_by", ForeignKey(users.c.id), nullable=False),
+    Column("graded_at", UtcTime, nullable=False),  # Real time
+)

@@ -2,6 +2,7 @@
 
 import hashlib
 from decimal import Decimal
+from os import environ
 from pathlib import Path
 
 from pydantic import BaseModel
@@ -35,8 +36,7 @@ def limits_of(supplier_id: str, product: str) -> Limits:
 
 
 def suppliers_version() -> str:
-    """Return a short hash of the suppliers' data and code, which changes when they might."""
+    """Return a short hash of the suppliers' data and code, and of whether a model words them."""
     files = [FILE, profiles.FILE, *sorted(CODE.glob("*.py"))]
-    return hashlib.sha256(
-        "".join(file.read_text(encoding="utf-8") for file in files).encode()
-    ).hexdigest()[:12]
+    parts = [environ.get("SIM_MODE", ""), *(file.read_text(encoding="utf-8") for file in files)]
+    return hashlib.sha256("".join(parts).encode()).hexdigest()[:12]

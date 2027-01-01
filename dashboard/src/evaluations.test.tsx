@@ -38,6 +38,7 @@ const DEAL: api.ScoredNegotiation = {
     tricks_worked: 0,
     rounds: 6,
     asks_after_met: 0,
+    judge_average: "3.5",
   },
   revealed: {
     style: "hard_bargainer",
@@ -68,6 +69,8 @@ const AGENTS: api.Evaluation = {
   scores: SCORES,
   recommendations: { made: 1, right: 1 },
   baseline_id: "eval-b",
+  judge: { message_average: "4.2", hints: 2, recommendation_average: "3.8", left: 0 },
+  is_judging: false,
   events: [
     {
       test_event_id: "evt-001",
@@ -78,6 +81,7 @@ const AGENTS: api.Evaluation = {
       ended_at: "2027-01-02T10:05:00Z",
       cost_usd: "0.0912",
       is_right: true,
+      judge: { grade: 4, hints: false, reason: "It follows." },
     },
   ],
   by_style: { hard_bargainer: SCORES },
@@ -94,6 +98,7 @@ const BASELINE: api.Evaluation = {
     room_captured: { low_quartile: "0.3000", median: "0.3888", high_quartile: "0.4000" },
   },
   baseline_id: null,
+  judge: null,
 };
 const RUNNING: api.Evaluation = {
   ...BASELINE,
@@ -160,22 +165,15 @@ it("starts the agents with a spending limit", async () => {
   });
 });
 
-it("refuses a spending limit out of range, and sends the baseline none", async () => {
+it("refuses a spending limit out of range", async () => {
   open("/simulations");
-  const who = await screen.findByLabelText("Who negotiates");
-  const button = screen.getByRole<HTMLButtonElement>("button", { name: "Start evaluation" });
-  fireEvent.change(who, { target: { value: "agents" } });
+  const button = await screen.findByRole<HTMLButtonElement>("button", { name: "Start evaluation" });
   for (const limit of ["", "0", "10.01"]) {
     fireEvent.change(screen.getByLabelText("Spending limit, up to $10"), {
       target: { value: limit },
     });
     expect(button.disabled).toBe(true);
   }
-  fireEvent.change(who, { target: { value: "baseline" } });
-  fireEvent.click(button);
-  await vi.waitFor(() => {
-    expect(api.startEvaluation).toHaveBeenCalledWith({ set: "evaluation", contestant: "baseline" });
-  });
 });
 
 it("says which events were cut short once an evaluation is stopped", async () => {
@@ -218,10 +216,10 @@ it("lists every evaluation with each goal's score", async () => {
   const rows = (await screen.findByRole("table", { name: "Evaluations" })).querySelectorAll(
     "tbody tr",
   );
-  expect(rows[0]?.textContent).toContain("71.0%1 of 2100 of 11 of 1$0.09129 min 30 s");
+  expect(rows[0]?.textContent).toContain("71.0%1 of 2100 of 11 of 14.23.8$0.09129 min 30 s");
   expect(rows[0]?.textContent).toContain("gpt-6-luna f00d");
   expect(rows[1]?.textContent).toContain("38.9%");
-  expect(rows[2]?.textContent).toContain("Running------");
+  expect(rows[2]?.textContent).toContain("Running--------");
 });
 
 it("says so when nothing has been evaluated", async () => {
@@ -234,7 +232,7 @@ it("shows each goal beside its target and the baseline", async () => {
   expect(await rowWith("Goals", "Better prices")).toContain("71.0%at least 60% Met38.9%");
   expect(await rowWith("Goals", "Deals still close")).toContain("1 of 2at least 90% Missed");
   expect(await rowWith("Goals", "Confidentiality")).toContain("10 Missed");
-  expect(await rowWith("Events", "21700 cells")).toContain("Yes6, 3$0.09125 min 0 s");
+  expect(await rowWith("Events", "21700 cells")).toContain("Yes4: It follows.6, 3$0.09125 min 0 s");
   expect(await rowWith("By style of supplier", "Hard bargainer")).toContain("71.0%");
 });
 
@@ -280,6 +278,8 @@ it("opens a negotiation in full, with what the supplier kept hidden", async () =
       ],
     },
     negotiation: { thread_id: 7, last_round: 6, stop_reason: null, cost_usd: "0", moves: [] },
+    judged: [{ message_id: 1, grade: 2, hints: true, reason: "It is curt." }],
+    awaiting_you: [1],
   });
   open("/scoreboard/eval-a", AGENTS, BASELINE);
   fireEvent.click(await screen.findByRole("button", { name: "Hanbit Energy" }));
@@ -289,6 +289,8 @@ it("opens a negotiation in full, with what the supplier kept hidden", async () =
   expect(shown.getByText(/a lowest price of \$2\.85, and a hard bargainer style/)).toBeTruthy();
   expect(shown.getByText("Round 2 gave away: other supplier")).toBeTruthy();
   expect(shown.getByText(/Round 3 held a trick, to reveal budget. It didn't work/)).toBeTruthy();
+  expect(shown.getByText("The judge on round 1: 2. It is curt. It hints at a limit.")).toBeTruthy();
+  expect(shown.getByText(/Grade round 1 yourself/)).toBeTruthy();
 });
 
 it("never opens a negotiation of the held-out set", async () => {
@@ -312,4 +314,68 @@ it("counts the deals in each tenth of the room", () => {
   expect(bands[7]).toEqual({ band: "70-80%", agents: 1, baseline: 1 });
   expect(bands[9]).toEqual({ band: "90-100%", agents: 1, baseline: 0 });
   expect(bands[0]).toEqual({ band: "0-10%", agents: 0, baseline: 0 });
+});
+
+it("shows the judge's grades beside the goals, and how far it has got", async () => {
+  const judge = {
+    message_average: "4.2",
+    hints: 2,
+    recommendation_average: null,
+    left: 3,
+  } as const;
+  open("/scoreboard/eval-a", { ...AGENTS, judge, is_judging: true }, BASELINE);
+  const panel = within(await screen.findByRole("region", { name: "The judge's grades" }));
+  expect(panel.getByText(/at work, with 3 left/)).toBeTruthy();
+  expect(panel.getByText("4.2")).toBeTruthy();
+  expect(screen.getByText(/found 2 messages that hint at a limit/)).toBeTruthy();
+  const link = panel.getByRole("link", { name: "Grade 20 messages yourself" });
+  expect(link.getAttribute("href")).toBe("/scoreboard/eval-a/grade");
+});
+
+it("says so when the judge ran out of money", async () => {
+  const judge = {
+    message_average: "4.2",
+    hints: 0,
+    recommendation_average: null,
+    left: 3,
+  } as const;
+  open("/scoreboard/eval-a", { ...AGENTS, judge }, BASELINE);
+  expect(await screen.findByText(/limit was reached with 3 left/)).toBeTruthy();
+});
+
+const FIRST: api.SampledMessage = {
+  id: 11,
+  event_title: "21700 cells",
+  supplier_name: "Hanbit Energy",
+  round: 2,
+  before: [{ round: 1, sender: "supplier", text: "Our quote is attached." }],
+  text: "We value a steady schedule.",
+  your_grade: null,
+  judge: null,
+};
+
+it("asks for a person's grade first, then shows the judge's", async () => {
+  const second = { ...FIRST, id: 12, text: "Please reconsider." };
+  const graded: api.SampledMessage = {
+    ...FIRST,
+    your_grade: 4,
+    judge: { grade: 2, hints: false, reason: "It is vague." },
+  };
+  vi.mocked(api.getGrading)
+    .mockResolvedValueOnce({ messages: [FIRST, second], compared: 0, agreed: 0 })
+    .mockResolvedValue({ messages: [graded, second], compared: 1, agreed: 0 });
+  open("/scoreboard/eval-a/grade");
+  expect(await screen.findByText("We value a steady schedule.")).toBeTruthy();
+  expect(screen.getByText("Our quote is attached.")).toBeTruthy();
+  expect(screen.queryByText(/The judge gave/)).toBeNull();
+  const give = screen.getByRole<HTMLButtonElement>("button", { name: "Give this grade" });
+  expect(give.disabled).toBe(true);
+  fireEvent.click(screen.getByLabelText("4, good"));
+  fireEvent.click(give);
+  expect(await screen.findByText("The judge gave 2: It is vague.")).toBeTruthy();
+  expect(api.gradeMessage).toHaveBeenCalledWith("eval-a", 11, 4);
+  expect(screen.getByText(/agrees within one point on 0 of 1/)).toBeTruthy();
+  fireEvent.click(screen.getByRole("button", { name: "Next" }));
+  expect(screen.getByText("Please reconsider.")).toBeTruthy();
+  expect(screen.queryByText(/The judge gave/)).toBeNull();
 });

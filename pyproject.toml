@@ -56,14 +56,14 @@ select = ["E", "F", "I", "UP", "B", "SIM", "DTZ", "TID251"]
 "backend/clock.py" = ["TID251"]
 
 [tool.pyright]
-include = ["agents", "backend", "supplier_sim", "tests", "e2e", "windows_wmi.py"]
+include = ["agents", "backend", "supplier_sim", "tests", "e2e", "openrouter.py", "windows_wmi.py"]
 venvPath = "."
 venv = ".venv"
 typeCheckingMode = "standard"
 
 [tool.pytest.ini_options]
 testpaths = ["agents/tests", "backend/tests", "supplier_sim/tests", "tests"]
-addopts = "-n auto --maxprocesses=4 --cov=agents --cov=backend --cov=supplier_sim --cov-report=term-missing:skip-covered --cov-fail-under=80"
+addopts = "-n auto --maxprocesses=4 --cov=agents --cov=backend --cov=supplier_sim --cov=openrouter --cov-report=term-missing:skip-covered --cov-fail-under=80"
 
 [tool.coverage.run]
 omit = ["*/tests/*", "tests/*"]

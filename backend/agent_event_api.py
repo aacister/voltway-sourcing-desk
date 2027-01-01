@@ -15,7 +15,7 @@ from backend.event_input import analyst_input, planner_input, scout_input
 from backend.event_lock import lock_event
 from backend.event_records import Event, find_event
 from backend.event_steps import AGENTS_STEPS, stop_work
-from backend.model_calls import ModelCall, Role, record_call
+from backend.model_calls import Role, record_call
 from backend.real_events import may_trace
 from backend.recommendations import (
     Recommended,
@@ -26,6 +26,7 @@ from backend.shortlists import Shortlist, invite, shortlist_refusals
 from backend.statuses import EventStatus
 from backend.submissions import Attempt, earlier_result, record_submission
 from backend.tables import events
+from openrouter import ModelCall
 
 router = APIRouter(prefix="/agent/runs/{run_id}", dependencies=[NEEDS_AGENT_KEY])
 

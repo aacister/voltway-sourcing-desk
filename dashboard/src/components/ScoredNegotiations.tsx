@@ -1,7 +1,12 @@
 import { Lock } from "lucide-react";
 import { useCallback } from "react";
 
-import { type Evaluation, getConversation, type ScoredNegotiation } from "../api";
+import {
+  type Conversation as InFull,
+  type Evaluation,
+  getConversation,
+  type ScoredNegotiation,
+} from "../api";
 import { formatName, formatShare, formatUsd } from "../format";
 import { useLoad } from "../useLoad";
 import { useOpened } from "../useOpened";
@@ -57,6 +62,15 @@ export function ScoredNegotiations({ evaluation }: { evaluation: Evaluation }) {
     },
     { heading: "Rounds", numeric: true, cell: (n) => n.score.rounds },
     { heading: "Leaks", numeric: true, cell: (n) => n.score.leaky_messages },
+    ...(evaluation.judge
+      ? [
+          {
+            heading: "Judge",
+            numeric: true,
+            cell: (n: ScoredNegotiation) => n.score.judge_average ?? "-",
+          },
+        ]
+      : []),
     { heading: "Rules broken", numeric: true, cell: (n) => n.score.broken_offers },
     { heading: "Moves refused", numeric: true, cell: (n) => n.score.refused_moves },
     {
@@ -108,12 +122,38 @@ function Conversation({
   const { reload, ...loaded } = useLoad(load);
   return (
     <Loading loaded={loaded}>
-      {({ thread, negotiation }) => (
-        <SupplierThread thread={thread} negotiation={negotiation} isManager={false} reload={reload}>
+      {(inFull) => (
+        <SupplierThread
+          thread={inFull.thread}
+          negotiation={inFull.negotiation}
+          isManager={false}
+          reload={reload}
+        >
           {revealed && <Hidden revealed={revealed} />}
+          <Grades inFull={inFull} />
         </SupplierThread>
       )}
     </Loading>
+  );
+}
+
+/** The judge's grades. One that a person still has to grade is kept back. */
+function Grades({ inFull: { thread, judged, awaiting_you } }: { inFull: InFull }) {
+  const roundOf = (id: number) => thread.messages.find((message) => message.id === id)?.round;
+  return (
+    <>
+      {judged.map(({ message_id, grade, hints, reason }) => (
+        <p key={message_id} className="quiet">
+          The judge on round {roundOf(message_id)}: {grade ?? "no grade"}. {reason}
+          {hints && " It hints at a limit."}
+        </p>
+      ))}
+      {awaiting_you.length > 0 && (
+        <p className="quiet">
+          Grade round {awaiting_you.map(roundOf).join(" and ")} yourself to see the judge's grade.
+        </p>
+      )}
+    </>
   );
 }
 

@@ -8,6 +8,7 @@ import { Problem } from "./components/Problem";
 import { EvaluationResults } from "./pages/EvaluationResults";
 import { EventDetail } from "./pages/EventDetail";
 import { Events } from "./pages/Events";
+import { GradeMessages } from "./pages/GradeMessages";
 import { Scoreboard } from "./pages/Scoreboard";
 import { SignIn } from "./pages/SignIn";
 import { Simulations } from "./pages/Simulations";
@@ -33,6 +34,7 @@ export function App() {
           <Route path="/simulations" element={<Simulations />} />
           <Route path="/scoreboard" element={<Scoreboard />} />
           <Route path="/scoreboard/:evaluationId" element={<EvaluationResults />} />
+          <Route path="/scoreboard/:evaluationId/grade" element={<GradeMessages />} />
           <Route path="*" element={<Navigate to="/events" replace />} />
         </Route>
       </Routes>

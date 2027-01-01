@@ -275,4 +275,4 @@ def test_listing_many_evaluations_asks_the_database_as_little_as_one(
         _ended(client, seeded, "evaluation", "agents")
     sent.clear()
     assert len(_list(client)) == 4
-    assert len(sent) == for_one <= 7
+    assert len(sent) == for_one <= 8

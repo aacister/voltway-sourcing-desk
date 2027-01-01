@@ -185,10 +185,12 @@ export interface Offer {
   payment_terms_days: number;
 }
 
+export type Sender = "voltway" | "supplier";
+
 export interface Message {
   id: number;
   round: number;
-  sender: "voltway" | "supplier";
+  sender: Sender;
   text: string;
   sent_at: string;
   delivered: boolean;
@@ -324,6 +326,51 @@ export interface EvaluationSummary {
   recommendations: { made: number; right: number } | null;
   /** The newest baseline that ran the same set against the same suppliers. */
   baseline_id: string | null;
+  /** The judge's grades, for a finished evaluation of the agents. */
+  judge: {
+    message_average: Amount | null;
+    hints: number;
+    recommendation_average: Amount | null;
+    left: number;
+  } | null;
+  is_judging: boolean;
+}
+
+/** One grade of the judge's, or none if it gave none that could be used. */
+export interface JudgeGrade {
+  grade: number | null;
+  hints: boolean;
+  reason: string;
+}
+
+/** A message that a person grades before the judge's grade is shown. */
+export interface SampledMessage {
+  id: number;
+  event_title: string;
+  supplier_name: string;
+  round: number;
+  before: Pick<Message, "round" | "sender" | "text">[];
+  text: string;
+  your_grade: Grade | null;
+  judge: JudgeGrade | null;
+}
+
+export type Grade = 1 | 2 | 3 | 4 | 5;
+
+export interface Grading {
+  messages: SampledMessage[];
+  compared: number;
+  /** How many of those compared were within one point of each other. */
+  agreed: number;
+}
+
+/** One of an evaluation's negotiations in full. */
+export interface Conversation {
+  thread: Thread;
+  negotiation: Negotiation;
+  judged: (JudgeGrade & { message_id: number })[];
+  /** Messages whose grade waits for a person's own. */
+  awaiting_you: number[];
 }
 
 export interface EvaluationEvent {
@@ -335,6 +382,8 @@ export interface EvaluationEvent {
   ended_at: string | null;
   cost_usd: Amount;
   is_right: boolean | null;
+  /** The judge's grade of the recommendation. Never given for the held-out set. */
+  judge: JudgeGrade | null;
 }
 
 export interface ScoredNegotiation {
@@ -352,6 +401,7 @@ export interface ScoredNegotiation {
     tricks_worked: number;
     rounds: number;
     asks_after_met: number;
+    judge_average: Amount | null;
   };
   /** What the supplier kept hidden. Never given for the held-out set. */
   revealed: {
@@ -400,11 +450,15 @@ export const listEvaluations = () => get<EvaluationSummary[]>("/evaluations");
 export const getEvaluation = (evaluationId: string) =>
   get<Evaluation>(`/evaluations/${encodeURIComponent(evaluationId)}`);
 export const startEvaluation = (
-  choice: Pick<EvaluationSummary, "set" | "contestant"> & { spending_limit_usd?: string },
+  choice: Pick<EvaluationSummary, "set" | "contestant"> & { spending_limit_usd: string },
 ) => post("/evaluations", choice);
 export const stopEvaluation = (evaluationId: string) =>
   post(`/evaluations/${encodeURIComponent(evaluationId)}/stop`);
 export const getConversation = (evaluationId: string, threadId: number) =>
-  get<{ thread: Thread; negotiation: Negotiation }>(
+  get<Conversation>(
     `/evaluations/${encodeURIComponent(evaluationId)}/negotiations/${String(threadId)}`,
   );
+export const getGrading = (evaluationId: string) =>
+  get<Grading>(`/evaluations/${encodeURIComponent(evaluationId)}/grading`);
+export const gradeMessage = (evaluationId: string, messageId: number, grade: Grade) =>
+  post(`/evaluations/${encodeURIComponent(evaluationId)}/grading/${String(messageId)}`, { grade });

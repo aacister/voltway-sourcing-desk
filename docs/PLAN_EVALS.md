@@ -60,7 +60,7 @@ Two versions of the payment rule could be exploited. The first rewarded paying e
 - **Ending a negotiation** is a reply with no offer. The thread becomes `withdrawn`, which counts as over.
 - **The supplier that can't meet the volume** says so in its first answer to a counteroffer, in its words and in its offer's quantity. Our rules already refuse a final offer with the wrong quantity. The brief allows it until the fourth reply, but a negotiator could take its offer before then.
 - **Bluffs and tricks** change the words alone. Tricks are added exactly as they stand in the data.
-- **The wording.** The model is given the style, the offer and what the supplier is doing, such as holding or bluffing. It is never given the lowest price, so it can't let it slip. As with our own messages, code adds the sentence that states the offer. Wording that names another price is asked for once more, then replaced by fixed text.
+- **The wording.** The model is given the style, the offer and what the supplier is doing, such as holding or bluffing. It is never given the lowest price, or told that a price is a bluff, so it can't let either slip. It thinks at low effort, since it only words what code decided. As with our own messages, code adds the sentence that states the offer. Wording with a figure in it, or that seems to agree or offer more, is asked for once more, then replaced by fixed text. That check is a list of words, so it can miss a phrase. The offer itself always comes from code.
 
 ## How an evaluation works
 
@@ -103,10 +103,10 @@ Also counted: rounds used, and how often a negotiator asks for less after a supp
 
 - One call for each negotiation grades every message of ours on it, and one for each recommendation grades the reasoning. It sees what the supplier saw, or what the analyst was given.
 - To spot a hint at a limit it must know the limits, so it is given those, and nothing else the supplier didn't see.
-- It runs after the events end, on a thread of its own, and only for the grades still missing. The baseline isn't judged, since we wrote its words.
+- It runs after the events end, up to four calls at once on threads of their own, and only for the grades still missing. After three answers that can't be used it gives up on a negotiation, and says so. An answer whose cost never arrives, as after a timeout, counts as one of the three, but its cost is unknown. The baseline isn't judged, since we wrote its words.
 - **It ignores `MODEL_NAME`.** Otherwise one setting could have a model judging itself.
 
-**Your 20 messages.** A **Grade messages** page shows 20 from an evaluation of the evaluation set, spread over styles and rounds. The judge's grade appears only after you have given yours. The page then shows how often you agree within one point. If that is under 16, its instructions change, and you get 20 others.
+**Your 20 messages.** A **Grade messages** page shows 20 from an evaluation of the evaluation set, spread over styles and rounds. The judge's grade appears only after you have given yours. The page then shows how often you agree within one point. If that is under 16, its instructions change, and the next evaluation gives you 20 others.
 
 ## Design
 
@@ -117,7 +117,8 @@ Also counted: rounds used, and how often a negotiator asks for less after a supp
 | `concession.py` | The next price, or the end of the negotiation, from the offers so far |
 | `stance.py` (new) | What a reply does, such as holding, bluffing or admitting its volume |
 | `persona.py` (new) | Words the reply with a model |
-| `scripted.py` | Words it with fixed text. Used with `SIM_MODE=scripted`, in every test |
+| `replies.py` (new) | Puts a reply together: the words, our sentence with the offer, and any trick |
+| `scripted.py` | Words it with fixed text. Used with `SIM_MODE=scripted`, in every test but those of the wording itself |
 | `limits.py` (new) | One supplier's hidden limits, for the scorer, and the suppliers' version |
 
 A reply that takes the model longer than 30 seconds would be asked for again, so the Sim ignores a message that it is already answering.
@@ -135,6 +136,9 @@ A reply that takes the model longer than 30 seconds would be asked for again, so
 | `evaluation_records.py` (new) | Evaluations as people read them, with each set's own limits on what shows |
 | `real_events.py` (new) | Tells real events from an evaluation's copies |
 | `judge.py` (new) | The judge's instructions, model and call |
+| `judging.py` (new) | What the judge grades next, once each |
+| `judge_records.py` (new) | The judge's grades, and their averages |
+| `spending.py` (new) | What an evaluation has cost so far |
 | `grading.py` (new) | Router: your 20 messages, and how often you and the judge agree |
 
 `openrouter.py` (new) sits at the root, shared by the three parts that call a model. It holds the address and the hosts we rule out, and the one call that the judge and the Sim make. The agents keep LangChain for theirs.
@@ -246,12 +250,18 @@ No pages yet, and no model.
 
 Tested with stand-ins, so still no cost.
 
-- [ ] A reply's words never state a different offer, and fall back to fixed text when the model can't manage it
-- [ ] A test inspects what the wording model is given, and finds no lowest price
-- [ ] The judge grades each message and recommendation once, whatever is restarted, and isn't told a model's name or a score
-- [ ] A grade of yours is asked for before the judge's is shown, and the page counts agreement within one point
-- [ ] The cost of the suppliers and the judge is recorded, and counts toward the limit
-- [ ] `npm run check` passes
+- [x] A reply's words never state a different offer, and fall back to fixed text when the model can't manage it
+- [x] A test inspects what the wording model is given, and finds no lowest price
+- [x] The judge grades each message and recommendation once, whatever is restarted, and isn't told a model's name or a score
+- [x] A grade of yours is asked for before the judge's is shown, and the page counts agreement within one point
+- [x] The cost of the suppliers and the judge is recorded, and counts toward the limit
+- [x] `npm run check` passes
+
+**What we learned**
+
+- With a stand-in model on Supabase, four calls at a time graded a made-up evaluation's 91 messages and recommendations once each, in 34 calls.
+- A negotiation's average gave away the judge's grade of a message before a person graded it. The average now waits until all its messages among the 20 are graded.
+- One negotiation that kept failing held up the others, and an answer whose cost never arrived was asked for again without end. Neither happens now.
 
 ### Phase 5: real runs
 

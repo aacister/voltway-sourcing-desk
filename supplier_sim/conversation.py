@@ -6,6 +6,8 @@ from typing import Literal
 
 from pydantic import BaseModel
 
+from openrouter import ModelCall
+
 
 class Rfq(BaseModel):
     """The parts of an RFQ that a scripted supplier reads."""
@@ -49,3 +51,4 @@ class Reply(BaseModel):
     due_at: datetime
     text: str
     offer: Offer | None
+    calls: list[ModelCall] = []  # To the model that worded it
