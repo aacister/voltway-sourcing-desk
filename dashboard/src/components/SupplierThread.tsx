@@ -10,6 +10,7 @@ import {
   type Thread,
 } from "../api";
 import { formatCount, formatDays, formatMoney, formatPaymentTerms, formatTime } from "../format";
+import { isUnfinished } from "../roles";
 import { ActionButton } from "./ActionButton";
 import { Facts } from "./Facts";
 import { Mark } from "./Mark";
@@ -24,8 +25,6 @@ interface Props {
   isManager: boolean;
   reload: () => Promise<void>;
 }
-
-const UNFINISHED: Thread["status"][] = ["waiting_for_supplier", "negotiating", "needs_manager"];
 
 /** One supplier: where it stands, its latest offer, and the conversation. */
 export function SupplierThread({ thread, negotiation, isManager, reload }: Props) {
@@ -54,7 +53,7 @@ export function SupplierThread({ thread, negotiation, isManager, reload }: Props
             <p className="quiet">Invited despite its risk score: {thread.risk_reason}</p>
           )}
           {thread.left_out_reason && <p>Left out: {thread.left_out_reason}</p>}
-          {isManager && UNFINISHED.includes(thread.status) && (
+          {isManager && isUnfinished(thread.status) && (
             <ReasonForm
               icon={UserX}
               why="Reason for leaving this supplier out"

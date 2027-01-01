@@ -520,6 +520,50 @@ it("follows a negotiation, with our own reasons apart from the messages", async 
   expect(within(panel).getByText("Unit price").nextSibling?.textContent).toBe("$110.00");
 });
 
+it("says how far the negotiations have got, and pulses only while an agent works", async () => {
+  const beside = (status: api.ThreadStatus): api.SourcingEvent => {
+    const event = negotiating(status);
+    const [, formosa] = event.threads as [api.Thread, api.Thread];
+    const ardent = thread(1, "Ardent", "final_offer", OPENING);
+    return { ...event, status: "negotiating", threads: [ardent, formosa] };
+  };
+  vi.mocked(api.getEvent).mockResolvedValue(beside("negotiating"));
+  open("/events/evt-1");
+  const progress = (await screen.findByText(/negotiations finished/)).parentElement;
+  expect(progress?.textContent).toBe(
+    "1 of 2 negotiations finished. Negotiating with Formosa, round 2 of 6.",
+  );
+  const mark = (words: string) => screen.getByText(words).parentElement?.className;
+  expect(mark("Negotiator's turn")).toContain("working");
+  expect(mark("Final offer")).not.toContain("working");
+  cleanup();
+  vi.mocked(api.getEvent).mockResolvedValue(beside("needs_manager"));
+  open("/events/evt-1");
+  const stopped = (await screen.findByText(/negotiations finished/)).parentElement;
+  expect(stopped?.textContent).toBe(
+    "1 of 2 negotiations finished. Stopped until the category manager acts: Formosa.",
+  );
+  expect(mark("Stopped, needs the category manager")).not.toContain("working");
+  cleanup();
+  const waiting = beside("waiting_for_supplier");
+  vi.mocked(api.getEvent).mockResolvedValue(waiting);
+  open("/events/evt-1");
+  expect(await screen.findByText(/Waiting for suppliers to answer/)).toBeTruthy();
+  expect(mark("Waiting for supplier")).not.toContain("working");
+  cleanup();
+  vi.mocked(api.getEvent).mockResolvedValue({ ...waiting, status: "analyzing" });
+  open("/events/evt-1");
+  await screen.findByRole("table", { name: "Negotiations" });
+  expect(screen.queryByText(/negotiations finished/)).toBeNull();
+  expect(mark("Comparing offers")).toContain("working");
+  cleanup();
+  const failed = { ...waiting, status: "analyzing", stop_reason: "The model failed." } as const;
+  vi.mocked(api.getEvent).mockResolvedValue(failed);
+  open("/events/evt-1");
+  await screen.findByText("The model failed.");
+  expect(mark("Stopped, needs the category manager")).not.toContain("working");
+});
+
 it("says how a negotiation ended", async () => {
   const last: api.Move = { ...COUNTEROFFER, id: 2, round: 2, offer: null, reason: "Good enough." };
   const moves: api.Move[] = [COUNTEROFFER, { ...last, kind: "final_offer" }];

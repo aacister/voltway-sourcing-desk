@@ -3,6 +3,7 @@ import { useState } from "react";
 
 import type { Message, SourcingEvent, Thread } from "../api";
 import { formatCost, formatMoney, formatPaymentTerms } from "../format";
+import { Progress } from "./Progress";
 import { ThreadState } from "./Status";
 import { SupplierThread } from "./SupplierThread";
 import { type Column, Table } from "./Table";
@@ -58,6 +59,7 @@ export function NegotiationTable({ event, isManager, reload }: Props) {
           {event.threads.filter((thread) => latestOffer(thread, "supplier")).length} of{" "}
           {event.threads.length} suppliers have quoted.
         </p>
+        {event.status === "negotiating" && <Progress event={event} />}
         <Table
           label="Negotiations"
           columns={columns}

@@ -1,8 +1,13 @@
-import type { EventStatus, SourcingEvent, User } from "./api";
+import type { EventStatus, SourcingEvent, ThreadStatus, User } from "./api";
 
 /** Whether an agent is at work on the whole event, unless it has stopped. */
 export function isAgentsTurn(status: EventStatus): boolean {
   return ["planning", "shortlisting", "analyzing"].includes(status);
+}
+
+/** Whether a negotiation could still go on. */
+export function isUnfinished(status: ThreadStatus): boolean {
+  return ["waiting_for_supplier", "negotiating", "needs_manager"].includes(status);
 }
 
 /** Whether the person runs the event's category. */

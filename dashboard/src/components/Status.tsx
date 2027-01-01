@@ -52,9 +52,10 @@ export function ThreadState({ status }: { status: ThreadStatus }) {
   return <Look look={THREAD_LOOKS[status]} />;
 }
 
+/** Shows a state. The robot stands for an agent at work, so it pulses. */
 function Look({ look: [icon, color, label] }: { look: Appearance }) {
   return (
-    <Mark icon={icon} color={color}>
+    <Mark icon={icon} color={color} isWorking={icon === Bot}>
       {label}
     </Mark>
   );

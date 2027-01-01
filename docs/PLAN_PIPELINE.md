@@ -228,6 +228,7 @@ The scout, sending the RFQs, **Leave out**, and the negotiations on one page.
 - [x] An end-to-end test goes from a typed request to an award, with the real graphs and a stub model
 - [x] A test stops and restarts the whole event at every step and wait, and finds nothing missing or repeated
 - [x] Checked in the browser as before, and `npm run check` passes
+- [x] While negotiations run, the page says how many have finished and who is being negotiated with, and the status of an agent at work pulses unless the person's computer asks for less motion
 
 ### Phase 5: real runs
 

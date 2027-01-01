@@ -124,6 +124,7 @@ What we asked for one negotiation holds for the whole event. Any part can be sto
 - the request, the RFQ with the sections cited, and the confidential prices
 - the shortlist, with the scout's reasons for and against
 - every negotiation side by side: the round, whose turn it is, the latest price and the outcome. Opening one shows what we see today
+- while they run, how many negotiations have finished and which supplier is being negotiated with. The status of an agent at work pulses gently, except for people who ask their computer for less motion
 - the comparison: each final offer's total cost, broken down as above, in order
 - the recommendation and its reasons
 - the award, or why the event ended
