@@ -1,6 +1,6 @@
 # Status
 
-Stage 1 is built, from `docs/PLAN.md`, and stage 2, one negotiator, from `docs/PLAN_NEGOTIATOR.md`. Stage 3, the whole pipeline, is being built from `docs/PLAN_PIPELINE.md`.
+Stages 1 to 3 are built: the backend and dashboard from `docs/PLAN.md`, one negotiator from `docs/PLAN_NEGOTIATOR.md`, and the whole pipeline from `docs/PLAN_PIPELINE.md`. Stage 4, the evaluations, is next.
 
 | Stage 3 phase | What it adds | Status |
 |---|---|---|
@@ -8,7 +8,7 @@ Stage 1 is built, from `docs/PLAN.md`, and stage 2, one negotiator, from `docs/P
 | 2 | From a request to an approved RFQ | Done |
 | 3 | The shortlist, and negotiations side by side | Done |
 | 4 | The comparison and the award | Done |
-| 5 | Real runs | Next |
+| 5 | Real runs | Done |
 
 ## Running it
 

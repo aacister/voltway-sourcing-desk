@@ -1,4 +1,4 @@
-import { cleanup, fireEvent, render, screen, within } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, within } from "@testing-library/react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 
 import * as api from "./api";
@@ -117,6 +117,7 @@ beforeEach(() => {
   vi.mocked(api.listCandidates).mockResolvedValue(candidates(3));
 });
 afterEach(() => {
+  vi.useRealTimers();
   cleanup();
   vi.resetAllMocks();
 });
@@ -156,6 +157,19 @@ it("marks the events that need someone, and leaves out what isn't planned", asyn
   expect(within(table).getByText("Needs an answer")).toBeTruthy();
   expect(within(table).getByText("Stopped, needs the category manager")).toBeTruthy();
   expect(within(table).getAllByText("-")).toHaveLength(10);
+});
+
+it("keeps the list up to date while an event is negotiating", async () => {
+  vi.useFakeTimers();
+  const wait = (ms: number) => act(() => vi.advanceTimersByTimeAsync(ms));
+  const unplanned = { product: null, quantity: null, quote_deadline: null, delivery_by: null };
+  const summary = { ...PLANNING, ...unplanned, is_stopped: false };
+  vi.mocked(api.listEvents).mockResolvedValue([{ ...summary, status: "negotiating" }]);
+  open(PLANNING, "/events");
+  await wait(0);
+  vi.mocked(api.listEvents).mockResolvedValue([{ ...summary, status: "waiting_for_award" }]);
+  await wait(2000);
+  expect(screen.getByText("Waiting for award")).toBeTruthy();
 });
 
 it("puts the planner's question to the manager, and sends the answer", async () => {

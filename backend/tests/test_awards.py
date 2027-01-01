@@ -148,6 +148,8 @@ def test_ending_an_event_stops_everything_on_it(analyst: Analyst, agents: AppSta
     assert after["ending"]["reason"] == "Plans changed."
     assert after["ending"]["ended_by"] == "Maya Lindqvist"
     assert {t["status"] for t in after["threads"]} == {"left_out"}
+    assert {t["left_out_by"] for t in after["threads"]} == {"Maya Lindqvist"}
+    assert {t["left_out_at"] for t in after["threads"]} == {after["ending"]["ended_at"]}
     assert negotiator.move(1, counteroffer()).status_code == 409
     assert answer(client, mizuho).status_code == 409
     assert try_again(client, HANBIT).status_code == 409

@@ -44,7 +44,8 @@ nor safety.
 `choices`: one for every supplier in `suppliers`, each once.
 - `supplier_id`: as it is given.
 - `is_chosen`: whether to invite it. Choose at least `fewest` and at most `most`.
-- `reason`: one or two sentences, with the figures that decided it, exactly as given. For a \
+- `reason`: one or two sentences, with the figures that decided it, exactly as given. Write for a \
+busy manager: "we rejected N% of its units", not "rejected_pct N". For a \
 supplier with a risk score of 60 or more that you choose, say why it is worth the risk. That is \
 the reason our policy has us record.
 

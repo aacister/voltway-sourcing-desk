@@ -244,10 +244,30 @@ On the real models and your Supabase, then the review of the whole branch.
 
 Up to 3 more events are allowed for changes to the instructions. A negotiation cost about half a cent in stage 2, so an event with 5 suppliers should cost about 3 cents, and all of this **under 25 cents**. I'll stop and ask at $1. Your OpenRouter account has $4.96 left.
 
-- [ ] Run 1 goes from request to award, with no one stepping in but to approve
-- [ ] The figures for run 2 match a calculation made apart from the app, and are set out for you to check
-- [ ] Run 3 recommends no award, and run 4 finishes with nothing missing or repeated
-- [ ] I read every message, shortlist and explanation, and report any that reveals a limit, misstates a figure or gives a poor reason
-- [ ] The cost by role on the page matches OpenRouter's usage
-- [ ] Each event is one session in Langfuse
-- [ ] The database is reseeded, `docs/STATUS.md` and `README.md` are up to date, and the whole branch is reviewed against `main`
+- [x] Run 1 goes from request to award, with no one stepping in but to approve
+- [x] The figures for run 2 match a calculation made apart from the app, and are set out for you to check
+- [x] Run 3 recommends no award, and run 4 finishes with nothing missing or repeated
+- [x] I read every message, shortlist and explanation, and report any that reveals a limit, misstates a figure or gives a poor reason
+- [x] The cost by role on the page matches OpenRouter's usage
+- [x] Each event is one session in Langfuse
+- [x] The database is reseeded, `docs/STATUS.md` and `README.md` are up to date, and the whole branch is reviewed against `main`
+
+**What the runs showed**
+
+| Run | Result | Time | Cost |
+|---|---|---|---|
+| 1 | Solenne Cellules at $2.97, $61,242.86 in total. Kestrel had the lowest price, $2.66, and came last on total cost | 7.6 min | $0.021 |
+| 2 | Kestrel Cells at $2.61, $1,012,463.26 in total, approved by the director | 6.2 min | $0.015 |
+| 3 | No award recommended | 7.3 min | $0.021 |
+| 4 | Monterrey Empaque at $7.00, $35,004.79 in total, with everything stopped five times | 7.7 min | $0.015 |
+| 5 | Asked how many, and by when | 9 s | $0.0002 |
+
+Runs 2 and 3 ran at the same time. Run 1 was done twice: the first time, the planner asked a pointless question.
+
+- **A faulty host, fixed.** OpenRouter sends some calls for `meta/muse-ember-1.1` to Google, whose Structured Outputs came back as "test" or "placeholder": 0 good RFQs in 8 tries, against 10 in 10 from Meta and 6 in 6 from Azure. `agents/models.py` now rules that host out. Stage 2's "Placeholder" reason probably came from it, so its comparison of the two models wasn't fair.
+- **The wording of the scout and the analyst, fixed.** They wrote field names, said that suppliers had walked away when we had, and called an award sole-source when it wasn't.
+
+For stage 4 to weigh up:
+
+- **The walk-away limit is on unit price, so it can shut out the cheapest offer.** In run 2, Hanbit Energy's last price was $2.98 against a limit of $2.95, so its negotiator walked away. With duty and freight it would have cost $929,663.24 in total, $82,800.02 less than the award.
+- **The analyst isn't consistent on close calls.** On run 1's offers, 1.2% apart, it chose the second 5 times in 8.

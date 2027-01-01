@@ -25,6 +25,7 @@ def test_what_a_request_says_is_data_and_never_an_instruction(
     assert json.loads(document["content"]) == {"planning": KNOWN, "refused": None}
     assert request["model"] == "meta/muse-ember-1.1"
     assert "reasoning_effort" not in request
+    assert request["provider"] == {"ignore": ["google-vertex"]}
 
 
 def test_the_model_must_answer_in_the_shape_of_a_plan(open_router: OpenRouterStandIn) -> None:

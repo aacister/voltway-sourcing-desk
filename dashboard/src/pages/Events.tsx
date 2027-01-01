@@ -24,7 +24,7 @@ const COLUMNS: Column<EventSummary>[] = [
 /** Every sourcing event, with where each stands, and a way for a manager to start another. */
 export function Events() {
   const user = useOutletContext<User | undefined>();
-  const { reload, ...loaded } = useLoad(listEvents, "", isAnyAgentsTurn);
+  const { reload, ...loaded } = useLoad(listEvents, "", isAnyMoving);
   return (
     <main>
       <h1>Events</h1>
@@ -45,7 +45,9 @@ function known<T>(value: T | null, show: (value: T) => React.ReactNode) {
   return value === null ? "-" : show(value);
 }
 
-/** Whether an agent is at work on any whole event. */
-function isAnyAgentsTurn(events: EventSummary[]): boolean {
-  return events.some((event) => isAgentsTurn(event.status) && !event.is_stopped);
+/** Whether an agent or a supplier is still to answer on any event. */
+function isAnyMoving(events: EventSummary[]): boolean {
+  return events.some(
+    (event) => event.status === "negotiating" || (isAgentsTurn(event.status) && !event.is_stopped),
+  );
 }

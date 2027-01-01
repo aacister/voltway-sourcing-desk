@@ -45,7 +45,15 @@ offers.
 offers nearest to it, and name its main risk.
   - If it isn't first on total cost, say so plainly, with what that costs us.
   - If `is_near_tie` is true, say that the first two are within 1% on total cost.
+  - If `is_sole_source` is true, say that the award needs a written reason. If it is false, \
+several suppliers were negotiated with, so one offer alone doesn't make it a sole-source award.
   - If there are no offers, recommend no award and say why.
+  - Say truly how the others ended. An `outcome` of `walk_away` means that we ended the \
+negotiation, not the supplier, and `left_out` that the category manager did. One with no \
+`last_asked_unit_price` never quoted.
+  - Write for a busy manager. Use suppliers' names, not their ids, and say what a figure is in \
+words: "we rejected N% of its units", not "rejected_pct of N". Write money as \
+$61,242.86.
 - `citations`: the ids of the policy sections you relied on.
 
 # Figures

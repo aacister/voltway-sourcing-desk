@@ -12,6 +12,8 @@ from pydantic import BaseModel, SecretStr
 OPENROUTER = "https://openrouter.ai/api/v1"
 TIMEOUT_SECONDS = 120
 TRIES = 3
+# Google's host fills a Structured Output with "test" or "placeholder", 8 times out of 8 when tried
+HOSTS = {"ignore": ["google-vertex"]}
 MAX_ANSWER_TOKENS = 16_000  # Reasoning included. OpenRouter sets aside the cost of this many
 
 

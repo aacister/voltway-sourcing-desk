@@ -249,6 +249,8 @@ threads = Table(
     Column("status", String, nullable=False),
     Column("risk_reason", Text),
     Column("left_out_reason", Text),
+    Column("left_out_by", ForeignKey(users.c.id)),
+    Column("left_out_at", UtcTime),
     Column("negotiation_id", String, nullable=False, unique=True),
     Column("asked_at", UtcTime),  # Real time. Empty when the agents haven't heard of this turn
     UniqueConstraint("event_id", "supplier_id"),

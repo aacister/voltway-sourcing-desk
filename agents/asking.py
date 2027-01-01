@@ -8,7 +8,7 @@ from langchain_core.messages import AIMessage
 from openai import OpenAIError
 from pydantic import AfterValidator, BaseModel, ConfigDict, ValidationError
 
-from agents.models import ModelCall, Role, model_call, model_for
+from agents.models import HOSTS, ModelCall, Role, model_call, model_for
 
 MODEL_FAILED = "The model couldn't be reached, or gave no usable answer."
 
@@ -46,7 +46,8 @@ def ask[T: BaseModel](
     role: Role, instructions: str, document: dict[str, Any], kind: type[T]
 ) -> Answer[T]:
     """Ask a role's model to decide something, from instructions and a document of data."""
-    model = model_for(role).bind(extra_body={"response_format": _answer_format(kind)})
+    extra = {"response_format": _answer_format(kind), "provider": HOSTS}
+    model = model_for(role).bind(extra_body=extra)
     try:
         answer = model.invoke([("system", instructions), ("human", json.dumps(document))])
     except OpenAIError as error:

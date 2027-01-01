@@ -191,6 +191,8 @@ def test_leaving_a_supplier_out_ends_its_negotiation_and_no_other(
     assert _leave_out(client, "hanbit-energy").status_code == 204
     left = hanbit.thread()
     assert (left["status"], left["left_out_reason"]) == ("left_out", "Too slow.")
+    event = client.get("/api/events/evt-001", headers=signed_in()).json()
+    assert (left["left_out_by"], left["left_out_at"]) == ("Maya Lindqvist", event["clock"]["time"])
     assert hanbit.move(1, counteroffer()).status_code == 409
     hanbit.tell("stop", {"round": 1, "reason": "Too late."})
     assert hanbit.thread()["status"] == "left_out"

@@ -103,6 +103,8 @@ const WAITING: api.SourcingEvent = {
       status: "waiting_for_supplier",
       risk_reason: null,
       left_out_reason: null,
+      left_out_by: null,
+      left_out_at: null,
       messages: [
         {
           id: 11,
@@ -150,6 +152,8 @@ const thread = (
   status,
   risk_reason: null,
   left_out_reason: null,
+  left_out_by: null,
+  left_out_at: null,
   messages,
 });
 const OPENING = [said(1, "voltway"), said(1, "supplier", "128.00")];
@@ -447,10 +451,16 @@ it("leaves a supplier out, with a reason", async () => {
     target: { value: "Too slow." },
   });
   const after = negotiating("left_out");
-  const threads = after.threads.map((t) => ({ ...t, left_out_reason: "Too slow." }));
+  const threads = after.threads.map((t) => ({
+    ...t,
+    left_out_reason: "Too slow.",
+    left_out_by: "Tomas Rivera",
+    left_out_at: "2027-01-20T10:00:00Z",
+  }));
   vi.mocked(api.getEvent).mockResolvedValue({ ...after, threads });
   fireEvent.click(button);
   expect(await within(panel).findByText("Left out: Too slow.")).toBeTruthy();
+  expect(within(panel).getByText(/^Tomas Rivera, Jan 20, 2027/)).toBeTruthy();
   expect(api.leaveOut).toHaveBeenCalledExactlyOnceWith(2, "Too slow.");
   expect(within(panel).queryByRole("button", { name: "Leave out" })).toBeNull();
 });
@@ -543,7 +553,10 @@ it("says how far the negotiations have got, and pulses only while an agent works
   expect(stopped?.textContent).toBe(
     "1 of 2 negotiations finished. Stopped until the category manager acts: Formosa.",
   );
-  expect(mark("Stopped, needs the category manager")).not.toContain("working");
+  const marks = screen.getAllByText("Stopped, needs the category manager");
+  expect(marks.map((each) => each.parentElement?.className)).toEqual(
+    Array(2).fill("mark raspberry"), // The event's own, and its supplier's
+  );
   cleanup();
   const waiting = beside("waiting_for_supplier");
   vi.mocked(api.getEvent).mockResolvedValue(waiting);

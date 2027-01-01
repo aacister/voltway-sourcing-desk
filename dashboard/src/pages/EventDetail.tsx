@@ -34,7 +34,7 @@ export function EventDetail() {
           <>
             <h1>{event.title}</h1>
             <p className="byline">
-              <EventState status={event.status} isStopped={event.stop_reason !== null} />
+              <EventState status={event.status} isStopped={needsManager(event)} />
               <span>{formatName(event.category)}</span>
               <span>{event.manager_name}</span>
               <span>Opens {formatDate(event.opens_on)}</span>
@@ -105,6 +105,11 @@ function oversees(user: User | undefined, event: SourcingEvent): boolean {
 /** Whether the event has its award, or ended without one. */
 function isOver(event: SourcingEvent): boolean {
   return event.status === "done" || event.status === "ended";
+}
+
+/** Whether the event, or a negotiation on it, has stopped for its category manager. */
+function needsManager(event: SourcingEvent): boolean {
+  return event.stop_reason !== null || event.threads.some((t) => t.status === "needs_manager");
 }
 
 /** Whether an agent or a supplier is still to answer. */

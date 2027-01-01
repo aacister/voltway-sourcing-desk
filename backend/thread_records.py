@@ -10,7 +10,7 @@ from pydantic import BaseModel
 from sqlalchemy import ColumnElement, Connection, RowMapping, and_, exists, select
 
 from backend.statuses import SupplierStatus, ThreadStatus
-from backend.tables import messages, suppliers, threads
+from backend.tables import messages, suppliers, threads, users
 
 OFFER_PREFIX = "offer_"
 
@@ -84,6 +84,8 @@ class Thread(BaseModel):
     status: ThreadStatus
     risk_reason: str | None
     left_out_reason: str | None
+    left_out_by: str | None
+    left_out_at: datetime | None
     messages: list[Message]
 
 
@@ -101,14 +103,17 @@ def read_thread(connection: Connection, thread_id: int) -> Thread:
 def _threads_where(connection: Connection, is_wanted: ColumnElement[bool]) -> list[Thread]:
     """Return the threads wanted, by supplier name."""
     query = (
-        select(threads, suppliers.c.name.label("supplier_name"))
+        select(threads, suppliers.c.name.label("supplier_name"), users.c.name.label("user_name"))
         .join(suppliers)
+        .outerjoin(users, users.c.id == threads.c.left_out_by)
         .where(is_wanted)
         .order_by(suppliers.c.name)
     )
     written = _messages_by_thread(connection, is_wanted)
     return [
-        Thread.model_validate({**row, "messages": written[row["id"]]})
+        Thread.model_validate(
+            {**row, "left_out_by": row["user_name"], "messages": written[row["id"]]}
+        )
         for row in connection.execute(query).mappings()
     ]
 

@@ -75,7 +75,9 @@ def test_leaving_out_the_last_one_hands_over_too(analyst: Analyst, client: TestC
 def test_what_the_analyst_knows(analyst: Analyst) -> None:
     analyst.finish(WORKED_EXAMPLES)
     known = analyst.knows()
-    assert set(known) == {"rfq", "offers", "is_near_tie", "without_offer", "policy"}
+    flags = {"is_near_tie", "is_sole_source"}
+    assert set(known) == {"rfq", "offers", "without_offer", "policy"} | flags
+    assert known["is_sole_source"] is False
     assert [o["cost"]["total"] for o in known["offers"]] == [MIZUHO_TOTAL, KESTREL_TOTAL]
     assert known["offers"][1]["supplier"]["risk_score"] == 34
     hanbit = {"supplier_name": "Hanbit Energy", "outcome": "walk_away"}

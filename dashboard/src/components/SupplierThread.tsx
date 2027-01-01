@@ -53,6 +53,11 @@ export function SupplierThread({ thread, negotiation, isManager, reload }: Props
             <p className="quiet">Invited despite its risk score: {thread.risk_reason}</p>
           )}
           {thread.left_out_reason && <p>Left out: {thread.left_out_reason}</p>}
+          {thread.left_out_at && (
+            <p className="quiet">
+              {thread.left_out_by}, {formatTime(thread.left_out_at)}
+            </p>
+          )}
           {isManager && isUnfinished(thread.status) && (
             <ReasonForm
               icon={UserX}

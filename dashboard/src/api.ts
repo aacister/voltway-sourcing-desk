@@ -201,6 +201,8 @@ export interface Thread {
   status: ThreadStatus;
   risk_reason: string | null;
   left_out_reason: string | null;
+  left_out_by: string | null;
+  left_out_at: string | null;
   messages: Message[];
 }
 

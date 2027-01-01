@@ -48,17 +48,23 @@ def try_work_again(connection: Connection, event_id: str) -> None:
 
 def end_without_award(connection: Connection, event_id: str, user_id: str, reason: str) -> None:
     """End an event at any step but its last, with everything still running on it."""
+    time = settle_clock(connection, event_id)
     ended = {
         "status": EventStatus.ENDED,
         "is_stopped": False,
         "end_reason": reason,
         "ended_by": user_id,
-        "ended_at": settle_clock(connection, event_id),
+        "ended_at": time,
     }
     is_open = events.c.status.not_in((EventStatus.DONE, EventStatus.ENDED))
     _change(connection, event_id, ended, is_open)
     still_on = (threads.c.event_id == event_id, threads.c.status.in_(UNFINISHED))
-    left_out = {"status": ThreadStatus.LEFT_OUT, "left_out_reason": "The event was ended."}
+    left_out = {
+        "status": ThreadStatus.LEFT_OUT,
+        "left_out_reason": "The event was ended.",
+        "left_out_by": user_id,
+        "left_out_at": time,
+    }
     connection.execute(update(threads).where(*still_on).values(left_out))
 
 

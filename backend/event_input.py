@@ -150,6 +150,7 @@ class AnalystInput(BaseModel):
     rfq: RfqForSuppliers
     offers: list[FinalOffer]  # The lowest total cost first
     is_near_tie: bool
+    is_sole_source: bool
     without_offer: list[WithoutOffer]
     policy: list[Section]
 
@@ -165,6 +166,7 @@ def analyst_input(connection: Connection, event: PlannedEvent) -> AnalystInput:
         rfq=rfq_for_suppliers(event.rfq),
         offers=offers,
         is_near_tie=event.is_near_tie,
+        is_sole_source=event.is_sole_source,
         without_offer=[
             WithoutOffer(
                 supplier_name=thread.supplier_name,

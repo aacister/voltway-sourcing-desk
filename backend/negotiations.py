@@ -1,5 +1,6 @@
 """What the category manager can do about a negotiation: try it again, or leave it out."""
 
+from datetime import datetime
 from typing import NamedTuple
 
 from fastapi import APIRouter, HTTPException, status
@@ -22,6 +23,7 @@ class Held(NamedTuple):
 
     event_id: str
     supplier_id: str
+    time: datetime  # By the event's clock
 
 
 @router.post(
@@ -52,7 +54,12 @@ def leave_out(thread_id: int, why: Reason, user: SignedIn, database: Database) -
     left_out = (
         update(threads)
         .where(threads.c.id == thread_id, threads.c.status.in_(UNFINISHED))
-        .values(status=ThreadStatus.LEFT_OUT, left_out_reason=why.reason)
+        .values(
+            status=ThreadStatus.LEFT_OUT,
+            left_out_reason=why.reason,
+            left_out_by=user.id,
+            left_out_at=thread.time,
+        )
     )
     if database.execute(left_out).rowcount == 0:
         raise HTTPException(status.HTTP_409_CONFLICT, "This negotiation has already ended.")
@@ -66,5 +73,5 @@ def _hold_thread(connection: Connection, user: User, thread_id: int) -> Held:
     if thread is None:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "There is no such thread.")
     require_manager(user, thread.category)
-    settle_clock(connection, thread.event_id)
-    return Held(thread.event_id, thread.supplier_id)
+    time = settle_clock(connection, thread.event_id)
+    return Held(thread.event_id, thread.supplier_id, time)
