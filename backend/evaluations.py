@@ -18,6 +18,7 @@ from backend.evaluation_records import (
     all_evaluations,
     find_evaluation,
 )
+from backend.evaluation_steps import stop
 from backend.negotiation_records import NegotiationRecord, negotiations_of
 from backend.statuses import Contestant, EvaluationStatus, TestSet
 from backend.tables import evaluation_events, evaluations, threads
@@ -81,6 +82,16 @@ def get_evaluation(evaluation_id: str, database: Database) -> Evaluation:
     if evaluation is None:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "There is no such evaluation.")
     return evaluation
+
+
+@router.post(
+    "/{evaluation_id}/stop", operation_id="stop_evaluation", status_code=status.HTTP_204_NO_CONTENT
+)
+def stop_evaluation(evaluation_id: str, user: SignedIn, database: Database) -> None:
+    """Stop an evaluation that is running. What is over by then keeps its scores."""
+    if not stop(database, evaluation_id, user.id):
+        get_evaluation(evaluation_id, database)  # Says so if there is none
+        raise HTTPException(status.HTTP_409_CONFLICT, "This evaluation has already ended.")
 
 
 @router.get("/{evaluation_id}/negotiations/{thread_id}", operation_id="get_conversation")

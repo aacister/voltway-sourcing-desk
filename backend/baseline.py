@@ -111,8 +111,11 @@ def _counteroffer(
 
 def _recommend(connection: Connection, event_id: str) -> None:
     """Recommend the lowest total cost, or no award without any final offer."""
+    lock_event(connection, event_id)
     event = find_event(connection, event_id, PlannedEvent)
     assert event  # Only one with an RFQ has negotiations
+    if event.status != EventStatus.ANALYZING:
+        return  # The evaluation was stopped since the turn was found
     lowest = event.offers[0].supplier_id if event.offers else None
     made = Recommended(
         supplier_id=lowest,

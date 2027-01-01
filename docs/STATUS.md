@@ -5,8 +5,8 @@ Stages 1 to 3 are built: the backend and dashboard from `docs/PLAN.md`, one nego
 | Stage 4 phase | What it adds | Status |
 |---|---|---|
 | 1 | Suppliers that respond to how we bargain | Done |
-| 2 | Evaluations, the baseline and the scores | Done. No pages yet |
-| 3 | Simulations and the Scoreboard | |
+| 2 | Evaluations, the baseline and the scores | Done |
+| 3 | Simulations and the Scoreboard | Done |
 | 4 | Suppliers' wording, the judge and your grades | |
 | 5 | Real runs | |
 
@@ -20,7 +20,7 @@ A negotiator starts on each supplier as soon as it quotes, so approving an RFQ s
 
 Once every negotiation is over, our systems rank the final offers by total cost, with every rate and its date, and the analyst recommends one, or no award. A person decides. The category manager can award up to their approval limit on price, and only the procurement director above it. Either can end an event at any point without an award, with a reason, and that stops everything on it. An awarded event is done: contracts come in stage 6.
 
-The backend can also run an evaluation: the agents, or a simple rule with no model, negotiate over copies of the test events, and our systems score them. It has no page yet.
+**Simulations** runs an evaluation: the agents, or a simple rule with no model, negotiate over copies of the test events, and our systems score them. **Scoreboard** shows the scores beside the targets and the baseline's. Evaluating the agents calls real models, which costs money. The baseline is free.
 
 The planner, the scout, the negotiators and the analyst call real models through OpenRouter. Without `MODEL_NAME` in `.env`, each uses its own.
 

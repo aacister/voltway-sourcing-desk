@@ -14,6 +14,9 @@
   --marigold-text: light-dark(#7d5200, #ffc145);
   --raspberry-text: light-dark(#b51f45, #ff7f9c);
   --cerulean-text: light-dark(#0e6c8c, #5cc0e2);
+  /* Chart series, which keep their color on every chart. Checked against both panels */
+  --agents: #04a57b;
+  --baseline: #e0663f;
   --sans: "Instrument Sans Variable", system-ui, sans-serif;
   --serif: "Instrument Serif", Georgia, serif;
   --mono: "JetBrains Mono Variable", ui-monospace, monospace;
@@ -319,6 +322,10 @@ td.numeric {
   padding: 6px 8px;
   border-radius: 6px;
   background: var(--row);
+}
+
+.chart {
+  height: 260px;
 }
 
 .actions {

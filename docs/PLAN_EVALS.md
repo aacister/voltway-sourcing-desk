@@ -221,17 +221,26 @@ No pages yet, and no model.
 - An evaluation runs on a thread of its own, beside the heartbeat. The review showed that a failing one would otherwise have stopped real events.
 - Each event is scored as it ends, and the scores show once the whole evaluation has.
 - The live run caught an older test sending its RFQ to the real Supplier Sim on the same computer. The tests' client now always uses stand-ins.
-- An evaluation ends by itself or at its spending limit. Nothing can cancel one, so if the agents can't be reached for good, it waits until they can, or until `npm run seed`.
+- An evaluation ends by itself or at its spending limit. Phase 3 adds a **Stop** button.
 
 ### Phase 3: Simulations and the Scoreboard
 
-- [ ] An evaluation is started and followed from the page
-- [ ] The scoreboard shows the agents beside the baseline, each goal beside its target, the spread of room captured, and the cost and time
-- [ ] Evaluations of different sets, or against different suppliers, are never compared
-- [ ] Hidden limits show only once an evaluation of the evaluation set has ended
-- [ ] An end-to-end test runs a baseline evaluation to the scoreboard
-- [ ] Checked in the browser in light and dark mode and at phone width
-- [ ] `npm run check` passes
+- [x] An evaluation is started and followed from the page
+- [x] The scoreboard shows the agents beside the baseline, each goal beside its target, the spread of room captured, and the cost and time
+- [x] Evaluations of different sets, or against different suppliers, are never compared
+- [x] Hidden limits show only once an evaluation of the evaluation set has ended
+- [x] An end-to-end test runs a baseline evaluation to the scoreboard
+- [x] Checked in the browser in light and dark mode and at phone width
+- [x] `npm run check` passes
+
+**What changed while building:**
+
+- You asked for a **Stop** button. A stopped evaluation keeps the scores of the negotiations that were over, and like one that reached its spending limit, it is never compared and no goal shows as met or missed.
+- Stop could deadlock with the heartbeat on Postgres, which left the evaluation running. We reproduced it on Supabase. The heartbeat now skips a turn that something else is holding, and takes it on a later beat.
+- The backend chooses the baseline to compare with: the newest that finished the same set against the same suppliers.
+- The held-out set's negotiations no longer carry the supplier's style, or which kind of leak or trick there was. They are the numbers alone.
+- The list of evaluations takes the same few queries however many there are.
+- A call to a model that is under way when an evaluation is stopped still costs money, and may not show in its cost until the page is reloaded.
 
 ### Phase 4: suppliers' wording, the judge and your grades
 

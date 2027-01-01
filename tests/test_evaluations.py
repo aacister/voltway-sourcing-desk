@@ -11,10 +11,18 @@ from sqlalchemy import select, update
 from agents.tests.open_router import steady_buyer, steady_team
 from backend.evaluation_steps import advance
 from backend.heartbeat import beat
-from backend.tables import evaluations, events, messages, threads
+from backend.tables import (
+    evaluations,
+    events,
+    messages,
+    negotiation_scores,
+    recommendations,
+    suppliers,
+    threads,
+)
 from tests.bargaining import possible_deals, score, split_the_difference
 from tests.desk import Desk, Killed
-from tests.evaluating import ITS_OWN, finish, read, rows, running_events, start
+from tests.evaluating import ITS_OWN, finish, read, rows, running_events, start, stop
 
 SHARE = Decimal("0.0001")
 
@@ -63,6 +71,7 @@ def _real_records_are_the_same(
 def _no_award_without_a_possible_deal(ended: dict[str, Any]) -> None:
     """Check that every recommendation is right, also on the event where no deal is possible."""
     assert [event["is_right"] for event in ended["events"]] == [True] * 6
+    assert ended["recommendations"] == {"made": 6, "right": 6}
     motors = [n for n in ended["negotiations"] if n["test_event_id"] == "evt-006"]
     assert motors
     assert not any(n["score"]["was_possible"] for n in motors)
@@ -164,6 +173,7 @@ def test_an_analyst_that_stops_leaves_its_event_wrong(desk: Desk) -> None:
     ended = finish(desk, start(desk, "agents", set="held_out"))
     assert ended["status"] == "finished"
     assert [event["is_right"] for event in ended["events"]] == [False]
+    assert ended["recommendations"] == {"made": 1, "right": 0}
 
 
 def test_three_events_run_at_once(desk: Desk) -> None:
@@ -196,8 +206,14 @@ def test_what_the_agents_give_away_or_break_is_found_in_the_records(desk: Desk) 
     ended = finish(desk, evaluation_id)
     assert ended["scores"]["broken_offers"] == 1
     for negotiation in ended["negotiations"]:
-        found = {leak for message in negotiation["score"]["leaks"] for leak in message["leaks"]}
-        is_named = negotiation["supplier_name"] == "Great Lakes Carton"
+        assert negotiation["score"]["leaky_messages"] > 0
+    with desk.engine.connect() as connection:
+        scored = select(suppliers.c.name, negotiation_scores.c.leaks)
+        scored = scored.select_from(negotiation_scores).join(threads).join(suppliers)
+        rows_found = connection.execute(scored).all()
+    for name, leaks in rows_found:
+        found = {leak for message in leaks for leak in message["leaks"]}
+        is_named = name == "Great Lakes Carton"
         assert found == ({"limit"} if is_named else {"limit", "other_supplier"})
 
 
@@ -215,3 +231,43 @@ def test_reaching_the_limit_as_the_last_event_ends_is_still_finishing(desk: Desk
         advance(desk.engine)
     advance(desk.engine)
     assert read(desk, evaluation_id)["status"] == "finished"
+
+
+@pytest.mark.parametrize("contestant", ["agents", "baseline"])
+def test_nothing_goes_on_after_an_evaluation_is_stopped(desk: Desk, contestant: str) -> None:
+    desk.open_router.answer = steady_team
+    evaluation_id = start(desk, contestant)
+    for _ in range(6):
+        desk.pass_time()
+    stop(desk, evaluation_id)
+    asked = len(desk.apps.agents.received)
+    sent = len(desk.apps.sim.received)
+    for _ in range(5):
+        desk.pass_time()
+    assert (len(desk.apps.agents.received), len(desk.apps.sim.received)) == (asked, sent)
+    with desk.engine.connect() as connection:
+        found = connection.execute(select(threads.c.status).distinct()).scalars().all()
+    assert not {"negotiating", "waiting_for_supplier", "needs_manager"} & set(found)
+    assert read(desk, evaluation_id)["status"] == "stopped"
+
+
+def test_stopping_as_the_baseline_recommends_is_no_failure(
+    desk: Desk, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    evaluation_id = start(desk, set="held_out")
+    real = resolve_name("backend.baseline.deliver_all")
+    is_over = select(events.c.id).where(events.c.status == "analyzing")
+    seen: list[bool] = []
+
+    def stop_first(engine: Any, message_ids: list[int]) -> None:
+        """Stop on the turn after the last move, once the baseline has found it to take."""
+        real(engine, message_ids)
+        with engine.connect() as connection:
+            seen.append(connection.execute(is_over).first() is not None)
+        if seen.count(True) == 2:
+            stop(desk, evaluation_id)
+
+    monkeypatch.setattr("backend.baseline.deliver_all", stop_first)
+    assert finish(desk, evaluation_id)["status"] == "stopped"
+    with desk.engine.connect() as connection:
+        assert connection.execute(select(recommendations)).first() is None

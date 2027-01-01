@@ -1,9 +1,8 @@
-import { ChevronDown, ChevronRight } from "lucide-react";
-import { useState } from "react";
-
 import type { Message, SourcingEvent, Thread } from "../api";
 import { formatCost, formatMoney, formatPaymentTerms } from "../format";
 import { latestOffer } from "../offers";
+import { useOpened } from "../useOpened";
+import { Opener } from "./Opener";
 import { Progress } from "./Progress";
 import { ThreadState } from "./Status";
 import { SupplierThread } from "./SupplierThread";
@@ -17,19 +16,16 @@ interface Props {
 
 /** Every negotiation side by side, each opening to its whole conversation. */
 export function NegotiationTable({ event, isManager, reload }: Props) {
-  const [opened, setOpened] = useState<number[]>([]);
+  const { isOpen, toggle } = useOpened();
   const negotiationOn = (thread: Thread) =>
     event.negotiations.find((found) => found.thread_id === thread.id);
-  const toggle = (id: number) => {
-    setOpened(opened.includes(id) ? opened.filter((other) => other !== id) : [...opened, id]);
-  };
   const columns: Column<Thread>[] = [
     {
       heading: "Supplier",
       cell: (thread) => (
         <Opener
           name={thread.supplier_name}
-          isOpen={opened.includes(thread.id)}
+          isOpen={isOpen(thread.id)}
           toggle={() => {
             toggle(thread.id);
           }}
@@ -69,7 +65,7 @@ export function NegotiationTable({ event, isManager, reload }: Props) {
         />
       </section>
       {event.threads
-        .filter((thread) => opened.includes(thread.id))
+        .filter((thread) => isOpen(thread.id))
         .map((thread) => (
           <SupplierThread
             key={thread.id}
@@ -80,15 +76,6 @@ export function NegotiationTable({ event, isManager, reload }: Props) {
           />
         ))}
     </>
-  );
-}
-
-function Opener({ name, isOpen, toggle }: { name: string; isOpen: boolean; toggle: () => void }) {
-  const Icon = isOpen ? ChevronDown : ChevronRight;
-  return (
-    <button type="button" className="minor" aria-expanded={isOpen} onClick={toggle}>
-      <Icon aria-hidden /> {name}
-    </button>
   );
 }
 

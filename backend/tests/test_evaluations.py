@@ -1,13 +1,16 @@
 """Tests of who and what can reach an evaluation."""
 
 import json
+import re
 from threading import Semaphore
 from typing import Any
 
 import pytest
 from fastapi.testclient import TestClient
 from sqlalchemy import Engine, func, select, update
+from sqlalchemy.event import listen
 
+from backend.clock import now
 from backend.evaluation_steps import advance
 from backend.heartbeat import beat, beating
 from backend.tables import evaluation_events, evaluations, events, messages, threads
@@ -140,11 +143,14 @@ def test_messages_and_limits_show_only_for_the_evaluation_set_once_it_has_ended(
     _end(seeded)
     ended = client.get(page, headers=WHO).json()
     shown = client.get(conversation, headers=WHO)
-    limits = {n["lowest_unit_price"] is None for n in ended["negotiations"]}
+    limits = {n["revealed"] is None for n in ended["negotiations"]}
     if test_set == "held_out":
         assert shown.status_code == 403
         assert limits == {True}
         assert "Our quote." not in json.dumps(ended)
+        assert not {"style", "aim", "leaks"} & set(
+            re.findall(r"\w+", json.dumps(ended["negotiations"]))
+        )
     else:
         assert shown.json()["thread"]["messages"][1]["text"] == "Our quote."
         assert limits == {False}
@@ -186,3 +192,87 @@ def test_a_failing_evaluation_does_not_hold_up_real_events(
     monkeypatch.setattr("backend.heartbeat.beat", lambda _: beats.release())
     with beating(seeded):
         assert all(beats.acquire(timeout=5) for _ in range(3))
+
+
+def _stop(client: TestClient, evaluation_id: str) -> int:
+    """Press Stop on an evaluation, and return the answer's status."""
+    return client.post(f"/api/evaluations/{evaluation_id}/stop", headers=WHO).status_code
+
+
+def test_stopping_ends_everything_and_lets_another_start(
+    client: TestClient, sim: AppStandIn, seeded: Engine, real_time: RealTime
+) -> None:
+    evaluation_id = _start(client)
+    advance(seeded)
+    _let_in_quotes(client, sim, seeded, real_time)
+    with seeded.begin() as connection:
+        first = select(func.min(threads.c.id)).scalar_subquery()
+        connection.execute(update(threads).where(threads.c.id == first).values(status="walk_away"))
+    assert _stop(client, evaluation_id) == 204
+    stopped = _read(client, evaluation_id)
+    assert stopped["status"] == "stopped"
+    assert stopped["ended_at"]
+    assert stopped["scores"]["negotiations"] == 1  # Only what was over is scored
+    with seeded.connect() as connection:
+        found = set(connection.execute(select(threads.c.status)).scalars())
+    assert found == {"walk_away", "left_out"}
+    sent = len(sim.received)
+    advance(seeded)
+    assert len(sim.received) == sent
+    assert _stop(client, evaluation_id) == 409
+    _start(client)
+
+
+def test_stopping_an_unknown_evaluation_is_refused(client: TestClient) -> None:
+    assert _stop(client, "eval-none") == 404
+
+
+def _ended(client: TestClient, seeded: Engine, test_set: str, who: str, **changes: Any) -> str:
+    """Start an evaluation and mark it finished, unless the changes say otherwise."""
+    evaluation_id = _start(client, test_set, contestant=who)
+    values = {"status": "finished", "ended_at": now()} | changes
+    with seeded.begin() as connection:
+        ended = update(evaluations).where(evaluations.c.id == evaluation_id)
+        connection.execute(ended.values(values))
+    return evaluation_id
+
+
+def test_evaluations_are_compared_only_with_a_baseline_like_them(
+    client: TestClient, seeded: Engine, real_time: RealTime
+) -> None:
+    _ended(client, seeded, "evaluation", "baseline")
+    newest = _ended(client, seeded, "evaluation", "baseline")
+    _ended(client, seeded, "evaluation", "baseline", status="stopped")
+    _ended(client, seeded, "evaluation", "baseline", suppliers_version="older")
+    agents = _ended(client, seeded, "evaluation", "agents")
+    others = [
+        newest,
+        _ended(client, seeded, "held_out", "agents"),
+        _ended(client, seeded, "evaluation", "agents", suppliers_version="oldest"),
+        _ended(client, seeded, "evaluation", "agents", status="incomplete"),
+    ]
+    compared = {e["id"]: e["baseline_id"] for e in _list(client)}
+    assert compared[agents] == newest
+    assert _read(client, agents)["baseline_id"] == newest
+    assert [compared[other] for other in others] == [None] * 4
+
+
+def _list(client: TestClient) -> list[dict[str, Any]]:
+    """Return every evaluation as the list shows it."""
+    return client.get("/api/evaluations", headers=WHO).json()
+
+
+def test_listing_many_evaluations_asks_the_database_as_little_as_one(
+    client: TestClient, seeded: Engine, real_time: RealTime
+) -> None:
+    sent: list[str] = []
+    listen(seeded, "before_cursor_execute", lambda _c, _cur, text, *_: sent.append(text))
+    _ended(client, seeded, "evaluation", "baseline")
+    sent.clear()
+    _list(client)
+    for_one = len(sent)
+    for _ in range(3):
+        _ended(client, seeded, "evaluation", "agents")
+    sent.clear()
+    assert len(_list(client)) == 4
+    assert len(sent) == for_one <= 7

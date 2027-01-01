@@ -38,6 +38,12 @@ def read(desk: Desk, evaluation_id: str) -> dict[str, Any]:
     return desk.client.get(f"/api/evaluations/{evaluation_id}", headers=signed_in(HELEN)).json()
 
 
+def stop(desk: Desk, evaluation_id: str) -> None:
+    """Stop an evaluation as the director."""
+    path = f"/api/evaluations/{evaluation_id}/stop"
+    assert desk.client.post(path, headers=signed_in(HELEN)).status_code == 204
+
+
 def finish(desk: Desk, evaluation_id: str, restarting: bool = False) -> dict[str, Any]:
     """Let time pass until an evaluation ends, perhaps restarting before every beat."""
     for _ in range(MAY_TAKE):

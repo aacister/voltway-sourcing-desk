@@ -57,6 +57,7 @@ class EvaluationStatus(StrEnum):
     RUNNING = "running"
     FINISHED = "finished"
     INCOMPLETE = "incomplete"  # It reached its spending limit
+    STOPPED = "stopped"  # Somebody stopped it
 
 
 class SupplierStatus(StrEnum):

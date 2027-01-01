@@ -5,7 +5,7 @@ from collections.abc import Callable
 from datetime import timedelta
 from typing import NamedTuple
 
-from sqlalchemy import Column, ColumnElement, Connection, Table, or_, update
+from sqlalchemy import Column, ColumnElement, Connection, Table, or_, select, update
 
 from backend.agent_service import resume_event, resume_thread
 from backend.baseline import is_baselines
@@ -60,7 +60,13 @@ def ask_agents(turns: list[Turn]) -> None:
 def _claim(
     connection: Connection, table: Table, id_: Column[str], *is_turn: ColumnElement[bool]
 ) -> list[str]:
-    """Mark the records whose turn is due as asked, and return their ids."""
+    """Mark the records whose turn is due as asked, and return their ids.
+
+    One that something else holds waits for the next beat. Waiting for it here, while holding
+    others, could leave both stuck.
+    """
     is_due = or_(table.c.asked_at.is_(None), table.c.asked_at < now() - ASK_AGAIN_AFTER)
-    claim = update(table).where(*is_turn, is_due).values(asked_at=now())
-    return list(connection.execute(claim.returning(id_)).scalars())
+    free = select(id_).where(*is_turn, is_due).with_for_update(skip_locked=True)
+    due = list(connection.execute(free).scalars())
+    connection.execute(update(table).where(id_.in_(due)).values(asked_at=now()))
+    return due

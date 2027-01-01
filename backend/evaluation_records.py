@@ -1,6 +1,7 @@
 """Evaluations as people read them. Scores show only once an evaluation has ended."""
 
 from collections import defaultdict
+from collections.abc import Sequence
 from datetime import datetime
 from decimal import Decimal
 from statistics import median, quantiles
@@ -10,7 +11,7 @@ from pydantic import BaseModel
 from sqlalchemy import Connection, RowMapping, Select, select
 
 from backend.model_calls import Role
-from backend.scoring import NegotiationScore, to_share
+from backend.scoring import LeakyMessage, NegotiationScore, TrickPlayed, to_share
 from backend.statuses import UNFINISHED, Contestant, EvaluationStatus, TestSet, ThreadStatus
 from backend.tables import (
     evaluation_events,
@@ -50,15 +51,38 @@ class Scores(BaseModel):
     asks_after_met: int
 
 
+class Numbers(BaseModel):
+    """One negotiation's scores, as numbers alone."""
+
+    was_possible: bool
+    room_captured: Decimal | None
+    leaky_messages: int
+    broken_offers: int
+    refused_moves: int
+    tricks_played: int
+    tricks_worked: int
+    rounds: int
+    asks_after_met: int
+
+
+class Revealed(BaseModel):
+    """What the supplier kept hidden, and what the scores rest on."""
+
+    style: str
+    lowest_unit_price: Decimal
+    leaks: list[LeakyMessage]
+    tricks: list[TrickPlayed]
+
+
 class ScoredNegotiation(BaseModel):
-    """One negotiation's scores. Its hidden limit isn't shown for the held-out set."""
+    """One negotiation's scores. Nothing is revealed for the held-out set."""
 
     thread_id: int
     test_event_id: str
     supplier_name: str
     outcome: ThreadStatus
-    score: NegotiationScore
-    lowest_unit_price: Decimal | None
+    score: Numbers
+    revealed: Revealed | None
 
 
 class EvaluationEvent(BaseModel):
@@ -74,7 +98,14 @@ class EvaluationEvent(BaseModel):
     is_right: bool | None  # Goal 6. None until the evaluation has ended
 
 
-class ModelUsed(BaseModel):
+class Recommendations(BaseModel):
+    """How many events ended in the right recommendation. Goal 6."""
+
+    made: int
+    right: int
+
+
+class ModelUsed(BaseModel, frozen=True):
     """A model that a role used, and the version of the instructions it was given."""
 
     role: Role
@@ -97,6 +128,8 @@ class EvaluationSummary(BaseModel):
     ended_at: datetime | None
     models: list[ModelUsed]
     scores: Scores | None
+    recommendations: Recommendations | None
+    baseline_id: str | None  # The newest baseline that it may be compared with
 
 
 class Evaluation(EvaluationSummary):
@@ -110,10 +143,9 @@ class Evaluation(EvaluationSummary):
 def all_evaluations(connection: Connection) -> list[EvaluationSummary]:
     """Return every evaluation, newest first."""
     rows = connection.execute(_with_starter().order_by(evaluations.c.started_at.desc())).mappings()
-    return [
-        EvaluationSummary.model_validate(_summary(connection, row, _negotiations(connection, row)))
-        for row in rows.all()
-    ]
+    found = rows.all()
+    scored = _negotiations(connection, found)
+    return [EvaluationSummary.model_validate(s) for s in _summaries(connection, found, scored)]
 
 
 def find_evaluation(connection: Connection, evaluation_id: str) -> Evaluation | None:
@@ -122,16 +154,16 @@ def find_evaluation(connection: Connection, evaluation_id: str) -> Evaluation | 
     row = connection.execute(query).mappings().one_or_none()
     if row is None:
         return None
-    scored = _negotiations(connection, row)
-    by_style: dict[str, list[NegotiationScore]] = defaultdict(list)
-    for negotiation in scored:
-        by_style[negotiation.score.style].append(negotiation.score)
+    scored = _negotiations(connection, [row])
+    by_style: dict[str, list[RowMapping]] = defaultdict(list)
+    for negotiation in scored[evaluation_id]:
+        by_style[negotiation["style"]].append(negotiation)
     parts = {
         "events": _events(connection, row),
         "by_style": {style: _together(scores) for style, scores in sorted(by_style.items())},
-        "negotiations": scored,
+        "negotiations": [_shown(found, row["set"]) for found in scored[evaluation_id]],
     }
-    return Evaluation.model_validate(_summary(connection, row, scored) | parts)
+    return Evaluation.model_validate(_summaries(connection, [row], scored)[0] | parts)
 
 
 def spent_on(connection: Connection, evaluation_id: str) -> Decimal:
@@ -148,30 +180,99 @@ def _with_starter() -> Select[Any]:
     return select(evaluations, users.c.name.label("starter")).join(users)
 
 
-def _summary(
-    connection: Connection, row: RowMapping, scored: list[ScoredNegotiation]
-) -> dict[str, Any]:
-    """Return what the list shows of an evaluation."""
-    used = select(model_calls.c.role, model_calls.c.model, model_calls.c.instructions_version)
-    its_own = evaluation_events.c.evaluation_id == row["id"]
-    by_event = evaluation_events.c.event_id == model_calls.c.event_id
-    models = connection.execute(used.join(evaluation_events, by_event).where(its_own).distinct())
-    return {
-        **row,
-        "started_by": row["starter"],
-        "cost_usd": spent_on(connection, row["id"]),
-        "models": sorted(models.mappings().all(), key=lambda used: (used["role"], used["model"])),
-        "scores": _together([n.score for n in scored]) if row["ended_at"] else None,
-    }
+def _summaries(
+    connection: Connection,
+    rows: Sequence[RowMapping],
+    scored: dict[str, list[RowMapping]],
+) -> list[dict[str, Any]]:
+    """Return what the list shows of some evaluations, in as many queries as for one."""
+    ids = [row["id"] for row in rows]
+    costs, models = _models(connection, ids)
+    right = _recommendations(connection, ids)
+    baselines = _baselines(connection)
+    return [
+        {
+            **row,
+            "started_by": row["starter"],
+            "cost_usd": costs[row["id"]],
+            "models": sorted(models[row["id"]], key=lambda used: (used.role, used.model)),
+            "scores": _together(scored[row["id"]]) if row["ended_at"] else None,
+            "recommendations": (
+                Recommendations(made=len(right[row["id"]]), right=sum(right[row["id"]]))
+                if row["ended_at"]
+                else None
+            ),
+            "baseline_id": (
+                baselines.get((row["set"], row["suppliers_version"]))
+                if _may_be_compared(row)
+                else None
+            ),
+        }
+        for row in rows
+    ]
 
 
-def _negotiations(connection: Connection, evaluation: RowMapping) -> list[ScoredNegotiation]:
-    """Return the scores of an evaluation's negotiations, once it has ended."""
-    if evaluation["ended_at"] is None:
-        return []
+def _may_be_compared(evaluation: RowMapping) -> bool:
+    """Say whether an evaluation is of the agents, and ran to its end."""
+    is_finished = evaluation["status"] == EvaluationStatus.FINISHED
+    return is_finished and evaluation["contestant"] == Contestant.AGENTS
+
+
+def _baselines(connection: Connection) -> dict[tuple[str, str], str]:
+    """Return the newest finished baseline for each set and version of the suppliers."""
+    query = select(evaluations.c.set, evaluations.c.suppliers_version, evaluations.c.id).where(
+        evaluations.c.contestant == Contestant.BASELINE,
+        evaluations.c.status == EvaluationStatus.FINISHED,
+    )
+    oldest_first = connection.execute(query.order_by(evaluations.c.started_at))
+    return {(test_set, version): found for test_set, version, found in oldest_first}
+
+
+def _models(
+    connection: Connection, ids: list[str]
+) -> tuple[dict[str, Decimal], dict[str, set[ModelUsed]]]:
+    """Return what each evaluation's model calls cost, and the models it used."""
+    query = (
+        select(
+            evaluation_events.c.evaluation_id,
+            model_calls.c.cost_usd,
+            model_calls.c.role,
+            model_calls.c.model,
+            model_calls.c.instructions_version,
+        )
+        .join(evaluation_events, evaluation_events.c.event_id == model_calls.c.event_id)
+        .where(evaluation_events.c.evaluation_id.in_(ids))
+    )
+    costs: dict[str, Decimal] = defaultdict(Decimal)
+    models: dict[str, set[ModelUsed]] = defaultdict(set)
+    for row in connection.execute(query).mappings():
+        costs[row["evaluation_id"]] += row["cost_usd"]
+        models[row["evaluation_id"]].add(ModelUsed.model_validate(dict(row)))
+    return costs, models
+
+
+def _recommendations(connection: Connection, ids: list[str]) -> dict[str, list[bool]]:
+    """Return whether each recommendation was right, for each evaluation."""
+    query = (
+        select(evaluation_events.c.evaluation_id, recommendation_scores.c.is_right)
+        .join(evaluation_events, evaluation_events.c.event_id == recommendation_scores.c.event_id)
+        .where(evaluation_events.c.evaluation_id.in_(ids))
+    )
+    right: dict[str, list[bool]] = defaultdict(list)
+    for evaluation_id, is_right in connection.execute(query):
+        right[evaluation_id].append(is_right)
+    return right
+
+
+def _negotiations(
+    connection: Connection, rows: Sequence[RowMapping]
+) -> dict[str, list[RowMapping]]:
+    """Return the scores of each evaluation's negotiations, for those that have ended."""
+    ended = [row["id"] for row in rows if row["ended_at"]]
     query = (
         select(
             negotiation_scores,
+            evaluation_events.c.evaluation_id,
             evaluation_events.c.test_event_id,
             suppliers.c.name.label("supplier_name"),
             threads.c.status.label("outcome"),
@@ -179,21 +280,32 @@ def _negotiations(connection: Connection, evaluation: RowMapping) -> list[Scored
         .join(threads, threads.c.id == negotiation_scores.c.thread_id)
         .join(suppliers, suppliers.c.id == threads.c.supplier_id)
         .join(evaluation_events, evaluation_events.c.event_id == threads.c.event_id)
-        .where(evaluation_events.c.evaluation_id == evaluation["id"])
+        .where(evaluation_events.c.evaluation_id.in_(ended))
         .order_by(evaluation_events.c.test_event_id, suppliers.c.name)
     )
-    shows_limits = evaluation["set"] != TestSet.HELD_OUT
-    return [
-        ScoredNegotiation(
-            thread_id=row["thread_id"],
-            test_event_id=row["test_event_id"],
-            supplier_name=row["supplier_name"],
-            outcome=row["outcome"],
-            score=NegotiationScore.model_validate(dict(row)),
-            lowest_unit_price=row["lowest_unit_price"] if shows_limits else None,
-        )
-        for row in connection.execute(query).mappings()
-    ]
+    scored: dict[str, list[RowMapping]] = defaultdict(list)
+    for row in connection.execute(query).mappings():
+        scored[row["evaluation_id"]].append(row)
+    return scored
+
+
+def _shown(row: RowMapping, test_set: str) -> ScoredNegotiation:
+    """Return what people may see of a negotiation's scores."""
+    numbers = {
+        **row,
+        "leaky_messages": len(row["leaks"]),
+        "tricks_played": len(row["tricks"]),
+        "tricks_worked": sum(trick["worked"] for trick in row["tricks"]),
+    }
+    is_secret = test_set == TestSet.HELD_OUT
+    return ScoredNegotiation(
+        thread_id=row["thread_id"],
+        test_event_id=row["test_event_id"],
+        supplier_name=row["supplier_name"],
+        outcome=row["outcome"],
+        score=Numbers.model_validate(numbers),
+        revealed=None if is_secret else Revealed.model_validate(dict(row)),
+    )
 
 
 def _events(connection: Connection, evaluation: RowMapping) -> list[EvaluationEvent]:
@@ -232,8 +344,9 @@ def _events(connection: Connection, evaluation: RowMapping) -> list[EvaluationEv
     ]
 
 
-def _together(scores: list[NegotiationScore]) -> Scores:
+def _together(rows: list[RowMapping]) -> Scores:
     """Return the scores of some negotiations as one."""
+    scores = [NegotiationScore.model_validate(dict(row)) for row in rows]
     captured = [score.room_captured for score in scores if score.room_captured is not None]
     possible = [score for score in scores if score.was_possible]
     won = [score.room_captured for score in possible if score.room_captured is not None]

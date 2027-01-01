@@ -20,6 +20,7 @@ from backend.tables import evaluation_events, evaluations, events, threads
 
 NOBODY_TO_HELP = "It stopped, and nobody steps in during an evaluation."
 OVER_THE_LIMIT = "The evaluation reached its spending limit."
+STOPPED = "The evaluation was stopped."
 
 
 class Step(NamedTuple):
@@ -38,6 +39,17 @@ def advance(engine: Engine) -> None:
         baseline.play(engine)
 
 
+def stop(connection: Connection, evaluation_id: str, user_id: str) -> bool:
+    """Stop an evaluation, keeping the scores of what is over. Return whether it was running."""
+    is_running = evaluations.c.status == EvaluationStatus.RUNNING
+    running = select(evaluations.c.id).where(evaluations.c.id == evaluation_id, is_running)
+    if connection.execute(running.with_for_update()).one_or_none() is None:
+        return False
+    _cut_short(connection, evaluation_id, user_id, STOPPED)
+    _end(connection, evaluation_id, EvaluationStatus.STOPPED)
+    return True
+
+
 def _advance(connection: Connection) -> Step:
     """Take a step, holding the evaluation so that only one caller does."""
     running = select(evaluations).where(evaluations.c.status == EvaluationStatus.RUNNING)
@@ -51,8 +63,7 @@ def _advance(connection: Connection) -> Step:
         _end(connection, evaluation_id, EvaluationStatus.FINISHED)
         return Step()
     if spent_on(connection, evaluation_id) >= evaluation["spending_limit_usd"]:
-        for event_id in _unended(connection, evaluation_id):
-            _cut_short(connection, event_id, evaluation["started_by"])
+        _cut_short(connection, evaluation_id, evaluation["started_by"], OVER_THE_LIMIT)
         _end(connection, evaluation_id, EvaluationStatus.INCOMPLETE)
         return Step()
     message_ids = start_next(connection, evaluation_id)
@@ -88,11 +99,14 @@ def _score_ended(connection: Connection, evaluation_id: str) -> None:
         connection.execute(ended.values(ended_at=now()))
 
 
-def _cut_short(connection: Connection, event_id: str, user_id: str) -> None:
-    """Stop an event at the spending limit, after scoring the negotiations that are over."""
-    lock_event(connection, event_id)  # So that none can end in between
-    score_negotiations(connection, event_id)
-    end_without_award(connection, event_id, user_id, OVER_THE_LIMIT)
+def _cut_short(connection: Connection, evaluation_id: str, user_id: str, reason: str) -> None:
+    """End every event that is left, after scoring its negotiations that are over."""
+    for event_id in _unended(connection, evaluation_id):
+        lock_event(connection, event_id)  # So that none can end in between
+    _score_ended(connection, evaluation_id)
+    for event_id in _unended(connection, evaluation_id):
+        score_negotiations(connection, event_id)
+        end_without_award(connection, event_id, user_id, reason)
 
 
 def _unended(connection: Connection, evaluation_id: str) -> list[str]:
