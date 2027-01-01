@@ -4,7 +4,7 @@ from typing import Any
 
 import pytest
 from fastapi.testclient import TestClient
-from sqlalchemy import Engine, func, select, update
+from sqlalchemy import Engine, select, update
 
 from backend.heartbeat import beat
 from backend.tables import model_calls, moves, stops, suppliers, threads
@@ -14,8 +14,8 @@ from backend.tests.negotiating import (
     WALK_AWAY,
     Negotiator,
     counteroffer,
+    leave_only_kestrel,
     quote_all,
-    start,
     try_again,
 )
 from backend.tests.real_time import RealTime
@@ -28,15 +28,15 @@ def negotiator(
 ) -> Negotiator:
     """Return a negotiator whose turn it is with Kestrel Cells, which quoted 3.01."""
     quote_all(client, sim, seeded, real_time)
-    assert start(client).status_code == 204
     sim.received.clear()
-    return Negotiator(client, seeded)
+    return leave_only_kestrel(client, seeded)
 
 
-def _count(engine: Engine, table: Any) -> int:
-    """Return how many records a table holds."""
+def _moves_of(negotiator: Negotiator, engine: Engine) -> list[Any]:
+    """Return the moves recorded on a negotiation."""
+    query = select(moves).where(moves.c.thread_id == negotiator.thread_id)
     with engine.connect() as connection:
-        return connection.execute(select(func.count()).select_from(table)).scalar_one()
+        return list(connection.execute(query).mappings())
 
 
 def test_a_counteroffer_reaches_the_supplier_with_its_offer(
@@ -80,7 +80,7 @@ def test_the_same_move_twice_is_made_once(
 ) -> None:
     for _ in range(2):
         assert negotiator.move(1, counteroffer()).status_code == 204
-    assert _count(seeded, moves) == len(sim.received) == 1
+    assert len(_moves_of(negotiator, seeded)) == len(sim.received) == 1
     assert len(negotiator.thread()["messages"]) == 3
 
 
@@ -91,14 +91,22 @@ def test_a_refused_move_is_recorded_and_not_sent(
     for _ in range(2):
         refused = negotiator.move(1, counteroffer(unit_price="2.96"))
         assert (refused.status_code, refused.json()["detail"]) == (422, reason)
-    with seeded.connect() as connection:
-        [recorded] = connection.execute(select(moves)).mappings()
+    [recorded] = _moves_of(negotiator, seeded)
     assert recorded["refusal"] == reason
     assert str(recorded["offer_unit_price"]) == "2.96"
     assert sim.received == []
     assert negotiator.thread()["status"] == "negotiating"
     assert negotiator.move(1, counteroffer(), attempt=2).status_code == 204
     assert len(sim.received) == 1
+
+
+def test_an_offer_must_leave_time_for_shipping(negotiator: Negotiator) -> None:
+    """January 12 plus 107 days, and 32 more from China, is May 31, the last day to deliver."""
+    late = negotiator.move(1, counteroffer(lead_time_days=108))
+    assert late.status_code == 422
+    assert "1 to 107 days, to deliver by 2027-05-31 after 32 days in transit" in late.text
+    in_time = negotiator.move(1, counteroffer(lead_time_days=107), attempt=2)
+    assert in_time.status_code == 204
 
 
 def test_a_final_offer_must_be_within_the_walk_away_price(
@@ -120,13 +128,10 @@ def test_a_final_offer_must_be_within_the_walk_away_price(
     assert negotiator.move(2, WALK_AWAY, attempt=2).status_code == 409
 
 
-def test_walking_away_sends_nothing_and_leaves_the_event_open(
-    client: TestClient, negotiator: Negotiator, sim: AppStandIn
-) -> None:
+def test_walking_away_sends_nothing(negotiator: Negotiator, sim: AppStandIn) -> None:
     assert negotiator.move(1, WALK_AWAY).status_code == 204
     assert negotiator.thread()["status"] == "walk_away"
     assert sim.received == []
-    assert start(client, "hanbit-energy").status_code == 204
 
 
 def test_a_blocked_supplier_can_only_be_walked_away_from(
@@ -155,7 +160,7 @@ def test_any_offer_that_breaks_a_rule_is_recorded(
     refused = negotiator.move(1, counteroffer(**changes))
     assert refused.status_code == 422
     assert "POL-" in refused.json()["detail"]
-    assert _count(seeded, moves) == 1
+    assert len(_moves_of(negotiator, seeded)) == 1
 
 
 @pytest.mark.parametrize("changes", [{"unit_price": "1e30"}, {"payment_terms_days": 10**12}])
@@ -209,7 +214,7 @@ def test_a_move_repeated_late_still_changes_nothing(
         before = negotiator.thread()
         assert negotiator.move(1, counteroffer()).status_code == 204
         assert negotiator.thread() == before
-        assert len(sim.received) == _count(seeded, moves) == 1
+        assert len(sim.received) == len(_moves_of(negotiator, seeded)) == 1
 
     negotiator.move(1, counteroffer())
     answer(client, sim.received[0], "2027-01-15T09:00:00Z", unit_price="2.83")
@@ -289,7 +294,7 @@ def test_an_old_negotiation_cannot_act_on_a_new_one(negotiator: Negotiator, seed
     negotiator.negotiation_id = "from-before-the-reseed"
     assert negotiator.move(1, counteroffer()).status_code == 404
     assert negotiator.tell("stop", {"round": 1, "reason": "No."}).status_code == 404
-    assert _count(seeded, moves) == 0
+    assert len(_moves_of(negotiator, seeded)) == 0
 
 
 def test_a_late_stop_cannot_reach_a_later_round(

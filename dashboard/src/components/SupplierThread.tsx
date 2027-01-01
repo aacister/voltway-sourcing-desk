@@ -6,7 +6,7 @@ import { formatCount, formatDays, formatMoney, formatPaymentTerms, formatTime } 
 import { ActionButton } from "./ActionButton";
 import { Facts } from "./Facts";
 import { Mark } from "./Mark";
-import { Decision, NegotiationSummary, StartNegotiating } from "./Negotiation";
+import { Decision, NegotiationSummary } from "./Negotiation";
 import { OfferLine } from "./OfferLine";
 import { ThreadState } from "./Status";
 
@@ -14,39 +14,34 @@ interface Props {
   thread: Thread;
   negotiation: Negotiation | undefined;
   isManager: boolean;
-  /** Whether the event has no negotiation running. */
-  isFree: boolean;
   reload: () => Promise<void>;
 }
 
 /** One supplier: where it stands, its latest offer, and the conversation. */
-export function SupplierThread({ thread, negotiation, isManager, isFree, reload }: Props) {
+export function SupplierThread({ thread, negotiation, isManager, reload }: Props) {
   const heading = `thread-${String(thread.id)}`;
   const quote = thread.messages.findLast((message) => message.sender === "supplier")?.offer;
   const asked = thread.messages.findLast((message) => message.sender === "voltway");
   return (
-    <section className={negotiation ? "panel wide" : "panel"} aria-labelledby={heading}>
+    <section className="panel wide" aria-labelledby={heading}>
       <h2 id={heading}>{thread.supplier_name}</h2>
       <div role="status">
         <ThreadState status={thread.status} />
       </div>
       <div className="columns">
         <div>
-          {negotiation && (
+          {quote && negotiation && (
             <NegotiationSummary
               thread={thread}
               negotiation={negotiation}
-              canTryAgain={isManager && isFree}
+              canTryAgain={isManager}
               reload={reload}
             />
           )}
-          {negotiation && <p className="quiet">The supplier's latest offer</p>}
+          {quote && <p className="quiet">The supplier's latest offer</p>}
           {quote && <Quote offer={quote} />}
           {thread.risk_reason && (
             <p className="quiet">Invited despite its risk score: {thread.risk_reason}</p>
-          )}
-          {isManager && isFree && thread.status === "quoted" && (
-            <StartNegotiating threadId={thread.id} reload={reload} />
           )}
         </div>
         <div>

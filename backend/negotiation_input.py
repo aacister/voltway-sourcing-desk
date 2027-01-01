@@ -12,6 +12,7 @@ from backend.offers import (
     MAX_PAYMENT_DAYS,
     MIN_PAYMENT_DAYS,
     PREFERRED_PAYMENT_DAYS,
+    longest_lead_time,
 )
 from backend.rfq_message import RfqForSuppliers, rfq_for_suppliers
 from backend.statuses import ThreadStatus
@@ -42,6 +43,7 @@ class TradingRoom(BaseModel):
     preferred_payment_days: int = PREFERRED_PAYMENT_DAYS
     max_payment_days: int = MAX_PAYMENT_DAYS
     incoterms: tuple[str, ...] = INCOTERMS
+    max_lead_time_days: int
 
 
 class NegotiationInput(BaseModel):
@@ -59,13 +61,14 @@ class NegotiationInput(BaseModel):
     messages: list[Said]
 
 
-def negotiation_input(event: Event, thread: Thread) -> NegotiationInput:
+def negotiation_input(event: Event, thread: Thread, transit_days: int) -> NegotiationInput:
     """Return what the negotiator on one thread may know."""
+    today = event.clock.time.date()
     return NegotiationInput(
         event_id=event.id,
         supplier_name=thread.supplier_name,
         is_negotiators_turn=thread.status == ThreadStatus.NEGOTIATING,
-        today=event.clock.time.date(),
+        today=today,
         round=thread.messages[-1].round,
         rfq=rfq_for_suppliers(event.rfq),
         targets=Targets(
@@ -73,7 +76,9 @@ def negotiation_input(event: Event, thread: Thread) -> NegotiationInput:
             walk_away_unit_price=event.walk_away_unit_price_usd,
             floor_unit_price=event.floor_unit_price_usd,
         ),
-        trading_room=TradingRoom(),
+        trading_room=TradingRoom(
+            max_lead_time_days=longest_lead_time(today, event.rfq.delivery_by, transit_days)
+        ),
         messages=[
             Said.model_validate(message.model_dump(include=set(Said.model_fields)))
             for message in thread.messages

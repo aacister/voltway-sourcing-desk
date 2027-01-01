@@ -9,7 +9,7 @@ from sqlalchemy import Engine, update
 from backend.tables import suppliers
 from backend.tests.approvals import THREE_CELL_SUPPLIERS, approve, event
 from backend.tests.apps import AppStandIn
-from backend.tests.sign_in import HELEN, TOMAS
+from backend.tests.sign_in import HELEN, TOMAS, signed_in
 
 FRAMES = ["changhua-frameworks", "mekong-alloy"]
 
@@ -31,6 +31,33 @@ def test_an_approved_rfq_reaches_every_invited_supplier(
         assert thread["status"] == "waiting_for_supplier"
         assert [(m["sender"], m["delivered"]) for m in thread["messages"]] == [("voltway", True)]
     assert [m["supplier_id"] for m in sim.received] == THREE_CELL_SUPPLIERS
+
+
+def test_no_supplier_of_a_test_event_is_too_far_away(client: TestClient) -> None:
+    found = client.get("/api/events", headers=signed_in()).json()
+    assert len(found) == 6
+    for listed in found:
+        path = f"/api/events/{listed['id']}/candidates"
+        candidates = client.get(path, headers=signed_in()).json()
+        qualify = [c for c in candidates if not c["refusals"]]
+        assert len(qualify) >= 3, listed["id"]
+        assert "days to deliver" not in str(candidates)
+
+
+def test_a_supplier_must_have_time_to_make_and_ship_the_goods(
+    client: TestClient, seeded: Engine
+) -> None:
+    """From the quote deadline, January 25, to May 31 is 126 days, and 32 are at sea."""
+    for lead_time, refusals in ((94, 0), (95, 1)):
+        with seeded.begin() as connection:
+            kestrel = update(suppliers).where(suppliers.c.id == "kestrel-cells")
+            connection.execute(kestrel.values(lead_time_days=lead_time))
+        found = client.get("/api/events/evt-001/candidates", headers=signed_in()).json()
+        candidate = next(c for c in found if c["supplier"]["id"] == "kestrel-cells")
+        assert len(candidate["refusals"]) == refusals
+    refused = approve(client, THREE_CELL_SUPPLIERS)
+    assert refused.status_code == 422
+    assert "Needs 127 days to deliver, and has 126" in refused.json()["detail"]
 
 
 def test_suppliers_are_told_nothing_confidential(client: TestClient, sim: AppStandIn) -> None:

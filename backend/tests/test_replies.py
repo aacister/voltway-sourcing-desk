@@ -24,11 +24,13 @@ def test_a_signed_reply_is_recorded_once(
     body = reply_to(_first_thread(client))
     assert client.post(WEBHOOK, content=body, headers=signed(body)).status_code == 204
     assert client.post(WEBHOOK, content=body, headers=signed(body)).status_code == 409
+    for message in sim.received:  # The clock waits for the others' answers, and refuses a second
+        answer(client, message, "2027-01-30T09:00:00Z")
     real_time.pass_by(minutes=1)
     beat(seeded)
     assert client.post(WEBHOOK, content=body, headers=signed(body)).status_code == 409
     thread = event(client)["threads"][0]
-    assert thread["status"] == "quoted"
+    assert thread["status"] == "negotiating"
     assert [m["sender"] for m in thread["messages"]] == ["voltway", "supplier"]
     assert thread["messages"][1]["offer"] == {
         "unit_price": "3.01",
@@ -80,7 +82,7 @@ def test_a_reply_can_arrive_while_the_rfq_is_still_being_sent(
     assert answers == [204, 204, 204]
     real_time.pass_by(minutes=1)
     beat(seeded)
-    assert {t["status"] for t in event(client)["threads"]} == {"quoted"}
+    assert {t["status"] for t in event(client)["threads"]} == {"negotiating"}
 
 
 def test_a_reply_proves_that_the_message_was_delivered(client: TestClient, sim: AppStandIn) -> None:

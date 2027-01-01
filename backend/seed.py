@@ -1,4 +1,4 @@
-"""Rebuild the database from data/. Run with npm run seed."""
+"""Rebuild the database from data/ and context/. Run with npm run seed."""
 
 import json
 import os
@@ -12,9 +12,22 @@ from sqlalchemy.schema import CreateSchema
 
 from backend.auth_users import admin_client, save_users
 from backend.clock import Speed
+from backend.context_files import read_products, read_sections
 from backend.database import SCHEMA, SQLITE, create_database, database_url
 from backend.statuses import EventStatus
-from backend.tables import Exact, events, metadata, purchase_orders, rfqs, suppliers, users
+from backend.tables import (
+    Exact,
+    duty_rates,
+    events,
+    freight_rates,
+    metadata,
+    products,
+    purchase_orders,
+    rfqs,
+    sections,
+    suppliers,
+    users,
+)
 
 DATA = Path(__file__).parent.parent / "data"
 RFQ_PAYMENT_TERMS_DAYS = 45  # The preferred terms in POL-5.1
@@ -25,7 +38,7 @@ Row = dict[str, Any]
 
 
 def rebuild(engine: Engine) -> dict[str, int]:
-    """Drop and recreate the app's tables, load data/, and return each table's row count."""
+    """Drop, recreate and load the app's tables, and return each table's row count."""
     with engine.begin() as connection:
         if engine.dialect.name != SQLITE:
             connection.execute(CreateSchema(SCHEMA, if_not_exists=True))
@@ -46,6 +59,10 @@ def _load_data(connection: Connection) -> None:
     _insert(connection, users, _read("users.json"))
     _insert(connection, suppliers, _read("suppliers.json"))
     _insert(connection, purchase_orders, _read("spend.json"))
+    _insert(connection, products, read_products())
+    _insert(connection, sections, read_sections())
+    _insert(connection, duty_rates, _read("market/duty_rates.json"))
+    _insert(connection, freight_rates, _read("market/freight_rates.json"))
     _insert(connection, events, [event | waiting | _clock(event) for event in seeded_events])
     _insert(connection, rfqs, [e | terms | {"event_id": e["id"]} for e in seeded_events])
 

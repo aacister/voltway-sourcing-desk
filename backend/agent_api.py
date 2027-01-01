@@ -14,6 +14,7 @@ from backend.delivery import deliver_all
 from backend.dependencies import AppEngine, Database
 from backend.event_lock import lock_event
 from backend.event_records import Event, find_event
+from backend.market_rates import find_transit_days
 from backend.negotiation_input import NegotiationInput, negotiation_input
 from backend.tables import model_calls, threads
 from backend.thread_records import Thread
@@ -61,9 +62,11 @@ RequestedNegotiation = Annotated[Negotiation, Depends(get_requested_negotiation,
 
 
 @router.get("", operation_id="get_negotiation")
-def get_negotiation(negotiation: RequestedNegotiation) -> NegotiationInput:
+def get_negotiation(negotiation: RequestedNegotiation, database: Database) -> NegotiationInput:
     """Return what the negotiator may know."""
-    return negotiation_input(*negotiation)
+    event, thread = negotiation
+    transit_days = find_transit_days(database, thread.supplier_id, event.clock.time.date())
+    return negotiation_input(event, thread, transit_days)
 
 
 @router.post(

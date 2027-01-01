@@ -5,7 +5,7 @@ from typing import Annotated
 
 from fastapi import APIRouter, Depends, Header, HTTPException, Request, status
 from pydantic import AwareDatetime, BaseModel, ValidationError
-from sqlalchemy import Connection, case, insert, select, update
+from sqlalchemy import Connection, insert, select, update
 
 from backend.delivery import mark_delivered
 from backend.dependencies import Database
@@ -74,19 +74,14 @@ def events_with_replies(connection: Connection) -> list[str]:
 
 
 def release_due(connection: Connection, event_id: str) -> None:
-    """Let in each reply that the event's clock has reached."""
+    """Let in each reply that the event's clock has reached, which makes it a negotiator's turn."""
     if not _due(connection, event_id, read_clock(connection, event_id).time):
         return
     time = settle_clock(connection, event_id)
     for message_id, thread_id in _due(connection, event_id, time):
         mark_delivered(connection, message_id)
-        turn = case(
-            (threads.c.negotiation_id.is_(None), ThreadStatus.QUOTED),
-            else_=ThreadStatus.NEGOTIATING,
-        )
-        connection.execute(
-            update(threads).where(threads.c.id == thread_id).values(status=turn, asked_at=None)
-        )
+        its_turn = {"status": ThreadStatus.NEGOTIATING, "asked_at": None}
+        connection.execute(update(threads).where(threads.c.id == thread_id).values(its_turn))
 
 
 def _message_answered(connection: Connection, reply: Reply) -> int:

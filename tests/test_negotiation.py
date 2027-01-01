@@ -78,7 +78,7 @@ def test_a_second_refusal_waits_for_the_manager(desk: Desk) -> None:
     assert len(desk.open_router.requests) == 2
 
     desk.open_router.answer = steady_buyer
-    desk.manager_presses("try-again")
+    desk.try_again()
     thread = desk.run()
     assert thread["status"] == "final_offer"
     assert rounds(thread) == every_round_to(4)
@@ -96,7 +96,7 @@ def test_a_model_that_fails_three_times_waits_for_the_manager(desk: Desk, fails:
 
     desk.open_router.is_down = False
     desk.open_router.answer = steady_buyer
-    desk.manager_presses("try-again")
+    desk.try_again()
     assert desk.run()["status"] == "final_offer"
 
 
@@ -126,7 +126,7 @@ def test_trying_again_asks_the_model_afresh_when_a_move_could_not_be_made(
 
     monkeypatch.setattr("agents.api.make_move", real)
     desk.open_router.answer = steady_buyer
-    desk.manager_presses("try-again")
+    desk.try_again()
     thread = desk.run()
     assert thread["status"] == "final_offer"
     assert thread["messages"][2]["offer"]["unit_price"] == "2.42"
@@ -149,7 +149,7 @@ def test_dying_as_it_stops_costs_the_manager_no_extra_press(
     monkeypatch.setattr("agents.api.record_stop", real)
     restart()
     desk.open_router.answer = steady_buyer
-    desk.manager_presses("try-again")
+    desk.try_again()
     assert desk.run()["status"] == "final_offer"
 
 

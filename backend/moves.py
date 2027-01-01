@@ -9,7 +9,9 @@ from sqlalchemy import Connection, insert, select, update
 
 from backend.clock import now
 from backend.eligibility import blocked_refusal
+from backend.event_clock import settle_clock
 from backend.event_records import Event
+from backend.market_rates import find_transit_days
 from backend.offers import Bounds, counteroffer_refusals, final_offer_refusals
 from backend.refusal import Refusal
 from backend.statuses import ThreadStatus
@@ -85,15 +87,13 @@ def make_move(connection: Connection, event: Event, thread: Thread, move: Move) 
         return outcome
     if isinstance(decision, Counteroffer) and ours:
         return Outcome(message_id=_send(connection, event, thread, decision.text, ours))
-    _set_status(connection, thread.id, ThreadStatus(decision.kind))
+    _end_turn(connection, event, thread, ThreadStatus(decision.kind))
     return Outcome()
 
 
 def stop(connection: Connection, event: Event, thread: Thread, reason: str) -> None:
     """Stop a negotiation on the negotiator's turn, until the manager lets it carry on."""
-    its_turn = (threads.c.id == thread.id, threads.c.status == ThreadStatus.NEGOTIATING)
-    stopped = update(threads).where(*its_turn).values(status=ThreadStatus.NEEDS_MANAGER)
-    if connection.execute(stopped).rowcount == 1:
+    if _end_turn(connection, event, thread, ThreadStatus.NEEDS_MANAGER):
         record = {"thread_id": thread.id, "reason": reason, "stopped_at": event.clock.time}
         connection.execute(insert(stops).values(record))
 
@@ -144,13 +144,15 @@ def _broken(
     assert supplier  # The thread's foreign key says so
     if blocked := blocked_refusal(supplier):
         return [blocked]
+    today = event.clock.time.date()
     bounds = Bounds(
         walk_away_unit_price=event.walk_away_unit_price_usd,
         floor_unit_price=event.floor_unit_price_usd,
         currency=event.rfq.currency,
         quantity=event.rfq.quantity,
-        today=event.clock.time.date(),
+        today=today,
         delivery_by=event.rfq.delivery_by,
+        transit_days=find_transit_days(connection, supplier.id, today),
     )
     answer = thread.messages[-1]
     if ours:
@@ -182,14 +184,17 @@ def _record(
     )
 
 
-def _set_status(connection: Connection, thread_id: int, to: ThreadStatus) -> None:
-    """Move a thread on."""
-    connection.execute(update(threads).where(threads.c.id == thread_id).values(status=to))
+def _end_turn(connection: Connection, event: Event, thread: Thread, to: ThreadStatus) -> bool:
+    """Move a thread on from the negotiator's turn, if it is one. Return whether it was."""
+    settle_clock(connection, event.id)
+    its_turn = (threads.c.id == thread.id, threads.c.status == ThreadStatus.NEGOTIATING)
+    ended = update(threads).where(*its_turn).values(status=to)
+    return connection.execute(ended).rowcount == 1
 
 
 def _send(connection: Connection, event: Event, thread: Thread, words: str, offer: Offer) -> int:
     """Write the next round's message, and return its id for delivery."""
-    _set_status(connection, thread.id, ThreadStatus.WAITING_FOR_SUPPLIER)
+    _end_turn(connection, event, thread, ThreadStatus.WAITING_FOR_SUPPLIER)
     written = insert(messages).values(
         thread_id=thread.id,
         round=thread.messages[-1].round + 1,

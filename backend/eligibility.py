@@ -22,10 +22,12 @@ class Need:
     category: str
     quantity: int
     certifications: list[str]
+    days_to_deliver: int  # From the quote deadline, before which no offer is agreed
 
 
-def refusals(supplier: Supplier, need: Need) -> list[Refusal]:
+def refusals(supplier: Supplier, need: Need, transit_days: int) -> list[Refusal]:
     """Return every reason the supplier may not be invited. None means it qualifies."""
+    days = supplier.lead_time_days + transit_days
     missing = [c for c in need.certifications if c not in supplier.certifications]
     checks = [
         (supplier.status == SupplierStatus.BLOCKED, BLOCKED, "Blocked"),
@@ -35,6 +37,11 @@ def refusals(supplier: Supplier, need: Need) -> list[Refusal]:
             supplier.min_order_quantity > need.quantity,
             WHO_QUALIFIES,
             f"Minimum order is {supplier.min_order_quantity:,}",
+        ),
+        (
+            days > need.days_to_deliver,
+            WHO_QUALIFIES,
+            f"Needs {days} days to deliver, and has {need.days_to_deliver} from the quote deadline",
         ),
     ]
     return [Refusal(section, reason) for refused, section, reason in checks if refused]

@@ -16,6 +16,7 @@ BOUNDS = Bounds(
     quantity=300000,
     today=date(2027, 1, 14),
     delivery_by=date(2027, 5, 31),
+    transit_days=32,
 )
 
 
@@ -32,7 +33,7 @@ def _offer(**changes: Any) -> Offer:
     return Offer.model_validate(offer | changes)
 
 
-# January 14 plus 137 days is May 31, the last day to deliver
+# January 14 plus 105 days, and 32 more in transit, is May 31, the last day to deliver
 @pytest.mark.parametrize(
     "changes",
     [
@@ -41,7 +42,7 @@ def _offer(**changes: Any) -> Offer:
         {"unit_price": "1.90"},
         {"payment_terms_days": 30},
         {"payment_terms_days": 60},
-        {"lead_time_days": 137},
+        {"lead_time_days": 105},
         *({"incoterm": term} for term in ("FCA", "CIF", "DAP")),
     ],
 )
@@ -56,7 +57,7 @@ BREAKS_A_TERM = [
     ({"payment_terms_days": 29}, "POL-5.1"),
     ({"payment_terms_days": 61}, "POL-5.1"),
     ({"incoterm": "EXW"}, "POL-5.3"),
-    ({"lead_time_days": 138}, "POL-3.2"),
+    ({"lead_time_days": 106}, "POL-3.2"),
     ({"lead_time_days": 0}, "POL-3.2"),
     ({"lead_time_days": 2**31 - 1}, "POL-3.2"),
 ]

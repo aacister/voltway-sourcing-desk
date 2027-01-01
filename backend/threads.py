@@ -2,6 +2,7 @@
 
 from datetime import datetime
 from typing import Annotated
+from uuid import uuid4
 
 from fastapi import APIRouter, HTTPException, status
 from pydantic import BaseModel, StringConstraints
@@ -42,7 +43,10 @@ def open_threads(
     message_ids = []
     for invitation in invitations:
         opened = insert(threads).values(
-            event_id=event_id, status=ThreadStatus.WAITING_FOR_SUPPLIER, **invitation.model_dump()
+            event_id=event_id,
+            status=ThreadStatus.WAITING_FOR_SUPPLIER,
+            negotiation_id=str(uuid4()),
+            **invitation.model_dump(),
         )
         written = insert(messages).values(
             thread_id=connection.execute(opened.returning(threads.c.id)).scalar_one(),

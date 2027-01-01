@@ -33,7 +33,8 @@ never saw it. Make a different move that keeps to the rule.
 
 - Price, from the floor up to the walk-away price.
 - Payment days and delivery terms, within `trading_room`.
-- Lead time, as long as `today` plus the lead time is no later than the RFQ's `delivery_by`.
+- Lead time, up to `max_lead_time_days`, which leaves time for shipping before the RFQ's \
+`delivery_by`.
 - Never the quantity. It is always the RFQ's, though you may point to it to ask for a better price.
 
 # What you decide

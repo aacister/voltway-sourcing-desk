@@ -26,8 +26,8 @@ test("the manager sends an RFQ and sees every quote arrive", async ({ page }) =>
     ["Mizuho Ridge Cells", "$3.42"],
   ]) {
     const thread = page.getByRole("region", { name: supplier });
-    await expect(thread).toContainText("Quoted", { timeout: QUOTES_ARRIVE_MS });
-    await expect(thread).toContainText(`Unit price${price}`);
+    const opening = thread.getByRole("table", { name: "Prices by round" }).getByRole("row").nth(1);
+    await expect(opening).toContainText(price, { timeout: QUOTES_ARRIVE_MS });
   }
   await expect(page.getByText("Negotiating", { exact: true })).toBeVisible();
   await expect(clock).toContainText(/Jan 1[234], 2027/);

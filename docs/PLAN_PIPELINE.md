@@ -66,6 +66,7 @@ The RFQs go out in the same transaction that records the shortlist, so a supplie
 ### Simulated time
 
 - The clock runs fast only while a reply is on its way **and** no negotiator on the event has a turn to take. Today one supplier's wait could use up another's days.
+- It doesn't run fast while a message of ours is still being delivered either, because the time its answer is due isn't known yet. In a test, 20 seconds of that used up nine simulated days.
 - A negotiation that stopped for the manager doesn't slow the clock, since it isn't thinking.
 - A new event opens today, by the real date. Its clock stands still until its RFQ is approved, like the test events'.
 
@@ -169,14 +170,14 @@ A near-tie (`POL-6.2`), and the extra cost of recommending an offer that isn't f
 
 The new reference data, `tco.py`, shipping time, the clock rule, and negotiations that start by themselves and run at once. The manager still picks suppliers by hand until phase 3.
 
-- [ ] `npm run seed` loads 10 products, every spec and policy section, and the duty and freight rates
-- [ ] Tests of `tco.py` match both worked examples to the cent, and cover FCA, FOB, CIF, DAP and goods from the US
-- [ ] A test shows the duty on Chinese cells is 10.90% on 2025-12-31 and 28.40% the next day
-- [ ] An offer that would arrive late, counting transit, is refused, and every supplier that qualified for the 6 test events still does
-- [ ] With a stub model, 3 negotiations on one event run at once to their ends. One that stops doesn't hold up the others
-- [ ] A test shows that the clock doesn't run fast while any negotiator has a turn to take
-- [ ] A test inspects everything sent to the model, and the saved state, for each of 3 negotiators, and finds no other supplier's details and no budget
-- [ ] `npm run check` passes
+- [x] `npm run seed` loads 10 products, every spec and policy section, and the duty and freight rates
+- [x] Tests of `tco.py` match both worked examples to the cent, and cover FCA, FOB, CIF, DAP and goods from the US
+- [x] A test shows the duty on Chinese cells is 10.90% on 2025-12-31 and 28.40% the next day
+- [x] An offer that would arrive late, counting transit, is refused, and every supplier that qualified for the 6 test events still does
+- [x] With a stub model, 3 negotiations on one event run at once to their ends. One that stops doesn't hold up the others
+- [x] A test shows that the clock doesn't run fast while any negotiator has a turn to take
+- [x] A test inspects everything sent to the model, and the saved state, for each of 3 negotiators, and finds no other supplier's details and no budget
+- [x] `npm run check` passes
 
 ### Phase 2: from a request to an approved RFQ
 

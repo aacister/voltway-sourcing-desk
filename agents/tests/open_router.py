@@ -3,6 +3,7 @@
 import json
 from collections.abc import Callable
 from decimal import Decimal
+from itertools import count
 from typing import Any
 
 import httpx2
@@ -16,6 +17,7 @@ class OpenRouterStandIn:
     def __init__(self) -> None:
         """Start with a model that walks away."""
         self.requests: list[dict[str, Any]] = []
+        self._numbers = count(1)  # Each call has an id of its own, even two at once
         self.is_down = False
         self.finish_reason = "stop"
         self.body: object = None  # Sent as it is, in place of a completion
@@ -27,6 +29,7 @@ class OpenRouterStandIn:
         assert request.headers["Authorization"] == "Bearer open-router-key"
         body = json.loads(request.content)
         self.requests.append(body)
+        number = next(self._numbers)
         if self.is_down:
             return httpx2.Response(503, json={"error": {"message": "down"}}, request=request)
         if self.body is not None:
@@ -34,7 +37,7 @@ class OpenRouterStandIn:
         answer = self.answer(json.loads(body["messages"][1]["content"]))
         message = {"role": "assistant", "content": json.dumps(answer)}
         completion = {
-            "id": f"gen-{len(self.requests)}",
+            "id": f"gen-{number}",
             "object": "chat.completion",
             "created": 1,
             "model": body["model"],

@@ -1,4 +1,4 @@
-"""Negotiating in tests: a stand-in for the agents, and starting a negotiation."""
+"""Negotiating in tests: a stand-in for the agents, and quotes for them to work on."""
 
 from typing import Any
 
@@ -68,22 +68,23 @@ class Negotiator:
 
 
 def quote_all(client: TestClient, sim: AppStandIn, engine: Engine, real_time: RealTime) -> None:
-    """Approve evt-001's RFQ, and let every quote arrive."""
+    """Approve evt-001's RFQ, and let every quote arrive, which starts each negotiation."""
     approve(client, THREE_CELL_SUPPLIERS)
     answer_all(client, sim)
     real_time.pass_by(minutes=1)
     beat(engine)
 
 
+def leave_only_kestrel(client: TestClient, engine: Engine) -> Negotiator:
+    """Walk away from the others, whose turns would hold the clock back. Return Kestrel's."""
+    for other in THREE_CELL_SUPPLIERS[1:]:
+        Negotiator(client, engine, other).move(1, WALK_AWAY)
+    return Negotiator(client, engine)
+
+
 def thread_with(client: TestClient, supplier_id: str) -> int:
     """Return the thread with a supplier on evt-001."""
     return next(t["id"] for t in event(client)["threads"] if t["supplier_id"] == supplier_id)
-
-
-def start(client: TestClient, supplier_id: str = KESTREL, email: str = MAYA) -> Response:
-    """Ask to start a negotiation with a supplier."""
-    path = f"/api/threads/{thread_with(client, supplier_id)}/negotiation"
-    return client.post(path, headers=signed_in(email))
 
 
 def try_again(client: TestClient, supplier_id: str = KESTREL, email: str = MAYA) -> Response:

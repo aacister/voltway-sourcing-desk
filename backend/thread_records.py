@@ -7,9 +7,9 @@ from enum import StrEnum
 from typing import Any
 
 from pydantic import BaseModel
-from sqlalchemy import Connection, RowMapping, and_, select
+from sqlalchemy import Connection, RowMapping, and_, exists, select
 
-from backend.statuses import ThreadStatus
+from backend.statuses import SupplierStatus, ThreadStatus
 from backend.tables import messages, suppliers, threads
 
 OFFER_PREFIX = "offer_"
@@ -24,6 +24,23 @@ class Sender(StrEnum):
 
 # A reply that the event's clock hasn't reached. Nobody at Voltway may see it yet.
 ON_ITS_WAY = and_(messages.c.sender == Sender.SUPPLIER, messages.c.delivered.is_(False))
+
+# A message of ours that has no reply yet, not even one on its way. Blocked suppliers owe none.
+_reply = messages.alias()
+_thread = threads.alias()
+UNANSWERED = and_(
+    messages.c.sender == Sender.VOLTWAY,
+    messages.c.thread_id.in_(
+        select(_thread.c.id).join(suppliers).where(suppliers.c.status != SupplierStatus.BLOCKED)
+    ),
+    ~exists()
+    .where(
+        _reply.c.thread_id == messages.c.thread_id,
+        _reply.c.round == messages.c.round,
+        _reply.c.sender == Sender.SUPPLIER,
+    )
+    .correlate(messages),
+)
 
 
 class Offer(BaseModel):

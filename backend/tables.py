@@ -12,7 +12,6 @@ from sqlalchemy import (
     DateTime,
     Dialect,
     ForeignKey,
-    Index,
     Integer,
     MetaData,
     Numeric,
@@ -21,12 +20,10 @@ from sqlalchemy import (
     Text,
     TypeDecorator,
     UniqueConstraint,
-    and_,
 )
 from sqlalchemy.types import TypeEngine
 
 from backend.database import SCHEMA, SQLITE
-from backend.statuses import RUNNING
 
 
 class Exact(TypeDecorator[Decimal]):
@@ -118,6 +115,47 @@ purchase_orders = Table(
     Column("units_rejected", Integer),
 )
 
+# What Voltway buys, from the spec library.
+products = Table(
+    "products",
+    metadata,
+    Column("code", String, primary_key=True),
+    Column("spec_id", String, nullable=False),
+    Column("name", String, nullable=False),
+    Column("category", String, nullable=False),
+    Column("specs", JSON, nullable=False),
+    Column("certifications", JSON, nullable=False),
+    Column("chargeable_weight_kg", Exact, nullable=False),
+)
+
+# Each section of the policy and the spec library, by the id that agents cite.
+sections = Table(
+    "sections",
+    metadata,
+    Column("id", String, primary_key=True),
+    Column("source", String, nullable=False),
+    Column("title", String, nullable=False),
+    Column("text", Text, nullable=False),
+)
+
+# Both to the US, where everything Voltway buys is delivered.
+duty_rates = Table(
+    "duty_rates",
+    metadata,
+    Column("category", String, primary_key=True),
+    Column("origin", String, primary_key=True),
+    Column("effective_from", Date, primary_key=True),
+    Column("duty_rate_pct", Exact, nullable=False),
+)
+freight_rates = Table(
+    "freight_rates",
+    metadata,
+    Column("origin", String, primary_key=True),
+    Column("effective_from", Date, primary_key=True),
+    Column("usd_per_kg", Exact, nullable=False),
+    Column("transit_days", Integer, nullable=False),
+)
+
 events = Table(
     "events",
     metadata,
@@ -164,19 +202,9 @@ threads = Table(
     Column("supplier_id", ForeignKey(suppliers.c.id), nullable=False),
     Column("status", String, nullable=False),
     Column("risk_reason", Text),
-    Column("negotiation_id", String, unique=True),  # Empty until a negotiation starts
-    Column("started_by", ForeignKey(users.c.id)),
+    Column("negotiation_id", String, nullable=False, unique=True),
     Column("asked_at", UtcTime),  # Real time. Empty when the agents haven't heard of this turn
     UniqueConstraint("event_id", "supplier_id"),
-)
-
-_runs = and_(threads.c.negotiation_id.is_not(None), threads.c.status.in_(RUNNING))
-Index(
-    "one_running_negotiation",
-    threads.c.event_id,
-    unique=True,
-    postgresql_where=_runs,
-    sqlite_where=_runs,
 )
 
 

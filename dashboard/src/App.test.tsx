@@ -127,10 +127,6 @@ const thread = (
   messages,
 });
 const OPENING = [said(1, "voltway"), said(1, "supplier", "128.00")];
-const QUOTED: api.SourcingEvent = {
-  ...WAITING,
-  threads: [thread(1, "Ardent", "quoted", OPENING)],
-};
 const COUNTEROFFER: api.Move = {
   id: 1,
   round: 1,
@@ -147,7 +143,7 @@ const negotiating = (
 ): api.SourcingEvent => ({
   ...WAITING,
   threads: [
-    thread(1, "Ardent", "quoted", OPENING),
+    thread(1, "Ardent", "negotiating", OPENING),
     thread(2, "Formosa", status, [
       ...OPENING,
       said(2, "voltway", "90.00"),
@@ -410,7 +406,7 @@ it("checks for quotes until every supplier has answered", async () => {
   open("/events/evt-1");
   await wait(0);
   expect(screen.getByText(/have quoted/).textContent).toBe("0 of 1 suppliers have quoted.");
-  const quoted = QUOTED.threads;
+  const quoted = [thread(1, "Ardent", "final_offer", OPENING)];
   vi.mocked(api.getEvent).mockResolvedValue({ ...WAITING, threads: quoted });
   await wait(2000);
   expect(screen.getByText(/have quoted/).textContent).toBe("1 of 1 suppliers have quoted.");
@@ -438,31 +434,15 @@ it("shows the event's own date, and lets only its manager change the speed", asy
 
 const formosa = () => screen.findByRole("region", { name: "Formosa" });
 
-it("starts a negotiation with a supplier that has quoted", async () => {
-  vi.mocked(api.getEvent).mockResolvedValue(QUOTED);
-  open("/events/evt-1");
-  const start = await screen.findByRole("button", { name: "Start negotiating" });
-  vi.mocked(api.getEvent).mockResolvedValue(negotiating("negotiating"));
-  fireEvent.click(start);
-  expect(await screen.findByText("Negotiator's turn")).toBeTruthy();
-  expect(api.startNegotiation).toHaveBeenCalledExactlyOnceWith(1);
-  expect(screen.queryByRole("button", { name: "Start negotiating" })).toBeNull();
-});
-
-it("offers a negotiation only for a quote, and to the manager", async () => {
-  vi.mocked(api.getEvent).mockResolvedValue(WAITING);
-  open("/events/evt-1");
-  await screen.findByRole("button", { name: "Send again" });
-  expect(screen.queryByRole("button", { name: "Start negotiating" })).toBeNull();
-  cleanup();
-  vi.mocked(api.getEvent).mockResolvedValue({
-    ...negotiating("needs_manager", { stop_reason: "The model failed." }),
-  });
+it("offers no one but the manager another try", async () => {
+  vi.mocked(api.getEvent).mockResolvedValue(
+    negotiating("needs_manager", { stop_reason: "The model failed." }),
+  );
   vi.mocked(api.getMe).mockResolvedValue({ ...TOMAS, role: "procurement_director" });
   open("/events/evt-1");
   await screen.findByText(/Tomas Rivera, procurement director/);
   expect(within(await formosa()).getByText("The model failed.")).toBeTruthy();
-  expect(screen.queryByRole("button", { name: /Start negotiating|Try again/ })).toBeNull();
+  expect(screen.queryByRole("button", { name: "Try again" })).toBeNull();
 });
 
 it("follows a negotiation, with our own reasons apart from the messages", async () => {
@@ -484,7 +464,7 @@ it("follows a negotiation, with our own reasons apart from the messages", async 
   expect(within(panel).getByText("Unit price").nextSibling?.textContent).toBe("$110.00");
 });
 
-it("says how a negotiation ended, and lets another start", async () => {
+it("says how a negotiation ended", async () => {
   const last: api.Move = { ...COUNTEROFFER, id: 2, round: 2, offer: null, reason: "Good enough." };
   const moves: api.Move[] = [COUNTEROFFER, { ...last, kind: "final_offer" }];
   vi.mocked(api.getEvent).mockResolvedValue(negotiating("final_offer", { moves }));
@@ -493,7 +473,6 @@ it("says how a negotiation ended, and lets another start", async () => {
   expect(within(panel).getByText(/Nothing is accepted yet/).parentElement?.textContent).toContain(
     "Good enough.",
   );
-  expect(await screen.findByRole("button", { name: "Start negotiating" })).toBeTruthy();
   cleanup();
   vi.mocked(api.getEvent).mockResolvedValue(negotiating("walk_away"));
   open("/events/evt-1");
@@ -516,15 +495,10 @@ it("shows why a negotiation stopped, and tries again", async () => {
   expect(api.tryAgain).toHaveBeenCalledExactlyOnceWith(2);
 });
 
-it("can't try again while another negotiation runs", async () => {
+it("can try one again while another runs", async () => {
   const stopped = negotiating("needs_manager", { stop_reason: "The model failed." });
-  vi.mocked(api.getEvent).mockResolvedValue({
-    ...stopped,
-    threads: stopped.threads.map((t) => (t.id === 1 ? { ...t, status: "negotiating" } : t)),
-    negotiations: stopped.negotiations.flatMap((n) => [n, { ...n, thread_id: 1, moves: [] }]),
-  });
+  vi.mocked(api.getEvent).mockResolvedValue(stopped);
   open("/events/evt-1");
-  await screen.findByRole("button", { name: "Switch to real time" }); // Knows who is signed in
-  expect(within(await formosa()).getByText("The model failed.")).toBeTruthy();
-  expect(screen.queryByRole("button", { name: "Try again" })).toBeNull();
+  expect(await screen.findByText("Negotiator's turn")).toBeTruthy();
+  expect(await within(await formosa()).findByRole("button", { name: "Try again" })).toBeTruthy();
 });

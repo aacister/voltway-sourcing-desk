@@ -99,7 +99,7 @@ def test_an_hour_switched_off_adds_an_hour_at_most(
     real_time.pass_by(hours=1)
     beat(seeded)
     after = event(client)
-    assert {t["status"] for t in after["threads"]} == {"quoted"}
+    assert {t["status"] for t in after["threads"]} == {"negotiating"}
     assert {t["messages"][1]["sent_at"] for t in after["threads"]} == {due}
     late = _time(client) - datetime.fromisoformat(due)
     assert timedelta(0) < late <= timedelta(hours=1)

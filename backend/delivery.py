@@ -3,16 +3,15 @@
 import logging
 from datetime import timedelta
 
-from sqlalchemy import Connection, Engine, exists, select, update
+from sqlalchemy import Connection, Engine, select, update
 
 from backend.clock import now
 from backend.event_records import find_rfq
 from backend.rfq_message import rfq_for_suppliers
 from backend.runtime_calls import Unreachable
-from backend.statuses import SupplierStatus
 from backend.supplier_service import SupplierMessage, deliver_message
-from backend.tables import messages, suppliers, threads
-from backend.thread_records import Sender, offer_in
+from backend.tables import messages, threads
+from backend.thread_records import UNANSWERED, offer_in
 
 RETRY_AFTER = timedelta(seconds=30)  # Real time. The Sim answers at once, with a time it is due
 
@@ -45,23 +44,9 @@ def mark_delivered(connection: Connection, message_id: int) -> None:
 
 def claim_unanswered(connection: Connection) -> list[int]:
     """Return the messages to deliver again, each marked as tried so that it is claimed once."""
-    reply = messages.alias()
-    is_answered = exists().where(
-        reply.c.thread_id == messages.c.thread_id,
-        reply.c.round == messages.c.round,
-        reply.c.sender == Sender.SUPPLIER,
-    )
-    not_blocked = (
-        select(threads.c.id).join(suppliers).where(suppliers.c.status != SupplierStatus.BLOCKED)
-    )
     claim = (
         update(messages)
-        .where(
-            messages.c.sender == Sender.VOLTWAY,
-            messages.c.tried_at < now() - RETRY_AFTER,
-            messages.c.thread_id.in_(not_blocked),
-            ~is_answered,
-        )
+        .where(UNANSWERED, messages.c.tried_at < now() - RETRY_AFTER)
         .values(tried_at=now())
     )
     return list(connection.execute(claim.returning(messages.c.id)).scalars())

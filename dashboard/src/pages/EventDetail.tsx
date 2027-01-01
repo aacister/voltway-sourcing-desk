@@ -1,7 +1,7 @@
 import { Lock } from "lucide-react";
 import { useOutletContext, useParams } from "react-router";
 
-import { getEvent, type SourcingEvent, type Thread, type User } from "../api";
+import { getEvent, type SourcingEvent, type User } from "../api";
 import { EventClock } from "../components/EventClock";
 import { Facts } from "../components/Facts";
 import { Loading } from "../components/Loading";
@@ -61,11 +61,9 @@ function manages(user: User | undefined, event: SourcingEvent): boolean {
 
 /** Whether a supplier or the negotiator is still to answer. */
 function isMoving(event: SourcingEvent): boolean {
-  return event.threads.some(isRunning);
-}
-
-function isRunning(thread: Thread): boolean {
-  return thread.status === "waiting_for_supplier" || thread.status === "negotiating";
+  return event.threads.some(
+    ({ status }) => status === "waiting_for_supplier" || status === "negotiating",
+  );
 }
 
 /** Who may receive the RFQ, or once it is sent, what each supplier said. */
@@ -83,26 +81,18 @@ function Suppliers({
   const quoted = event.threads.filter((thread) =>
     thread.messages.some((message) => message.sender === "supplier"),
   ).length;
-  const negotiationOn = (thread: Thread) =>
-    event.negotiations.find((negotiation) => negotiation.thread_id === thread.id);
-  const isFree = !event.threads.some((thread) => negotiationOn(thread) && isRunning(thread));
-  // A negotiation is what there is to follow, so it goes first
-  const threads = event.threads.toSorted(
-    (a, b) => Number(!negotiationOn(a)) - Number(!negotiationOn(b)),
-  );
   return (
     <>
       <p role="status" className="quiet">
         {quoted} of {event.threads.length} suppliers have quoted.
       </p>
       <div className="columns">
-        {threads.map((thread) => (
+        {event.threads.map((thread) => (
           <SupplierThread
             key={thread.id}
             thread={thread}
-            negotiation={negotiationOn(thread)}
+            negotiation={event.negotiations.find((found) => found.thread_id === thread.id)}
             isManager={isManager}
-            isFree={isFree}
             reload={reload}
           />
         ))}

@@ -37,10 +37,8 @@ class NegotiationRecord(BaseModel):
 
 
 def negotiations_of(connection: Connection, event_id: str) -> list[NegotiationRecord]:
-    """Return an event's negotiations, whether running, stopped or ended."""
-    query = select(threads.c.id, threads.c.status).where(
-        threads.c.event_id == event_id, threads.c.negotiation_id.is_not(None)
-    )
+    """Return the negotiation on each of an event's threads."""
+    query = select(threads.c.id, threads.c.status).where(threads.c.event_id == event_id)
     made = _moves_by_thread(connection, event_id)
     costs = _cost_by_thread(connection, event_id)
     reasons = _last_stop_by_thread(connection, event_id)

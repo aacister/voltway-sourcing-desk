@@ -32,6 +32,12 @@ class Bounds:
     quantity: int
     today: date
     delivery_by: date
+    transit_days: int  # From the supplier's country
+
+
+def longest_lead_time(today: date, delivery_by: date, transit_days: int) -> int:
+    """Return the most days a supplier may take before the goods set off, to arrive in time."""
+    return (delivery_by - today).days - transit_days
 
 
 def counteroffer_refusals(offer: Offer, answered_round: int, bounds: Bounds) -> list[Refusal]:
@@ -54,7 +60,7 @@ def final_offer_refusals(offer: Offer, bounds: Bounds) -> list[Refusal]:
 
 def _term_refusals(offer: Offer, bounds: Bounds) -> list[Refusal]:
     """Return what is wrong with an offer's price and terms, whoever made it."""
-    days_left = (bounds.delivery_by - bounds.today).days
+    longest = longest_lead_time(bounds.today, bounds.delivery_by, bounds.transit_days)
     return _failed(
         [
             (
@@ -83,9 +89,10 @@ def _term_refusals(offer: Offer, bounds: Bounds) -> list[Refusal]:
                 f"Delivery terms must be one of {', '.join(INCOTERMS)}",
             ),
             (
-                not 1 <= offer.lead_time_days <= days_left,
+                not 1 <= offer.lead_time_days <= longest,
                 DELIVERY_DATE,
-                f"The lead time must be 1 to {days_left} days, to deliver by {bounds.delivery_by}",
+                f"The lead time must be 1 to {longest} days, to deliver by {bounds.delivery_by} "
+                f"after {bounds.transit_days} days in transit",
             ),
         ]
     )

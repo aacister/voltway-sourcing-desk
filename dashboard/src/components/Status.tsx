@@ -23,7 +23,6 @@ const LOOKS: Record<EventStatus | SupplierStatus, Appearance> = {
 };
 const THREAD_LOOKS: Record<ThreadStatus, Appearance> = {
   waiting_for_supplier: [Hourglass, "marigold", "Waiting for supplier"],
-  quoted: [CircleCheck, "green", "Quoted"],
   negotiating: [Bot, "cerulean", "Negotiator's turn"],
   final_offer: [Handshake, "green", "Final offer"],
   walk_away: [CircleX, "marigold", "Walking away recommended"],

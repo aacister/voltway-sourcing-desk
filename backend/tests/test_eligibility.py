@@ -8,7 +8,8 @@ from backend.eligibility import Need, needs_risk_reason, refusals
 from backend.statuses import SupplierStatus
 from backend.supplier_records import Ratings, Supplier
 
-NEED = Need("motors", 500, ["EN 15194"])
+NEED = Need("motors", 500, ["EN 15194"], days_to_deliver=60)
+TRANSIT_DAYS = 30  # With the lead time below, exactly enough
 
 
 def supplier(**changes: Any) -> Supplier:
@@ -37,7 +38,7 @@ def supplier(**changes: Any) -> Supplier:
 
 
 def test_a_supplier_that_meets_the_need_qualifies() -> None:
-    assert refusals(supplier(), NEED) == []
+    assert refusals(supplier(), NEED, TRANSIT_DAYS) == []
 
 
 @pytest.mark.parametrize(
@@ -47,10 +48,11 @@ def test_a_supplier_that_meets_the_need_qualifies() -> None:
         ({"category": "tires"}, "POL-3.2"),
         ({"certifications": ["ISO 9001"]}, "POL-2.3"),
         ({"min_order_quantity": 501}, "POL-3.2"),
+        ({"lead_time_days": 31}, "POL-3.2"),
     ],
 )
 def test_each_rule_names_its_section(changes: dict[str, Any], section: str) -> None:
-    assert [r.section for r in refusals(supplier(**changes), NEED)] == [section]
+    assert [r.section for r in refusals(supplier(**changes), NEED, TRANSIT_DAYS)] == [section]
 
 
 def test_high_risk_starts_at_60() -> None:

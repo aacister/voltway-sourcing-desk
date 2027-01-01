@@ -2,6 +2,7 @@
 
 import logging
 import time
+from datetime import datetime, timedelta
 
 import pytest
 from fastapi.testclient import TestClient
@@ -12,13 +13,21 @@ from backend.heartbeat import beat, beating
 from backend.tables import suppliers
 from backend.tests.approvals import THREE_CELL_SUPPLIERS, approve, event
 from backend.tests.apps import AppStandIn
+from backend.tests.negotiating import KESTREL, WALK_AWAY, Negotiator, counteroffer, try_again
 from backend.tests.real_time import RealTime
 from backend.tests.supplier_sim import answer, answer_all
+
+DUE_DAYS = ["2027-01-12", "2027-01-30", "2027-01-30"]
 
 
 def _statuses(client: TestClient) -> set[str]:
     """Return where the threads of evt-001 stand."""
     return {t["status"] for t in event(client)["threads"]}
+
+
+def _time(client: TestClient) -> datetime:
+    """Return the time of evt-001."""
+    return datetime.fromisoformat(event(client)["clock"]["time"])
 
 
 def test_a_reply_is_unseen_until_it_is_due(
@@ -27,15 +36,79 @@ def test_a_reply_is_unseen_until_it_is_due(
     approve(client, THREE_CELL_SUPPLIERS)
     answer(client, sim.received[0], "2027-01-12T09:00:00Z", unit_price="3.01")
     answer(client, sim.received[1], "2027-01-14T21:00:00Z", unit_price="3.28")
+    answer(client, sim.received[2], "2027-01-30T09:00:00Z")
     quoted = []
     for seconds in (0, 2, 1, 5, 1):  # A day takes 2.1 seconds, and 2.5 more from the beat take 5.4
         real_time.pass_by(seconds=seconds)
         beat(seeded)
-        threads = event(client)["threads"]
-        quoted.append([t["supplier_id"] for t in threads if t["status"] == "quoted"])
-        assert all(len(t["messages"]) == 1 for t in threads if t["status"] != "quoted")
-    kestrel, hanbit = "kestrel-cells", "hanbit-energy"
-    assert quoted == [[], [], [kestrel], [kestrel], [hanbit, kestrel]]
+        found = event(client)["threads"]
+        quoted.append([t["supplier_id"] for t in found if t["status"] != "waiting_for_supplier"])
+        waiting = [t for t in found if t["status"] == "waiting_for_supplier"]
+        assert all(len(t["messages"]) == 1 for t in waiting)
+        if quoted[-1] == [KESTREL]:
+            Negotiator(client, seeded).move(1, WALK_AWAY)
+    assert quoted == [[], [], [KESTREL], [KESTREL], ["hanbit-energy", KESTREL]]
+
+
+def test_one_suppliers_days_do_not_pass_while_another_negotiator_thinks(
+    client: TestClient, sim: AppStandIn, seeded: Engine, real_time: RealTime
+) -> None:
+    approve(client, THREE_CELL_SUPPLIERS)
+    answer(client, sim.received[0], "2027-01-12T09:00:00Z")
+    answer(client, sim.received[1], "2027-01-14T09:00:00Z")
+    answer(client, sim.received[2], "2027-01-30T09:00:00Z")
+    real_time.pass_by(minutes=1)
+    beat(seeded)
+    arrived = event(client)["clock"]["time"]
+    real_time.pass_by(minutes=2)
+    beat(seeded)
+    thinking = event(client)
+    late = datetime.fromisoformat(thinking["clock"]["time"]) - datetime.fromisoformat(arrived)
+    assert late == timedelta(minutes=2)
+    assert [t["status"] for t in thinking["threads"]].count("negotiating") == 1
+
+    Negotiator(client, seeded).tell("stop", {"round": 1, "reason": "The model failed."})
+    real_time.pass_by(seconds=10)
+    beat(seeded)
+    after = event(client)
+    assert [t["status"] for t in after["threads"]].count("negotiating") == 1
+    assert after["clock"]["time"].startswith("2027-01-14T09")
+
+
+def test_days_do_not_pass_while_a_message_is_still_being_delivered(
+    client: TestClient, sim: AppStandIn, seeded: Engine, real_time: RealTime
+) -> None:
+    approve(client, THREE_CELL_SUPPLIERS)
+    for message, due_at in zip(sim.received, DUE_DAYS, strict=True):
+        answer(client, message, f"{due_at}T09:00:00Z")
+    real_time.pass_by(minutes=1)
+    beat(seeded)
+    Negotiator(client, seeded).move(1, counteroffer())
+    sent = _time(client)
+    real_time.pass_by(seconds=20)
+    assert _time(client) - sent == timedelta(seconds=20)
+    answer(client, sim.received[-1], "2027-01-13T09:00:00Z")
+    real_time.pass_by(seconds=20)
+    assert _time(client) >= datetime.fromisoformat("2027-01-13T09:00:00Z")
+
+
+def test_time_spent_thinking_is_kept_when_the_turn_ends_or_is_tried_again(
+    client: TestClient, sim: AppStandIn, seeded: Engine, real_time: RealTime
+) -> None:
+    approve(client, THREE_CELL_SUPPLIERS)
+    for message, due_at in zip(sim.received, DUE_DAYS, strict=True):
+        answer(client, message, f"{due_at}T09:00:00Z")
+    real_time.pass_by(minutes=1)
+    beat(seeded)
+    real_time.pass_by(minutes=2)
+    before = _time(client)
+    Negotiator(client, seeded).tell("stop", {"round": 1, "reason": "The model failed."})
+    assert _time(client) == before
+    real_time.pass_by(seconds=3)
+    stopped = _time(client)
+    assert stopped - before > timedelta(days=1)
+    assert try_again(client).status_code == 204
+    assert _time(client) == stopped
 
 
 def test_replies_that_fell_due_while_switched_off_all_arrive(
@@ -46,9 +119,10 @@ def test_replies_that_fell_due_while_switched_off_all_arrive(
     for message, due_at in zip(sim.received, due, strict=True):
         answer(client, message, due_at)
     real_time.pass_by(hours=1)
-    for _ in range(8):
+    for supplier_id in THREE_CELL_SUPPLIERS:
         beat(seeded)
-        real_time.pass_by(seconds=1)
+        Negotiator(client, seeded, supplier_id).move(1, WALK_AWAY)
+        real_time.pass_by(seconds=5)
     after = event(client)
     arrived = {t["supplier_id"]: t["messages"][1]["sent_at"] for t in after["threads"]}
     assert arrived == dict(zip(THREE_CELL_SUPPLIERS, due, strict=True))
@@ -127,6 +201,6 @@ def test_the_app_beats_while_it_runs(
         approve(client, THREE_CELL_SUPPLIERS)
         answer_all(client, sim, "2027-01-11T09:00:00Z")
         deadline = time.monotonic() + 5
-        while _statuses(client) != {"quoted"} and time.monotonic() < deadline:
+        while _statuses(client) != {"negotiating"} and time.monotonic() < deadline:
             time.sleep(0.01)
-    assert _statuses(client) == {"quoted"}
+    assert _statuses(client) == {"negotiating"}

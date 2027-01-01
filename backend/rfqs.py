@@ -22,6 +22,7 @@ from backend.eligibility import (
 )
 from backend.event_clock import start_clock
 from backend.event_records import Event
+from backend.market_rates import find_transit_days
 from backend.refusal import Refusal
 from backend.rfq_message import rfq_for_suppliers
 from backend.statuses import EventStatus
@@ -56,7 +57,7 @@ def list_candidates(event: RequestedEvent, database: Database) -> list[Candidate
         Candidate(
             supplier=supplier,
             needs_risk_reason=needs_risk_reason(supplier),
-            refusals=refusals(supplier, _need(event)),
+            refusals=_why_not(database, supplier, event),
         )
         for supplier in suppliers_in(database, event.category)
     ]
@@ -80,7 +81,7 @@ def approve_rfq(
     _check_deadline(event)
     _check_number(approval.invitations)
     for invitation in approval.invitations:
-        _check_invitation(database, invitation, _need(event))
+        _check_invitation(database, invitation, event)
     _start_negotiating(database, event.id)
     time = start_clock(database, event.id)
     database.execute(
@@ -93,9 +94,17 @@ def approve_rfq(
     after_commit.add_task(deliver_all, engine, outgoing)
 
 
-def _need(event: Event) -> Need:
-    """Return what an event asks of a supplier."""
-    return Need(event.category, event.rfq.quantity, event.rfq.required_certifications)
+def _why_not(connection: Connection, supplier: Supplier, event: Event) -> list[Refusal]:
+    """Return every reason a supplier may not be invited to an event."""
+    rfq = event.rfq
+    need = Need(
+        category=event.category,
+        quantity=rfq.quantity,
+        certifications=rfq.required_certifications,
+        days_to_deliver=(rfq.delivery_by - rfq.quote_deadline).days,
+    )
+    transit_days = find_transit_days(connection, supplier.id, event.clock.time.date())
+    return refusals(supplier, need, transit_days)
 
 
 def _check_deadline(event: Event) -> None:
@@ -112,12 +121,12 @@ def _check_number(invitations: list[Invitation]) -> None:
         raise _refused(refusal)
 
 
-def _check_invitation(connection: Connection, invitation: Invitation, need: Need) -> None:
+def _check_invitation(connection: Connection, invitation: Invitation, event: Event) -> None:
     """Refuse a supplier that doesn't qualify, or a high-risk one invited with no reason."""
     supplier = find_supplier(connection, invitation.supplier_id)
     if supplier is None:
         raise _refused(Refusal(WHO_QUALIFIES, f"There is no supplier {invitation.supplier_id}"))
-    for refusal in refusals(supplier, need):
+    for refusal in _why_not(connection, supplier, event):
         raise _refused(Refusal(refusal.section, f"{supplier.name}: {refusal.reason}"))
     if needs_risk_reason(supplier) and not invitation.risk_reason:
         reason = f"{supplier.name}: Inviting a high-risk supplier needs a reason"
