@@ -321,7 +321,7 @@ So the five runs should cost **about $1**, and $2 with all the extra ones. The j
 
 **Cost.** OpenRouter charged $0.844 for the phase and the app recorded $0.801. No recorded call failed or has an unknown cost. Most of the gap, $0.033, arose around the pause of run 3, which cut off up to 4 of the judge's calls. Those are charged for, but never reach us.
 
-**Proposed targets, for you to set.** Keep all three in `docs/SPEC.md`: at least 60% for goal 1, 90% for goal 2 and 90% for goal 6. On the held-out set the baseline reached 44.8%, 89% and 100%. The agents meet goal 1, just, and miss goal 2 (84%) and goal 6 (83%). With 6 events, goal 6 allows no mistake.
+**Targets, which you confirmed.** All three in `docs/SPEC.md` stay: at least 60% for goal 1, 90% for goal 2 and 90% for goal 6. On the held-out set the baseline reached 44.8%, 89% and 100%. The agents meet goal 1, just, and miss goal 2 (84%) and goal 6 (83%). With 6 events, goal 6 allows no mistake.
 
 **The review of the whole branch** found no blocker. Fixed: a judge's call that was cut off midway was asked again without end, and without counting. Left alone:
 
