@@ -126,7 +126,7 @@ def test_agents_and_people_cannot_stand_in_for_each_other(
                     assert client.request(method, path, headers=headers).status_code == 401
             else:
                 assert client.request(method, path, headers=key).status_code == 401, path
-    assert agents == 10
+    assert agents == 15
     monkeypatch.setenv("SOURCING_API_KEY", "")
     blank = client.get(f"{AGENT_PATHS}negotiations/1", headers={"X-API-Key": ""})
     assert blank.status_code == 401

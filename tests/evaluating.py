@@ -44,14 +44,16 @@ def stop(desk: Desk, evaluation_id: str) -> None:
     assert desk.client.post(path, headers=signed_in(HELEN)).status_code == 204
 
 
-def finish(desk: Desk, evaluation_id: str, restarting: bool = False) -> dict[str, Any]:
+def finish(
+    desk: Desk, evaluation_id: str, restarting: bool = False, at_once: int = 3
+) -> dict[str, Any]:
     """Let time pass until an evaluation ends, perhaps restarting before every beat."""
     for _ in range(MAY_TAKE):
         if (found := read(desk, evaluation_id))["status"] != "running":
             return found
         if restarting:
             restart()
-        assert running_events(desk.engine) <= 3
+        assert running_events(desk.engine) <= at_once
         with suppress(Killed):
             desk.pass_time()
     raise AssertionError("The evaluation never ended")

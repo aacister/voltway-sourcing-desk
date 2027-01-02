@@ -1,14 +1,16 @@
 # Status
 
-Stages 1 to 4 are built: the backend and dashboard from `docs/PLAN.md`, one negotiator from `docs/PLAN_NEGOTIATOR.md`, the whole pipeline from `docs/PLAN_PIPELINE.md`, and the evaluations from `docs/PLAN_EVALS.md`, which ends with the first real scores. The award review swarm in `docs/SWARM.md` comes next.
+Stages 1 to 4 are built: the backend and dashboard from `docs/PLAN.md`, one negotiator from `docs/PLAN_NEGOTIATOR.md`, the whole pipeline from `docs/PLAN_PIPELINE.md`, and the evaluations from `docs/PLAN_EVALS.md`, which ends with the first real scores. The award review swarm is built from `docs/PLAN_SWARM.md`, which ends with what the comparison found.
 
-| Stage 4 phase | What it adds | Status |
+| Swarm phase | What it adds | Status |
 |---|---|---|
-| 1 | Suppliers that respond to how we bargain | Done |
-| 2 | Evaluations, the baseline and the scores | Done |
-| 3 | Simulations and the Scoreboard | Done |
-| 4 | Suppliers' wording, the judge and your grades | Done |
+| 1 | A review's records, what each specialist may know, and the rules | Done |
+| 2 | The three specialists and their handovers | Done |
+| 3 | The review on the event's page | Done |
+| 4 | The comparison of three ways of advising | Done |
 | 5 | Real runs | Done |
+
+**Review this award** has the specialists review a recommendation, which calls real models, at about half a cent. Nothing starts a review by itself. The event's page shows it turn by turn. The award goes ahead as before.
 
 ## Running it
 
@@ -21,6 +23,8 @@ A negotiator starts on each supplier as soon as it quotes, so approving an RFQ s
 Once every negotiation is over, our systems rank the final offers by total cost, with every rate and its date, and the analyst recommends one, or no award. A person decides. The category manager can award up to their approval limit on price, and only the procurement director above it. Either can end an event at any point without an award, with a reason, and that stops everything on it. An awarded event is done: contracts come in stage 6.
 
 **Simulations** runs an evaluation: the agents, or a simple rule with no model, negotiate over copies of the test events, and our systems score them. **Scoreboard** shows the scores beside the targets and the baseline's. Evaluating the agents calls real models, which costs money. The baseline costs only its suppliers' wording.
+
+Simulations can also compare three ways of advising on 8 fixed awards: the analyst alone, the analyst asked 3 times, and the analyst with a review. Nobody negotiates, and a full run costs about $1.15. In the first one, a review did no better on close awards than asking the analyst 3 times, and took three times as long.
 
 Once an evaluation of the agents finishes, a judge from another family of models grades each message and recommendation from 1 to 5. **Grade messages**, linked from the results, asks for your own grade of 20 messages before it shows the judge's, and counts how often you agree.
 

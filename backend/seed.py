@@ -28,12 +28,14 @@ from backend.tables import (
     rfqs,
     sections,
     suppliers,
+    test_awards,
     test_events,
     users,
 )
 
 DATA = Path(__file__).parent.parent / "data"
 EVENTS = DATA / "events.json"
+AWARDS = DATA / "evals" / "awards.json"
 HELD_OUT = DATA / "evals" / "held_out" / "events.json"
 RFQ_PAYMENT_TERMS_DAYS = 45  # The preferred terms in POL-5.1
 
@@ -84,6 +86,7 @@ def _load_data(connection: Connection, held_out: Path) -> None:
     for name, file in test_sets:
         copied = [e | terms | {"set": name} | _limits(connection, e) for e in _read(file)]
         _insert(connection, test_events, copied)
+    _insert(connection, test_awards, _read(AWARDS))
     _insert(connection, rfqs, [e | terms | {"event_id": e["id"]} for e in seeded_events])
 
 

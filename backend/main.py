@@ -10,6 +10,7 @@ from fastapi import FastAPI
 from backend import (
     agent_api,
     agent_event_api,
+    agent_review_api,
     awards,
     evaluations,
     events,
@@ -18,6 +19,7 @@ from backend import (
     negotiations,
     planning,
     replies,
+    reviews,
     rfqs,
     suppliers,
     threads,
@@ -52,10 +54,12 @@ ROUTERS = (
     replies,
     negotiations,
     awards,
+    reviews,
     evaluations,
     grading,
     agent_api,
     agent_event_api,
+    agent_review_api,
 )
 for module in ROUTERS:
     app.include_router(module.router, prefix="/api")

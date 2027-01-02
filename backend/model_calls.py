@@ -17,18 +17,31 @@ class Role(StrEnum):
     SCOUT = "scout"
     NEGOTIATOR = "negotiator"
     ANALYST = "analyst"
+    COST = "cost"  # This and the next two review an award
+    SUPPLIER_RISK = "supplier_risk"
+    POLICY = "policy"
     SUPPLIER = "supplier"  # Simulated, to word its replies
     JUDGE = "judge"  # Of an evaluation
 
 
 def record_call(
-    connection: Connection, call: ModelCall, role: Role, event_id: str, thread_id: int | None
+    connection: Connection,
+    call: ModelCall,
+    role: Role,
+    event_id: str,
+    thread_id: int | None = None,
+    review_id: str | None = None,
 ) -> None:
-    """Record a call once, on its event, and on its thread if it was for a negotiation."""
+    """Record a call once, on its event, and on the negotiation or the review it was for."""
     recorded = select(model_calls.c.id).where(model_calls.c.id == call.id)
     if connection.execute(recorded).first() is None:
         made_for = {"role": role, "event_id": event_id, "thread_id": thread_id}
-        connection.execute(insert(model_calls).values(made_for | call.model_dump()))
+        made_for["review_id"] = review_id
+        connection.execute(
+            insert(model_calls).values(
+                made_for | call.model_dump(include=set(ModelCall.model_fields))
+            )
+        )
 
 
 class RoleCost(BaseModel):

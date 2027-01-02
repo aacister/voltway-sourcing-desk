@@ -119,8 +119,39 @@ def draft(known: dict[str, Any], **changes: Any) -> dict[str, Any]:
     return {"plan": rfq | changes}
 
 
+def hands_over(to: str, question: str = "What do your records say?") -> dict[str, Any]:
+    """Return a specialist's turn that hands over, as the model writes it."""
+    return _turn(kind="hand_over", to=to, question=question)
+
+
+def concludes(supplier_id: str | None) -> dict[str, Any]:
+    """Return a specialist's turn that concludes, as the model writes it."""
+    return _turn(
+        kind="conclude",
+        supplier_id=supplier_id,
+        view="It serves us best.",
+        would_change_it="A worse record.",
+        disagreements="",
+    )
+
+
+def _turn(**next_step: Any) -> dict[str, Any]:
+    """Return a specialist's turn as the model writes it."""
+    return {"finding": "It holds up.", "citations": ["POL-6.2"], "next_step": next_step}
+
+
+def hear_everyone(document: dict[str, Any]) -> dict[str, Any]:
+    """Play a specialist that asks whoever hasn't spoken, and then agrees with the analyst."""
+    known = document["review"]
+    if known["yet_to_speak"]:
+        return hands_over(known["yet_to_speak"][0])
+    return concludes(known["recommendation"]["supplier_id"])
+
+
 def steady_team(document: dict[str, Any]) -> dict[str, Any]:
     """Play every role, each told apart by the document it is given."""
+    if "review" in document:
+        return hear_everyone(document)
     if "grade_rounds" in document or "recommendation" in document:
         return steady_judge(document)
     if "planning" in document:

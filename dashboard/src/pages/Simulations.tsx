@@ -64,6 +64,7 @@ function Newest({ id, reloadList }: { id: string; reloadList: () => Promise<void
 
 function Followed({ evaluation, reload }: { evaluation: Evaluation; reload: () => Promise<void> }) {
   const { contestant, set, status, events } = evaluation;
+  const isOfAwards = set === "awards";
   return (
     <section className="panel" aria-labelledby="newest">
       <h2 id="newest">
@@ -74,7 +75,8 @@ function Followed({ evaluation, reload }: { evaluation: Evaluation; reload: () =
           <EvaluationState status={status} />
         </span>
         <span>
-          {events.filter((event) => event.ended_at).length} of {events.length} events ended
+          {events.filter((event) => event.ended_at).length} of {events.length}{" "}
+          {isOfAwards ? "answers given" : "events ended"}
         </span>
         <span>
           {formatCost(evaluation.cost_usd)} spent, of at most{" "}
@@ -84,15 +86,17 @@ function Followed({ evaluation, reload }: { evaluation: Evaluation; reload: () =
           Started by {evaluation.started_by}, {formatTime(evaluation.started_at)} UTC
         </span>
       </div>
-      <Table
-        label="Events"
-        columns={[
-          ...COLUMNS,
-          { heading: "Stage", cell: (event) => stageOf(event, isRunning(evaluation)) },
-        ]}
-        rows={events}
-        rowKey={(e) => e.test_event_id}
-      />
+      {!isOfAwards && (
+        <Table
+          label="Events"
+          columns={[
+            ...COLUMNS,
+            { heading: "Stage", cell: (event) => stageOf(event, isRunning(evaluation)) },
+          ]}
+          rows={events}
+          rowKey={(e) => e.test_event_id}
+        />
+      )}
       {isRunning(evaluation) ? (
         <ActionButton
           icon={Square}

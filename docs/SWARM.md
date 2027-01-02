@@ -14,8 +14,9 @@ We want the same for a close award: a small **swarm** of specialists who hand th
 
 It runs after the analyst's recommendation, while the event waits for its award.
 
-- **By itself,** when the first two offers are within 2% on total cost, or the analyst recommends an offer that isn't first.
-- **When asked.** The event's category manager or the procurement director can press **Review this award** on any event that has a final offer and is waiting for its award.
+**Only when asked.** The event's category manager or the procurement director can press **Review this award** on any event that has a final offer and is waiting for its award.
+
+We first had reviews start by themselves on close awards. The comparison below showed that they did no better there than asking the analyst 3 times, so we turned that off.
 
 There is at most one review of an award. One that stopped can be tried again.
 
@@ -100,7 +101,7 @@ The scoreboard shows the comparison. **Report it as it comes out.** If the swarm
 
 ## Done when
 
-- On a close award, a review starts by itself on real models, and ends with a conclusion that cites its figures and policy sections.
+- A review of a close award runs on real models when somebody asks for it, and ends with a conclusion that cites its figures and policy sections.
 - Two reviews of different awards take different routes, which the specialists chose.
 - A specialist that tries to conclude before everyone has had a turn is sent back.
 - A review that would go on for ever ends at 8 turns.
