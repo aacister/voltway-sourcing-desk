@@ -319,7 +319,7 @@ export interface SupplierProfile {
 }
 
 /** The test events that an evaluation runs. The held-out set is only for scoring. */
-export type TestSet = "evaluation" | "held_out";
+export type TestSet = "evaluation" | "held_out" | "awards";
 /** Who negotiates in an evaluation. The baseline is a rule with no model. */
 export type Contestant = "agents" | "baseline";
 export type EvaluationStatus = "running" | "finished" | "incomplete" | "stopped";
@@ -484,6 +484,46 @@ export const leaveOut = (threadId: number, reason: string) =>
 export const listSuppliers = () => get<Supplier[]>("/suppliers");
 export const getSupplier = (supplierId: string) =>
   get<SupplierProfile>(`/suppliers/${encodeURIComponent(supplierId)}`);
+/** What makes a fixed award worth advising on. */
+export type AwardKind = "close" | "clear" | "risky";
+/** The analyst alone, its most common answer out of three, or its answer after a review. */
+export type Way = "alone" | "asked_again" | "reviewed";
+
+/** How one way of advising did, over some tries. */
+export interface WayScore {
+  tries: number;
+  consistency: Amount;
+  right: number;
+  judge_average: Amount | null;
+  cost_usd: Amount;
+  seconds: number;
+}
+
+/** One fixed award, and how each way did on it. */
+export interface AwardScore {
+  id: string;
+  kind: AwardKind;
+  title: string;
+  /** The suppliers with the two lowest total costs. */
+  first: string;
+  second: string;
+  gap_pct: Amount;
+  ways: Record<Way, WayScore>;
+  /** How often each supplier was advised. */
+  advised: Record<Way, Record<string, number>>;
+}
+
+export interface AdviceComparison {
+  by_kind: Partial<Record<AwardKind, Record<Way, WayScore>>>;
+  awards: AwardScore[];
+  reviews: number;
+  shared_views: number;
+  /** Tries that didn't give every way an answer to compare. */
+  left_out: number;
+}
+
+export const getAdviceComparison = (evaluationId: string) =>
+  get<AdviceComparison>(`/evaluations/${encodeURIComponent(evaluationId)}/advice`);
 export const listEvaluations = () => get<EvaluationSummary[]>("/evaluations");
 export const getEvaluation = (evaluationId: string) =>
   get<Evaluation>(`/evaluations/${encodeURIComponent(evaluationId)}`);

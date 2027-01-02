@@ -7,8 +7,8 @@ Stages 1 to 4 are built: the backend and dashboard from `docs/PLAN.md`, one nego
 | 1 | A review's records, what each specialist may know, and the rules | Done |
 | 2 | The three specialists and their handovers | Done |
 | 3 | The review on the event's page | Done |
-| 4 | The comparison of three ways of advising | |
-| 5 | Real runs | |
+| 4 | The comparison of three ways of advising | Done |
+| 5 | Real runs | Next |
 
 A close award now gets its review, which calls real models, at an estimated 1 to 4 cents. The event's page shows it turn by turn. The award goes ahead as before.
 
@@ -23,6 +23,8 @@ A negotiator starts on each supplier as soon as it quotes, so approving an RFQ s
 Once every negotiation is over, our systems rank the final offers by total cost, with every rate and its date, and the analyst recommends one, or no award. A person decides. The category manager can award up to their approval limit on price, and only the procurement director above it. Either can end an event at any point without an award, with a reason, and that stops everything on it. An awarded event is done: contracts come in stage 6.
 
 **Simulations** runs an evaluation: the agents, or a simple rule with no model, negotiate over copies of the test events, and our systems score them. **Scoreboard** shows the scores beside the targets and the baseline's. Evaluating the agents calls real models, which costs money. The baseline costs only its suppliers' wording.
+
+Simulations can also compare three ways of advising on 8 fixed awards: the analyst alone, the analyst asked 3 times, and the analyst with a review. Nobody negotiates, and a full run costs an estimated $1. Only stand-in models have run it so far.
 
 Once an evaluation of the agents finishes, a judge from another family of models grades each message and recommendation from 1 to 5. **Grade messages**, linked from the results, asks for your own grade of 20 messages before it shows the judge's, and counts how often you agree.
 

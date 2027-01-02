@@ -26,8 +26,10 @@ from backend.judge import MODEL, grade_messages, grade_recommendation
 from backend.model_calls import Role, record_call
 from backend.negotiated_event import NegotiatedEvent
 from backend.negotiation_input import Said, negotiation_input
+from backend.policy_records import sections_under
+from backend.review_input import REVIEW_POLICY, order_changes
 from backend.spending import spent_on
-from backend.statuses import Contestant, EvaluationStatus
+from backend.statuses import Contestant, EvaluationStatus, ReviewStatus
 from backend.supplier_records import find_supplier
 from backend.tables import (
     evaluation_events,
@@ -36,6 +38,7 @@ from backend.tables import (
     messages,
     model_calls,
     recommendations,
+    reviews,
     threads,
 )
 from backend.thread_records import Message, Sender, Thread
@@ -47,16 +50,20 @@ NO_GRADE = "The judge gave no usable grade."
 
 # A message of ours that an agent wrote. The RFQ carries no offer, as our systems write it.
 IS_GRADED = (messages.c.sender == Sender.VOLTWAY) & messages.c.offer_unit_price.is_not(None)
+# Only the review of a fixed award, as no other evaluation has any
+IS_GRADED_REVIEW = evaluation_events.c.is_judged & (reviews.c.status == ReviewStatus.CONCLUDED)
 
 log = logging.getLogger(__name__)
 
 
 class Task(NamedTuple):
-    """A negotiation to grade, or an event's recommendation when it has no thread."""
+    """A negotiation to grade, a review's shared view, or with neither, a recommendation."""
 
     evaluation_id: str
     event_id: str
     thread_id: int | None
+    review_id: str | None
+    award_id: str | None  # Only for advice on a fixed award
 
 
 class Graded(NamedTuple):
@@ -77,9 +84,9 @@ def judge_next(engine: Engine, lane: int) -> None:
         event = find_event(connection, task.event_id, PlannedEvent) if task else None
         if task is None or event is None:
             return
-        document, ours = _document(connection, event, task.thread_id)
+        document, ours = _document(connection, event, task)
     try:
-        call, graded = _ask(document, ours)
+        call, graded = _ask(task, document, ours)
     except ModelFailed:
         return  # Asked again later
     with engine.begin() as connection:
@@ -113,7 +120,7 @@ def _left(connection: Connection) -> list[Task]:
     judged = _judged().subquery()
     in_judged = evaluation_events.c.evaluation_id.in_(select(judged.c.id))
     talks = (
-        select(evaluation_events.c.evaluation_id, threads.c.event_id, threads.c.id)
+        select(evaluation_events.c.evaluation_id, threads.c.event_id, threads.c.id, null(), null())
         .distinct()
         .join(evaluation_events, evaluation_events.c.event_id == threads.c.event_id)
         .join(messages, messages.c.thread_id == threads.c.id)
@@ -121,15 +128,35 @@ def _left(connection: Connection) -> list[Task]:
         .where(in_judged, IS_GRADED, judge_grades.c.id.is_(None))
     )
     of_advice = and_(
-        judge_grades.c.event_id == recommendations.c.event_id, judge_grades.c.message_id.is_(None)
+        judge_grades.c.event_id == recommendations.c.event_id,
+        judge_grades.c.message_id.is_(None),
+        judge_grades.c.review_id.is_(None),
     )
     advice = (
-        select(evaluation_events.c.evaluation_id, recommendations.c.event_id, null())
+        select(
+            evaluation_events.c.evaluation_id,
+            recommendations.c.event_id,
+            null(),
+            null(),
+            evaluation_events.c.award_id,
+        )
         .join(evaluation_events, evaluation_events.c.event_id == recommendations.c.event_id)
         .outerjoin(judge_grades, of_advice)
-        .where(in_judged, judge_grades.c.id.is_(None))
+        .where(in_judged, evaluation_events.c.is_judged, judge_grades.c.id.is_(None))
     )
-    found = connection.execute(union_all(talks, advice)).all()
+    views = (
+        select(
+            evaluation_events.c.evaluation_id,
+            reviews.c.event_id,
+            null(),
+            reviews.c.id,
+            evaluation_events.c.award_id,
+        )
+        .join(evaluation_events, evaluation_events.c.event_id == reviews.c.event_id)
+        .outerjoin(judge_grades, judge_grades.c.review_id == reviews.c.id)
+        .where(in_judged, IS_GRADED_REVIEW, judge_grades.c.id.is_(None))
+    )
+    found = connection.execute(union_all(talks, advice, views)).all()
     return sorted((Task(*row) for row in found), key=str)
 
 
@@ -139,19 +166,36 @@ def _lane_of(task: Task) -> int:
 
 
 def _document(
-    connection: Connection, event: PlannedEvent, thread_id: int | None
+    connection: Connection, event: PlannedEvent, task: Task
 ) -> tuple[dict[str, object], dict[int, int]]:
     """Return what the judge is given, and the id of each message to grade by its round."""
-    if thread_id is None:
-        assert event.recommendation  # Only one that was made is graded
-        advice = event.recommendation.model_dump(
-            mode="json", include={"supplier_id", "explanation"}
-        )
-        given = analyst_input(connection, event).model_dump(mode="json")
-        return {"given": given, "recommendation": advice}, {}
-    thread = next(t for t in event.threads if t.id == thread_id)
+    if task.thread_id is None:
+        return _advice(connection, event, task), {}
+    thread = next(t for t in event.threads if t.id == task.thread_id)
     ours = {m.round: m.id for m in thread.messages if m.sender == Sender.VOLTWAY and m.offer}
     return _conversation(connection, event, thread), ours
+
+
+def _advice(connection: Connection, event: PlannedEvent, task: Task) -> dict[str, object]:
+    """Return advice and what it was based on. On a fixed award, every way has the same form."""
+    given = analyst_input(connection, event).model_dump(mode="json")
+    if task.award_id:  # Everything that either the analyst or a review had to go on
+        changes = order_changes(event.offers)
+        policy = sections_under(connection, *REVIEW_POLICY)
+        given["order_changes_at"] = changes and changes.model_dump(mode="json")
+        given["policy"] = [section.model_dump(mode="json") for section in policy]
+    assert event.recommendation  # Only one that was made is graded
+    made = event.recommendation
+    supplier_id, explanation = made.supplier_id, made.explanation
+    if task.review_id:
+        assert event.review and event.review.shared_view  # As only a concluded one is graded
+        view = event.review.shared_view
+        supplier_id = view.supplier_id
+        explanation = f"{view.view} {view.would_change_it}"
+    return {
+        "given": given,
+        "recommendation": {"supplier_id": supplier_id, "explanation": explanation},
+    }
 
 
 def _conversation(connection: Connection, event: PlannedEvent, thread: Thread) -> dict[str, object]:
@@ -180,11 +224,11 @@ def _said(message: Message) -> dict[str, Any]:
 
 
 def _ask(
-    document: dict[str, object], ours: dict[int, int]
+    task: Task, document: dict[str, object], ours: dict[int, int]
 ) -> tuple[ModelCall | None, list[Graded]]:
     """Return what the judge's answer cost, and its grades. None if they can't be used."""
     if not ours:
-        advice = grade_recommendation(document)
+        advice = grade_recommendation(document, knew_all=task.award_id is None)
         made = advice.decided
         return advice.call, [Graded(None, made.reason, made.grade)] if made else []
     talk: Answer[Any] = grade_messages(document, sorted(ours))
@@ -204,14 +248,15 @@ def _record(
     """Record a call's cost, and its grades unless something was graded meanwhile."""
     held = select(evaluations.c.id).where(evaluations.c.id == task.evaluation_id)
     connection.execute(held.with_for_update())
-    record_call(connection, call or _unknown_call(), Role.JUDGE, task.event_id, task.thread_id)
+    made = call or _unknown_call()
+    record_call(connection, made, Role.JUDGE, task.event_id, task.thread_id, task.review_id)
     if task not in _left(connection):
         return
     if not graded and _calls_made(connection, task) >= TRIES:
         log.warning("The judge gave no grade for %s", task)
         graded = [Graded(message_id, NO_GRADE) for message_id in ours.values() or [None]]
     for grade in graded:
-        record = grade._asdict() | {"event_id": task.event_id}
+        record = grade._asdict() | {"event_id": task.event_id, "review_id": task.review_id}
         connection.execute(insert(judge_grades).values(record))
 
 
@@ -233,5 +278,6 @@ def _calls_made(connection: Connection, task: Task) -> int:
         model_calls.c.role == Role.JUDGE,
         model_calls.c.event_id == task.event_id,
         model_calls.c.thread_id.is_not_distinct_from(task.thread_id),
+        model_calls.c.review_id.is_not_distinct_from(task.review_id),
     )
     return connection.execute(select(func.count()).where(*about)).scalar_one()

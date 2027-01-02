@@ -7,12 +7,13 @@ from typing import Any
 from pydantic import BaseModel
 from sqlalchemy import Connection, Select, func, select
 
-from backend.judging import IS_GRADED
+from backend.judging import IS_GRADED, IS_GRADED_REVIEW
 from backend.tables import (
     evaluation_events,
     judge_grades,
     messages,
     recommendations,
+    reviews,
     threads,
 )
 
@@ -48,6 +49,7 @@ class EventGrades(BaseModel):
     event_id: str
     to_grade: int
     recommendation: JudgeGrade | None = None
+    review: JudgeGrade | None = None  # Of its shared view
     by_thread: dict[int, list[MessageGrade]] = {}
 
 
@@ -67,7 +69,9 @@ def grades_in(connection: Connection, evaluation_ids: list[str]) -> dict[str, li
     )
     for row in connection.execute(query).mappings():
         event = found[row["evaluation_id"]][row["event_id"]]
-        if row["message_id"] is None:
+        if row["review_id"] is not None:
+            event.review = JudgeGrade.model_validate(dict(row))
+        elif row["message_id"] is None:
             event.recommendation = JudgeGrade.model_validate(dict(row))
         else:
             grades = event.by_thread.setdefault(row["thread_id"], [])
@@ -78,7 +82,7 @@ def grades_in(connection: Connection, evaluation_ids: list[str]) -> dict[str, li
 def together(events: list[EventGrades]) -> JudgesView:
     """Return some events' grades as one."""
     written = [grade for event in events for grades in event.by_thread.values() for grade in grades]
-    advice = [event.recommendation for event in events if event.recommendation]
+    advice = [grade for event in events for grade in (event.recommendation, event.review) if grade]
     return JudgesView(
         message_average=average(written),
         hints=sum(grade.hints for grade in written),
@@ -104,11 +108,20 @@ def _to_grade() -> Select[Any, Any, int]:
     advice = (
         select(func.count())
         .select_from(recommendations)
-        .where(recommendations.c.event_id == evaluation_events.c.event_id)
+        .where(
+            recommendations.c.event_id == evaluation_events.c.event_id,
+            evaluation_events.c.is_judged,
+        )
+        .scalar_subquery()
+    )
+    views = (
+        select(func.count())
+        .select_from(reviews)
+        .where(reviews.c.event_id == evaluation_events.c.event_id, IS_GRADED_REVIEW)
         .scalar_subquery()
     )
     return select(
         evaluation_events.c.evaluation_id,
         evaluation_events.c.event_id,
-        (written + advice).label("to_grade"),
+        (written + advice + views).label("to_grade"),
     )

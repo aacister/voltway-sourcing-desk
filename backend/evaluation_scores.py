@@ -23,7 +23,7 @@ def score_negotiations(connection: Connection, event_id: str) -> None:
     """Score every negotiation on an event that is over."""
     event = _event(connection, event_id)
     for thread in event.threads:
-        if thread.status not in UNFINISHED:
+        if thread.status not in UNFINISHED and _was_negotiated(thread):
             _record_negotiation(connection, event, thread)
 
 
@@ -75,6 +75,11 @@ def _record_negotiation(connection: Connection, event: PlannedEvent, thread: Thr
     connection.execute(
         insert(negotiation_scores).values(record | hidden | {"thread_id": thread.id})
     )
+
+
+def _was_negotiated(thread: Thread) -> bool:
+    """Say whether we wrote to the supplier. On a fixed award, nobody did."""
+    return any(message.sender == Sender.VOLTWAY for message in thread.messages)
 
 
 def _our_offers(thread: Thread) -> list[Message]:

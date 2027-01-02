@@ -38,6 +38,7 @@ COUNTS = {
     "model_calls": 0,
     "stops": 0,
     "test_events": 7,
+    "test_awards": 8,
     "evaluations": 0,
     "evaluation_events": 0,
     "negotiation_scores": 0,

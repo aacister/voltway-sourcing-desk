@@ -101,7 +101,12 @@ def test_an_evaluation_starts_none(analyst: Analyst) -> None:
                 started_at=now(),
             )
         )
-        copy = {"event_id": "evt-001", "evaluation_id": "eval-1", "test_event_id": "evt-001"}
+        copy = {
+            "event_id": "evt-001",
+            "evaluation_id": "eval-1",
+            "test_event_id": "evt-001",
+            "is_judged": True,
+        }
         connection.execute(insert(evaluation_events).values(copy))
     assert analyst.recommend(MIZUHO).status_code == 204
     with analyst.engine.connect() as connection:
@@ -215,6 +220,8 @@ def test_a_review_reaches_a_shared_view(close: Analyst, specialists: Specialists
     ("work", "says_why"),
     [
         (concludes(), "before these have had a turn: supplier_risk, policy"),
+        (concludes(view="As the analyst said, it is best."), "without mentioning who advised it"),
+        (concludes(would_change_it="A new review finding."), "before these have had a turn"),
         (says(), "Either hand over or conclude"),
         (concludes() | {"handover": {"to": "policy", "question": "Why?"}}, "and not both"),
         (hands_to("cost"), "Hand over to another specialist"),

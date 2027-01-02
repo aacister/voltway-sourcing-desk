@@ -8,30 +8,58 @@ import { Choice } from "./Choice";
 import { Field } from "./Field";
 import { Problem } from "./Problem";
 
-const USUAL_LIMIT = "1.00";
+const USUAL_LIMITS: Record<TestSet, string> = {
+  evaluation: "1.00",
+  held_out: "1.00",
+  awards: "2.00",
+};
 const MOST = 10;
+const ABOUT: Record<Contestant, string> = {
+  agents: "The agents, the suppliers' wording and the judge call real models, which costs money.",
+  baseline: "The baseline splits the difference by rule. Only the suppliers' wording costs money.",
+};
+const ABOUT_AWARDS =
+  "Nobody negotiates. The agents advise on 8 awards whose offers are fixed, 8 times in each of " +
+  "three ways: the analyst alone, the analyst asked 3 times, and the analyst with a review. This " +
+  "calls real models and costs about $1. If it reaches its limit, it stops short.";
 
 /** Starts an evaluation of the agents or the baseline on one of the sets. */
 export function StartEvaluation({ reload }: { reload: () => Promise<void> }) {
   const [contestant, setContestant] = useState<Contestant>("baseline");
   const [set, setSet] = useState<TestSet>("evaluation");
-  const [limit, setLimit] = useState(USUAL_LIMIT);
+  const [limit, setLimit] = useState(USUAL_LIMITS.evaluation);
+  const isOfAwards = set === "awards";
   const isReady = Number(limit) > 0 && Number(limit) <= MOST;
   const { run, busy, problem } = useAction(
-    () => startEvaluation({ set, contestant, spending_limit_usd: limit }),
+    () =>
+      startEvaluation({
+        set,
+        contestant: isOfAwards ? "agents" : contestant,
+        spending_limit_usd: limit,
+      }),
     reload,
   );
   return (
     <section className="panel" aria-labelledby="start">
       <h2 id="start">Start an evaluation</h2>
       <div className="fields">
+        {!isOfAwards && (
+          <Choice
+            label="Who negotiates"
+            options={CONTESTANTS}
+            value={contestant}
+            choose={setContestant}
+          />
+        )}
         <Choice
-          label="Who negotiates"
-          options={CONTESTANTS}
-          value={contestant}
-          choose={setContestant}
+          label="Test events"
+          options={SETS}
+          value={set}
+          choose={(chosen) => {
+            setSet(chosen);
+            setLimit(USUAL_LIMITS[chosen]);
+          }}
         />
-        <Choice label="Test events" options={SETS} value={set} choose={setSet} />
         <Field
           label={`Spending limit, up to $${String(MOST)}`}
           type="number"
@@ -41,9 +69,7 @@ export function StartEvaluation({ reload }: { reload: () => Promise<void> }) {
         />
       </div>
       <p className="quiet">
-        {contestant === "agents"
-          ? "The agents, the suppliers' wording and the judge call real models, which costs money."
-          : "The baseline splits the difference by rule. Only the suppliers' wording costs money."}
+        {isOfAwards ? ABOUT_AWARDS : ABOUT[contestant]}
         {set === "held_out" && " The held-out set shows scores only, never its messages."}
       </p>
       <Problem text={problem} />

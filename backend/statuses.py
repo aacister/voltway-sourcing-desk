@@ -42,6 +42,15 @@ class TestSet(StrEnum):
 
     EVALUATION = "evaluation"
     HELD_OUT = "held_out"  # Only for scoring. Nobody sees its messages
+    AWARDS = "awards"  # Fixed awards, to compare ways of advising on them
+
+
+class AwardKind(StrEnum):
+    """What makes a fixed award worth advising on."""
+
+    CLOSE = "close"  # The first two offers are within 2%
+    CLEAR = "clear"
+    RISKY = "risky"  # The lowest total cost comes from a risky supplier
 
 
 class Contestant(StrEnum):

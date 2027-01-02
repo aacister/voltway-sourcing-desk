@@ -1,5 +1,7 @@
 """Why a specialist's turn in a review goes back to it."""
 
+import re
+
 from sqlalchemy import Connection
 
 from backend.figures import figures_not_in, sections_in
@@ -7,6 +9,9 @@ from backend.policy_records import cited
 from backend.review_input import SpecialistInput
 from backend.review_records import Conclusion, Handover, TurnWork
 from backend.statuses import Specialist
+
+# The view is read on its own, and graded without saying who wrote it
+WRITERS = re.compile(r"\b(analysts?|specialists?|(the|this|our) review)\b", re.IGNORECASE)
 
 
 def turn_refusals(
@@ -62,10 +67,12 @@ def _conclusion_problems(known: SpecialistInput, conclusion: Conclusion) -> list
     """Return what is wrong with a conclusion."""
     with_offer = {offer.supplier_id for offer in known.offers}
     missing = ", ".join(known.yet_to_speak)
+    is_told = WRITERS.search(f"{conclusion.view} {conclusion.would_change_it}")
     is_offer = conclusion.supplier_id is None or conclusion.supplier_id in with_offer
     return [
         *([f"You can't conclude before these have had a turn: {missing}."] if missing else []),
         *([] if is_offer else ["Prefer a supplier that made a final offer, or no award."]),
         *([] if conclusion.view else ["Say what the shared view is."]),
         *([] if conclusion.would_change_it else ["Say what would change the view."]),
+        *(["Write the view without mentioning who advised it."] if is_told else []),
     ]

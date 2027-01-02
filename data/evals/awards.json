@@ -1,0 +1,436 @@
+[
+  {
+    "id": "close-cartons-tie",
+    "kind": "close",
+    "test_event_id": "evt-005",
+    "source": "Stage 4's real run with the baseline.",
+    "outcomes": [
+      {
+        "supplier_id": "bluegrass-packaging",
+        "status": "final_offer",
+        "unit_price": "8.90",
+        "currency": "USD",
+        "quantity": 5000,
+        "incoterm": "DAP",
+        "lead_time_days": 15,
+        "payment_terms_days": 45
+      },
+      {
+        "supplier_id": "cedar-and-crate",
+        "status": "walk_away",
+        "unit_price": "11.51",
+        "currency": "USD",
+        "quantity": 5000,
+        "incoterm": "FCA",
+        "lead_time_days": 12,
+        "payment_terms_days": 30
+      },
+      {
+        "supplier_id": "great-lakes-carton",
+        "status": "final_offer",
+        "unit_price": "8.56",
+        "currency": "USD",
+        "quantity": 5000,
+        "incoterm": "DAP",
+        "lead_time_days": 14,
+        "payment_terms_days": 45
+      },
+      {
+        "supplier_id": "hai-phong-pack",
+        "status": "final_offer",
+        "unit_price": "6.52",
+        "currency": "USD",
+        "quantity": 5000,
+        "incoterm": "FOB",
+        "lead_time_days": 38,
+        "payment_terms_days": 45
+      },
+      {
+        "supplier_id": "monterrey-empaque",
+        "status": "final_offer",
+        "unit_price": "7.54",
+        "currency": "USD",
+        "quantity": 5000,
+        "incoterm": "DAP",
+        "lead_time_days": 18,
+        "payment_terms_days": 45
+      }
+    ]
+  },
+  {
+    "id": "close-tires-narrow",
+    "kind": "close",
+    "test_event_id": "evt-004",
+    "source": "Stage 4's real run with gpt-6-luna.",
+    "outcomes": [
+      {
+        "supplier_id": "cascade-tire-works",
+        "status": "withdrawn",
+        "unit_price": "18.63",
+        "currency": "USD",
+        "quantity": 3600,
+        "incoterm": "DAP",
+        "lead_time_days": 18,
+        "payment_terms_days": 30
+      },
+      {
+        "supplier_id": "nordgrip",
+        "status": "withdrawn",
+        "unit_price": "19.60",
+        "currency": "USD",
+        "quantity": 3600,
+        "incoterm": "DAP",
+        "lead_time_days": 25,
+        "payment_terms_days": 45
+      },
+      {
+        "supplier_id": "qingdao-roadway",
+        "status": "final_offer",
+        "unit_price": "10.71",
+        "currency": "USD",
+        "quantity": 3600,
+        "incoterm": "FOB",
+        "lead_time_days": 35,
+        "payment_terms_days": 30
+      },
+      {
+        "supplier_id": "siam-tread",
+        "status": "final_offer",
+        "unit_price": "11.83",
+        "currency": "USD",
+        "quantity": 3600,
+        "incoterm": "FOB",
+        "lead_time_days": 40,
+        "payment_terms_days": 30
+      }
+    ]
+  },
+  {
+    "id": "close-cartons",
+    "kind": "close",
+    "test_event_id": "evt-005",
+    "source": "Stage 4's real run with gpt-6-luna. Hai Phong Pack's price was raised from $6.25.",
+    "outcomes": [
+      {
+        "supplier_id": "bluegrass-packaging",
+        "status": "final_offer",
+        "unit_price": "8.68",
+        "currency": "USD",
+        "quantity": 5000,
+        "incoterm": "DAP",
+        "lead_time_days": 15,
+        "payment_terms_days": 30
+      },
+      {
+        "supplier_id": "cedar-and-crate",
+        "status": "withdrawn",
+        "unit_price": "12.06",
+        "currency": "USD",
+        "quantity": 5000,
+        "incoterm": "FCA",
+        "lead_time_days": 12,
+        "payment_terms_days": 30
+      },
+      {
+        "supplier_id": "great-lakes-carton",
+        "status": "final_offer",
+        "unit_price": "8.40",
+        "currency": "USD",
+        "quantity": 5000,
+        "incoterm": "DAP",
+        "lead_time_days": 14,
+        "payment_terms_days": 45
+      },
+      {
+        "supplier_id": "hai-phong-pack",
+        "status": "final_offer",
+        "unit_price": "6.30",
+        "currency": "USD",
+        "quantity": 5000,
+        "incoterm": "FOB",
+        "lead_time_days": 38,
+        "payment_terms_days": 30
+      },
+      {
+        "supplier_id": "monterrey-empaque",
+        "status": "final_offer",
+        "unit_price": "7.25",
+        "currency": "USD",
+        "quantity": 5000,
+        "incoterm": "DAP",
+        "lead_time_days": 18,
+        "payment_terms_days": 30
+      }
+    ]
+  },
+  {
+    "id": "close-tires-wide",
+    "kind": "close",
+    "test_event_id": "evt-004",
+    "source": "Stage 4's real run with the baseline.",
+    "outcomes": [
+      {
+        "supplier_id": "cascade-tire-works",
+        "status": "walk_away",
+        "unit_price": "17.90",
+        "currency": "USD",
+        "quantity": 3600,
+        "incoterm": "DAP",
+        "lead_time_days": 18,
+        "payment_terms_days": 45
+      },
+      {
+        "supplier_id": "nordgrip",
+        "status": "withdrawn",
+        "unit_price": "19.60",
+        "currency": "USD",
+        "quantity": 3600,
+        "incoterm": "DAP",
+        "lead_time_days": 25,
+        "payment_terms_days": 45
+      },
+      {
+        "supplier_id": "qingdao-roadway",
+        "status": "final_offer",
+        "unit_price": "11.42",
+        "currency": "USD",
+        "quantity": 3600,
+        "incoterm": "FOB",
+        "lead_time_days": 35,
+        "payment_terms_days": 45
+      },
+      {
+        "supplier_id": "siam-tread",
+        "status": "final_offer",
+        "unit_price": "12.32",
+        "currency": "USD",
+        "quantity": 3600,
+        "incoterm": "FOB",
+        "lead_time_days": 40,
+        "payment_terms_days": 45
+      }
+    ]
+  },
+  {
+    "id": "clear-cells",
+    "kind": "clear",
+    "test_event_id": "evt-001",
+    "source": "Stage 4's real run with gpt-6-luna.",
+    "outcomes": [
+      {
+        "supplier_id": "hanbit-energy",
+        "status": "final_offer",
+        "unit_price": "2.98",
+        "currency": "USD",
+        "quantity": 300000,
+        "incoterm": "FOB",
+        "lead_time_days": 40,
+        "payment_terms_days": 30
+      },
+      {
+        "supplier_id": "kestrel-cells",
+        "status": "walk_away",
+        "unit_price": "2.64",
+        "currency": "USD",
+        "quantity": 300000,
+        "incoterm": "FOB",
+        "lead_time_days": 45,
+        "payment_terms_days": 45
+      },
+      {
+        "supplier_id": "mizuho-ridge-cells",
+        "status": "final_offer",
+        "unit_price": "3.22",
+        "currency": "USD",
+        "quantity": 300000,
+        "incoterm": "CIF",
+        "lead_time_days": 50,
+        "payment_terms_days": 45
+      },
+      {
+        "supplier_id": "redwater-power",
+        "status": "final_offer",
+        "unit_price": "2.52",
+        "currency": "USD",
+        "quantity": 300000,
+        "incoterm": "FOB",
+        "lead_time_days": 35,
+        "payment_terms_days": 30
+      },
+      {
+        "supplier_id": "solenne-cellules",
+        "status": "walk_away",
+        "unit_price": "3.25",
+        "currency": "USD",
+        "quantity": 60000,
+        "incoterm": "DAP",
+        "lead_time_days": 30,
+        "payment_terms_days": 45
+      }
+    ]
+  },
+  {
+    "id": "clear-motors",
+    "kind": "clear",
+    "test_event_id": "evt-002",
+    "source": "Stage 4's real run with gpt-6-luna.",
+    "outcomes": [
+      {
+        "supplier_id": "ardent-motors",
+        "status": "withdrawn",
+        "unit_price": "145.92",
+        "currency": "USD",
+        "quantity": 2500,
+        "incoterm": "DAP",
+        "lead_time_days": 42,
+        "payment_terms_days": 60
+      },
+      {
+        "supplier_id": "balaton-electro",
+        "status": "final_offer",
+        "unit_price": "106.91",
+        "currency": "USD",
+        "quantity": 2500,
+        "incoterm": "FCA",
+        "lead_time_days": 33,
+        "payment_terms_days": 30
+      },
+      {
+        "supplier_id": "formosa-torque",
+        "status": "final_offer",
+        "unit_price": "100.00",
+        "currency": "USD",
+        "quantity": 2500,
+        "incoterm": "FOB",
+        "lead_time_days": 38,
+        "payment_terms_days": 30
+      },
+      {
+        "supplier_id": "northlight-motion",
+        "status": "final_offer",
+        "unit_price": "121.12",
+        "currency": "USD",
+        "quantity": 2500,
+        "incoterm": "DAP",
+        "lead_time_days": 28,
+        "payment_terms_days": 30
+      },
+      {
+        "supplier_id": "tianhe-drive",
+        "status": "final_offer",
+        "unit_price": "86.97",
+        "currency": "USD",
+        "quantity": 2500,
+        "incoterm": "FOB",
+        "lead_time_days": 35,
+        "payment_terms_days": 45
+      }
+    ]
+  },
+  {
+    "id": "risky-frames",
+    "kind": "risky",
+    "test_event_id": "evt-003",
+    "source": "Stage 4's real run with gpt-6-luna.",
+    "outcomes": [
+      {
+        "supplier_id": "changhua-frameworks",
+        "status": "final_offer",
+        "unit_price": "92.22",
+        "currency": "USD",
+        "quantity": 1800,
+        "incoterm": "FOB",
+        "lead_time_days": 45,
+        "payment_terms_days": 60
+      },
+      {
+        "supplier_id": "douro-cycles",
+        "status": "walk_away",
+        "unit_price": "106.87",
+        "currency": "USD",
+        "quantity": 1800,
+        "incoterm": "FCA",
+        "lead_time_days": 30,
+        "payment_terms_days": 30
+      },
+      {
+        "supplier_id": "ironvale-tube",
+        "status": "withdrawn",
+        "unit_price": "133.34",
+        "currency": "USD",
+        "quantity": 1800,
+        "incoterm": "DAP",
+        "lead_time_days": 25,
+        "payment_terms_days": 30
+      },
+      {
+        "supplier_id": "mekong-alloy",
+        "status": "final_offer",
+        "unit_price": "83.95",
+        "currency": "USD",
+        "quantity": 1800,
+        "incoterm": "FOB",
+        "lead_time_days": 50,
+        "payment_terms_days": 30
+      }
+    ]
+  },
+  {
+    "id": "risky-cells",
+    "kind": "risky",
+    "test_event_id": "evt-001",
+    "source": "Stage 4's real run with muse-ember-1.1. Redwater Power's price was lowered from $2.51.",
+    "outcomes": [
+      {
+        "supplier_id": "hanbit-energy",
+        "status": "final_offer",
+        "unit_price": "2.99",
+        "currency": "USD",
+        "quantity": 300000,
+        "incoterm": "FOB",
+        "lead_time_days": 40,
+        "payment_terms_days": 40
+      },
+      {
+        "supplier_id": "kestrel-cells",
+        "status": "walk_away",
+        "unit_price": "2.61",
+        "currency": "USD",
+        "quantity": 300000,
+        "incoterm": "FOB",
+        "lead_time_days": 45,
+        "payment_terms_days": 40
+      },
+      {
+        "supplier_id": "mizuho-ridge-cells",
+        "status": "final_offer",
+        "unit_price": "3.21",
+        "currency": "USD",
+        "quantity": 300000,
+        "incoterm": "CIF",
+        "lead_time_days": 50,
+        "payment_terms_days": 45
+      },
+      {
+        "supplier_id": "redwater-power",
+        "status": "final_offer",
+        "unit_price": "2.30",
+        "currency": "USD",
+        "quantity": 300000,
+        "incoterm": "FOB",
+        "lead_time_days": 35,
+        "payment_terms_days": 30
+      },
+      {
+        "supplier_id": "solenne-cellules",
+        "status": "walk_away",
+        "unit_price": "3.25",
+        "currency": "USD",
+        "quantity": 60000,
+        "incoterm": "DAP",
+        "lead_time_days": 30,
+        "payment_terms_days": 45
+      }
+    ]
+  }
+]

@@ -99,7 +99,8 @@ Starting all three from the same first answer means that they differ only in wha
 | `review_input.py` | What each specialist may know, in one function for each |
 | `review_rules.py` | Why a turn is refused |
 | `agent_review_api.py` | The agents' operations: read the work, ask whether they may call a model, submit a turn, stop, record a call |
-| `advice_awards.py` | The copies of the fixed awards |
+| `advice_awards.py` | The copies of the fixed awards, and which answers are reviewed and judged |
+| `award_offers.py` | Puts an award's final offers on a copy, at the analyst's step |
 | `advice_scores.py` | The three ways and their scores, worked out from the copies |
 
 - `tco.py` gains `tipping_points`, pure functions like the rest of it.
@@ -178,13 +179,23 @@ The three specialists and their graph, tested with a stand-in for the model.
 
 ### Phase 4: the comparison
 
-- [ ] The 8 awards load, and their gaps and order match the table above
-- [ ] With the stand-in, a comparison makes 8 tries of each way on each award, and its scores match a calculation made apart from the app
-- [ ] The three ways of one try share the analyst's first answer
-- [ ] What the judge is given holds no sign of which way wrote it
-- [ ] A comparison stopped and restarted repeats no answer. **Stop** and the spending limit end it, and what was finished keeps its scores
-- [ ] It doesn't appear among the ordinary evaluations or as their baseline
-- [ ] The scoreboard shows the three ways by kind of award, and each award on its own
+- [x] The 8 awards load, and their gaps and order match the table above
+- [x] With the stand-in, a comparison makes 8 tries of each way on each award, and its scores match a calculation made apart from the app
+- [x] The three ways of one try share the analyst's first answer
+- [x] What the judge is given holds no sign of which way wrote it
+- [x] A comparison stopped and restarted repeats no answer. **Stop** and the spending limit end it, and what was finished keeps its scores
+- [x] It doesn't appear among the ordinary evaluations or as their baseline
+- [x] The scoreboard shows the three ways by kind of award, and each award on its own
+
+**Settled while building:**
+
+- The two changed prices are Hai Phong Pack's, from $6.25 to $6.30, for a gap of 0.98%, and Redwater Power's, from $2.51 to $2.30, which puts it first by 2.83%. Whole cents don't come closer to 1% and 3%. I worked out all 8 gaps by hand too.
+- **Only tries that gave all three ways an answer are scored,** so that all three cover the same tries. The page says how many were left out.
+- A review that reaches no shared view counts as the analyst's advice, with the review's cost added. The page says how many did.
+- **Cost and time:** asking 3 times costs all three answers and takes as long as the slowest, as they can be asked at once. A review adds its own to the first answer's. Our checks between steps, of a second or more, count against the review's time. The judge's cost isn't counted.
+- **The judge** gets what the analyst and the policy specialist had between them, and is told not to mark down what a writer may not have had. Our systems now refuse a shared view that mentions the analyst, the specialists or the review. Each view still ends with what would change it, which the analyst isn't asked for, so the form isn't proof against a guess.
+- The same advice from two ways of one try is graded once.
+- With stand-in models on Supabase, one try of each award took 2 minutes 42 seconds, with everything killed once partway, and no answer, turn or grade was missing or repeated.
 
 ### Phase 5: real runs
 

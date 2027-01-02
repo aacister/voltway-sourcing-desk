@@ -51,9 +51,11 @@ what a figure is in words. Write money as $61,242.86.
 may conclude while anyone is `yet_to_speak`, and somebody must when `turns_left` is 1.
     - `supplier_id`: the supplier that Voltway should award to, as it is given, or nothing for no \
 award.
-    - `view`: two to four short sentences that the person could act on. Say whether you agree with \
-the analyst, and give the reasons that decided it, with their figures and policy sections.
-    - `would_change_it`: what fact, if it turned out otherwise, would change the view.
+    - `view`: two to four short sentences that the person could act on, with the reasons that \
+decided it, their figures and policy sections. Write it as the advice itself, for somebody who \
+hasn't read the review: don't mention the analyst, the specialists or the review.
+    - `would_change_it`: one sentence on what fact, if it turned out otherwise, would change the \
+view. Write it in the same way.
     - `disagreements`: what the specialists still disagree on, and who holds which view. Leave it \
 empty if nothing.
 

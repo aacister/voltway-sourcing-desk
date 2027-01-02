@@ -447,6 +447,17 @@ Index(
     sqlite_where=_is_running,
 )
 
+# Fixed awards to advise on: a test event with how each of its negotiations ended.
+test_awards = Table(
+    "test_awards",
+    metadata,
+    Column("id", String, primary_key=True),
+    Column("kind", String, nullable=False),
+    Column("test_event_id", ForeignKey(test_events.c.id), nullable=False),
+    Column("source", Text, nullable=False),
+    Column("outcomes", JSON, nullable=False),
+)
+
 # The events that are an evaluation's own. An event that isn't here is a real one.
 evaluation_events = Table(
     "evaluation_events",
@@ -456,7 +467,21 @@ evaluation_events = Table(
     Column("test_event_id", ForeignKey(test_events.c.id), nullable=False),
     Column("started_at", UtcTime),  # Real time
     Column("ended_at", UtcTime),  # Real time
-    UniqueConstraint("evaluation_id", "test_event_id"),
+    Column("is_judged", Boolean, nullable=False),  # Whether the judge grades its recommendation
+    # Only for a fixed award. Each try asks the analyst several times
+    Column("award_id", ForeignKey(test_awards.c.id)),
+    Column("try_number", Integer),
+    Column("answer_number", Integer),
+    UniqueConstraint("evaluation_id", "award_id", "try_number", "answer_number"),
+)
+_is_whole_event = text("award_id IS NULL")
+Index(
+    "one_copy_of_a_test_event",
+    evaluation_events.c.evaluation_id,
+    evaluation_events.c.test_event_id,
+    unique=True,
+    postgresql_where=_is_whole_event,
+    sqlite_where=_is_whole_event,
 )
 
 # How one negotiation of an evaluation did, worked out once when the evaluation ends.
@@ -484,18 +509,20 @@ recommendation_scores = Table(
     Column("is_right", Boolean, nullable=False),
 )
 
-# The judge's grade for a message of ours, or for an event's recommendation if there is no message.
+# The judge's grade for a message of ours, for the shared view of a review, or if it has neither,
+# for an event's recommendation.
 judge_grades = Table(
     "judge_grades",
     metadata,
     Column("id", Integer, primary_key=True),
     Column("event_id", ForeignKey(events.c.id), nullable=False, index=True),
     Column("message_id", ForeignKey(messages.c.id), unique=True),
+    Column("review_id", ForeignKey(reviews.c.id), unique=True),
     Column("grade", Integer),  # None if the judge gave none that could be used
     Column("hints", Boolean, nullable=False),
     Column("reason", Text, nullable=False),
 )
-_is_advice = text("message_id IS NULL")
+_is_advice = text("message_id IS NULL AND review_id IS NULL")
 Index(
     "one_grade_for_a_recommendation",
     judge_grades.c.event_id,

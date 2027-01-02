@@ -141,7 +141,7 @@ def specialist_input(
             return CostInput(
                 **shared,
                 costs=[CostRecord.model_validate(offer.model_dump()) for offer in event.offers],
-                order_changes_at=_order_changes(event.offers),
+                order_changes_at=order_changes(event.offers),
             )
         case Specialist.SUPPLIER_RISK:
             records = [_risk_record(connection, offer.supplier_id) for offer in event.offers]
@@ -181,7 +181,7 @@ def _shared(
     )
 
 
-def _order_changes(offers: list[ComparedOffer]) -> OrderChanges | None:
+def order_changes(offers: list[ComparedOffer]) -> OrderChanges | None:
     """Return what would put the second offer ahead of the first."""
     if len(offers) < 2:
         return None
