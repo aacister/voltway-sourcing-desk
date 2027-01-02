@@ -38,3 +38,11 @@ def test_a_specialist_may_advise_no_award(open_router: OpenRouterStandIn) -> Non
 def test_nobody_else_can_be_chosen(open_router: OpenRouterStandIn) -> None:
     open_router.answer = lambda _: hands_over("negotiator")
     assert SPECIALISTS[Role.COST](KNOWN, None).decided is None
+
+
+def test_a_reply_that_says_nothing_of_its_cost_is_no_answer(open_router: OpenRouterStandIn) -> None:
+    message = {"role": "assistant", "content": json.dumps(concludes(None))}
+    choice = {"index": 0, "finish_reason": "stop", "message": message}
+    reply = {"id": "gen-1", "object": "chat.completion", "created": 1, "model": "a-model"}
+    open_router.body = json.dumps(reply | {"choices": [choice], "usage": None})
+    assert SPECIALISTS[Role.POLICY](KNOWN, None) == (None, None)

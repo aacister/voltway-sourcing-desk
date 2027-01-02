@@ -97,12 +97,14 @@ class Answer(NamedTuple):
 
 Try = dict[int, Answer]  # By the number of the answer
 Advice = list[Answer]
+Costs = dict[tuple[str, bool], Decimal]  # By the event, and whether it was for the review
 
 
 def compare_ways(connection: Connection, evaluation_id: str) -> AdviceComparison:
     """Return how the ways did on the tries that gave each of them an answer."""
     rows = _rows(connection, evaluation_id)
-    answers = _answers(connection, evaluation_id, rows)
+    costs = _costs(connection, evaluation_id)
+    answers = _answers(connection, evaluation_id, rows, costs)
     began: dict[tuple[str, int], list[RowMapping]] = defaultdict(list)
     for row in rows:
         if row["started_at"]:
@@ -117,7 +119,7 @@ def compare_ways(connection: Connection, evaluation_id: str) -> AdviceComparison
             continue
         ways = advice.setdefault(award_id, {way: [] for way in Way})
         ways[Way.ALONE].append(given[1])
-        ways[Way.ASKED_AGAIN].append(_asked_again(given))
+        ways[Way.ASKED_AGAIN].append(_asked_again(given, copies, costs))
         ways[Way.REVIEWED].append(given[1].reviewed)
     offers = _offers(connection, evaluation_id)
     scored = [_award(rows, offers, award_id, ways) for award_id, ways in advice.items()]
@@ -131,12 +133,12 @@ def compare_ways(connection: Connection, evaluation_id: str) -> AdviceComparison
     )
 
 
-def _asked_again(answers: Try) -> Answer:
-    """Take the most common answer. It costs all of them, asked at the same time."""
+def _asked_again(answers: Try, copies: list[RowMapping], costs: Costs) -> Answer:
+    """Take the most common answer. It costs all three, asked at the same time, even one failed."""
     chosen = answers[most_common({number: each.advised for number, each in answers.items()})]
     return chosen._replace(
-        cost=sum((each.cost for each in answers.values()), Decimal(0)),
-        seconds=max(each.seconds for each in answers.values()),
+        cost=sum((costs[row["event_id"], False] for row in copies), Decimal(0)),
+        seconds=max(_seconds(row, row["submitted_at"] or row["ended_at"]) for row in copies),
     )
 
 
@@ -166,10 +168,9 @@ def _rows(connection: Connection, evaluation_id: str) -> list[RowMapping]:
 
 
 def _answers(
-    connection: Connection, evaluation_id: str, rows: list[RowMapping]
+    connection: Connection, evaluation_id: str, rows: list[RowMapping], costs: Costs
 ) -> dict[str, Answer]:
     """Return each answer that the analyst gave, by its event."""
-    costs = _costs(connection, evaluation_id)
     viewed = _shared_views(connection, evaluation_id)
     found = grades_in(connection, [evaluation_id]).get(evaluation_id, [])
     grades = {grades.event_id: grades for grades in found}
@@ -221,14 +222,14 @@ def _shared_views(connection: Connection, evaluation_id: str) -> dict[str, tuple
     }
 
 
-def _costs(connection: Connection, evaluation_id: str) -> dict[tuple[str, bool], Decimal]:
+def _costs(connection: Connection, evaluation_id: str) -> Costs:
     """Return what each event's answer cost, and what its review did, without the judge."""
     query = (
         select(model_calls.c.event_id, model_calls.c.review_id, model_calls.c.cost_usd)
         .join(evaluation_events, evaluation_events.c.event_id == model_calls.c.event_id)
         .where(evaluation_events.c.evaluation_id == evaluation_id, model_calls.c.role != Role.JUDGE)
     )
-    costs: dict[tuple[str, bool], Decimal] = defaultdict(Decimal)
+    costs: Costs = defaultdict(Decimal)
     for event_id, review_id, cost in connection.execute(query):
         costs[event_id, review_id is not None] += cost
     return costs

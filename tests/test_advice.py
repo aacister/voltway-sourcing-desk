@@ -4,6 +4,7 @@ import json
 from collections import Counter, defaultdict
 from decimal import Decimal
 from fractions import Fraction
+from itertools import count
 from pathlib import Path
 from statistics import mean
 from typing import Any
@@ -338,6 +339,25 @@ def test_a_first_answer_that_fails_leaves_its_try_out_of_every_way(desk: Desk) -
     found = _advice(desk, evaluation_id).json()
     assert {award["id"] for award in found["awards"]} == EXPECTED.keys() - {"risky-frames"}
     assert found["left_out"] == 1
+
+
+def test_an_extra_answer_that_fails_still_counts_in_the_cost_of_asking_again(desk: Desk) -> None:
+    advisers = Advisers()
+    fresh = count(1)
+
+    def second_one_fails(document: dict[str, Any]) -> dict[str, Any]:
+        is_ours = "analysis" in document and "mekong-alloy" in json.dumps(document["analysis"])
+        if is_ours and (document["refused"] or next(fresh) == 2):
+            return {"supplier_id": "nobody", "explanation": "", "citations": []}
+        return advisers(document)
+
+    desk.open_router.answer = second_one_fails
+    evaluation_id = start(desk, "agents", set="awards", tries=1, spending_limit_usd="10")
+    finish(desk, evaluation_id, at_once=AT_ONCE)
+    awards = _advice(desk, evaluation_id).json()["awards"]
+    ways = next(award["ways"] for award in awards if award["id"] == "risky-frames")
+    assert Decimal(ways["alone"]["cost_usd"]) == round(Decimal(str(COST)), 6)
+    assert Decimal(ways["asked_again"]["cost_usd"]) == round(5 * Decimal(str(COST)), 6)
 
 
 def test_without_a_shared_view_the_analysts_advice_stands(desk: Desk) -> None:

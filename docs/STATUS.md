@@ -1,6 +1,6 @@
 # Status
 
-Stages 1 to 4 are built: the backend and dashboard from `docs/PLAN.md`, one negotiator from `docs/PLAN_NEGOTIATOR.md`, the whole pipeline from `docs/PLAN_PIPELINE.md`, and the evaluations from `docs/PLAN_EVALS.md`, which ends with the first real scores. The award review swarm is being built from `docs/PLAN_SWARM.md`.
+Stages 1 to 4 are built: the backend and dashboard from `docs/PLAN.md`, one negotiator from `docs/PLAN_NEGOTIATOR.md`, the whole pipeline from `docs/PLAN_PIPELINE.md`, and the evaluations from `docs/PLAN_EVALS.md`, which ends with the first real scores. The award review swarm is built from `docs/PLAN_SWARM.md`, which ends with what the comparison found.
 
 | Swarm phase | What it adds | Status |
 |---|---|---|
@@ -8,9 +8,9 @@ Stages 1 to 4 are built: the backend and dashboard from `docs/PLAN.md`, one nego
 | 2 | The three specialists and their handovers | Done |
 | 3 | The review on the event's page | Done |
 | 4 | The comparison of three ways of advising | Done |
-| 5 | Real runs | Next |
+| 5 | Real runs | Done |
 
-A close award now gets its review, which calls real models, at an estimated 1 to 4 cents. The event's page shows it turn by turn. The award goes ahead as before.
+A close award now gets its review, which calls real models, at about half a cent. The event's page shows it turn by turn. The award goes ahead as before.
 
 ## Running it
 
@@ -24,7 +24,7 @@ Once every negotiation is over, our systems rank the final offers by total cost,
 
 **Simulations** runs an evaluation: the agents, or a simple rule with no model, negotiate over copies of the test events, and our systems score them. **Scoreboard** shows the scores beside the targets and the baseline's. Evaluating the agents calls real models, which costs money. The baseline costs only its suppliers' wording.
 
-Simulations can also compare three ways of advising on 8 fixed awards: the analyst alone, the analyst asked 3 times, and the analyst with a review. Nobody negotiates, and a full run costs an estimated $1. Only stand-in models have run it so far.
+Simulations can also compare three ways of advising on 8 fixed awards: the analyst alone, the analyst asked 3 times, and the analyst with a review. Nobody negotiates, and a full run costs about $1.15. In the first one, a review did no better on close awards than asking the analyst 3 times, and took three times as long.
 
 Once an evaluation of the agents finishes, a judge from another family of models grades each message and recommendation from 1 to 5. **Grade messages**, linked from the results, asks for your own grade of 20 messages before it shows the judge's, and counts how often you agree.
 

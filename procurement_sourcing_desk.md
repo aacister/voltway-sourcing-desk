@@ -210,7 +210,7 @@ A sidebar for category managers, acting as the signed-in manager:
 
 **Resume line:** *Built an agent-to-agent procurement negotiation platform on AWS Bedrock AgentCore: a pipeline of planner, scout, analyst and parallel negotiator agents in LangGraph bargains with simulated supplier agents over durable multi-day threads, under Cedar spending policies and output guardrails against information leaks. Evaluated by surplus captured against hidden reservation prices, with a self-improving strategy loop.*
 
-Once the swarm is built and measured, add a line with its real result, such as how much more consistent it was than a single agent and what it cost.
+The swarm's line, with its real result: *Built a swarm of three specialist agents that hand work to each other, and measured it against a single agent over 192 runs: it tied with asking the agent three times and took three times as long, so the simpler design won.*
 
 ## App Steps for Development and Deployment
 

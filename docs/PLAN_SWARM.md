@@ -94,7 +94,8 @@ Starting all three from the same first answer means that they differ only in wha
 
 | Module | What it is for |
 |---|---|
-| `reviews.py` | Starting a review, by itself or when asked, trying again and closing it |
+| `reviews.py` | What people may do: ask for a review, and have it try again |
+| `review_steps.py` | Starting a review, by itself or when asked, trying again and closing it |
 | `review_records.py` | A review as it is stored and shown |
 | `review_input.py` | What each specialist may know, in one function for each |
 | `review_rules.py` | Why a turn is refused |
@@ -104,7 +105,7 @@ Starting all three from the same first answer means that they differ only in wha
 | `advice_scores.py` | The three ways and their scores, worked out from the copies |
 
 - `tco.py` gains `tipping_points`, pure functions like the rest of it.
-- `recommendations.py` starts a review when one is due, for real events only. Ordinary evaluations don't change, so their scores still compare with stage 4's.
+- `agent_event_api.py` starts a review when one is due, for real events only. Ordinary evaluations don't change, so their scores still compare with stage 4's.
 - `awards.py` and ending an event close a review that is running.
 - `turns.py` asks the agents for reviews as it does for events and negotiations.
 - **New tables:** `reviews`, `review_turns`, which keeps refused tries too, and `test_awards`. `model_calls` gains the review it belongs to, and `evaluation_events` the award and the number of the try.
@@ -210,10 +211,78 @@ On your Supabase and the real models, then the review of the whole branch.
 
 That is **about $1.35**. I may change the specialists' instructions after runs 1 and 3, but not after run 4, and would then repeat what was affected. One full comparison may be repeated if a fault spoils it. I'll **stop and ask at $2.50**. Your key has $3.85 left. The full comparison should take 30 to 40 minutes, a guess from the analyst's 20 seconds an answer.
 
-- [ ] On a close award, a review starts by itself and ends with a conclusion that cites its figures and policy sections
-- [ ] Two reviews of different awards take different routes, which the specialists chose
-- [ ] I read every review in run 1 and all 8 in run 3, and report any that misstates a figure, leaves out a disagreement or repeats itself
-- [ ] The report gives the three ways on each measure and each award, says what is too close to call, and applies the decision rule as written
-- [ ] One award's scores are set out for you to check by hand
-- [ ] The recorded cost matches OpenRouter's usage
-- [ ] `docs/STATUS.md` and `README.md` are up to date, and the whole branch is reviewed against `main`
+- [x] On a close award, a review starts by itself and ends with a conclusion that cites its figures and policy sections
+- [x] Two reviews of different awards take different routes, which the specialists chose
+- [x] I read every review in run 1 and all 8 in run 3, and report any that misstates a figure, leaves out a disagreement or repeats itself
+- [x] The report gives the three ways on each measure and each award, says what is too close to call, and applies the decision rule as written
+- [x] One award's scores are set out for you to check by hand
+- [x] The recorded cost matches OpenRouter's usage
+- [x] `docs/STATUS.md` and `README.md` are up to date, and the whole branch is reviewed against `main`
+
+#### What the comparison found
+
+64 tries of each way, 8 for each award. Every review reached a shared view, and no try was left out.
+
+| Awards | Way | Consistency | Lowest total cost | Judge | Cost | Time |
+|---|---|---|---|---|---|---|
+| Close (4) | Analyst alone | 96.9% | 31 of 32 | 4.8 | 0.25 cents | 32 s |
+| | Asked 3 times | 100% | 32 of 32 | 4.8 | 0.72 cents | 36 s |
+| | With a review | 100% | 32 of 32 | 4.8 | 0.85 cents | 104 s |
+| Clear (2) | Analyst alone | 100% | 16 of 16 | 4.8 | 0.18 cents | 28 s |
+| | Asked 3 times | 100% | 16 of 16 | 4.8 | 0.55 cents | 32 s |
+| | With a review | 100% | 16 of 16 | 4.5 | 0.74 cents | 97 s |
+| Cheapest is risky (2) | Analyst alone | 87.5% | 2 of 16 | 4.7 | 0.29 cents | 36 s |
+| | Asked 3 times | 81.3% | 3 of 16 | 4.7 | 0.88 cents | 43 s |
+| | With a review | 81.3% | 3 of 16 | 4.2 | 0.88 cents | 108 s |
+
+How often each supplier was advised, where the ways differed. On the other 5 awards, all three advised the lowest total cost 8 times out of 8.
+
+| Award | Alone | Asked 3 times | With a review |
+|---|---|---|---|
+| `close-tires-wide` | Siam Tread 7, Qingdao 1 | Siam Tread 8 | Siam Tread 8 |
+| `risky-frames` | Changhua 6, Mekong 2 | Changhua 5, Mekong 3 | Changhua 6, Mekong 2 |
+| `risky-cells` | Hanbit 8 | Hanbit 8 | Hanbit 7, Redwater 1 |
+
+**The decision rule:** on the close awards, a review needed to beat asking 3 times by 10 points. It tied, at 100% on both measures. **So reviews don't earn their automatic start, and should run only when someone asks.** Nothing could have beaten 100%: the analyst alone was already right 31 times out of 32, so these awards left almost no room to improve. That says the analyst didn't need help on them, not that a review could never help.
+
+**Too close to call:** everything between the ways except cost and time. One try is 12.5 points on one award. The judge's lower grades for reviews of the risky awards, 4.2 against 4.7, rest on 6 tries.
+
+**What a review did change:** the advice, in 2 of 64. Once it corrected the analyst, which had paid 1.69% more for Qingdao Roadway's punctuality. Once it turned from Hanbit Energy to Redwater Power, risk score 62 with 78.3% of orders late, because no policy bars it. A person may well disagree with that one.
+
+**Why the analyst passes over a cheaper supplier:** "Mekong Alloy had 66.1% late deliveries and a risk score of 38, compared with 43.8% late deliveries and a risk score of 18 for Changhua Frameworks, so I judge the reliability improvement worth the premium." The total cost doesn't count late deliveries. On the 0.1% gap, no way ever advised the second offer.
+
+**The judge** graded all 4 spoiled recommendations lower: 5 to 1, 4 to 2, 4 to 2 and 5 to 1. So its grades count.
+
+**The routes:** 5 different ones in 64 reviews. 53 went cost, supplier risk, policy, 7 went cost, policy, supplier risk, and 4 went back to somebody for a fourth turn. Only one recorded a disagreement.
+
+#### One award to check by hand: `close-tires-wide`
+
+Siam Tread has the lowest total cost. S is Siam Tread and Q is Qingdao Roadway. Costs are in dollars.
+
+| Try | Answers 1, 2, 3 | Most common | After the review | Answer 1 | Answer 2 | Answer 3 | Review |
+|---|---|---|---|---|---|---|---|
+| 1 | S S S | S | S | 0.004281 | 0.002266 | 0.002685 | 0.004090 |
+| 2 | S Q S | S | S | 0.002371 | 0.002172 | 0.004982 | 0.006446 |
+| 3 | S S S | S | S | 0.003426 | 0.003264 | 0.001953 | 0.004505 |
+| 4 | Q S S | S | S | 0.004403 | 0.003489 | 0.001889 | 0.007882 |
+| 5 | S S S | S | S | 0.003316 | 0.001835 | 0.002771 | 0.004234 |
+| 6 | S S S | S | S | 0.002436 | 0.001417 | 0.002689 | 0.006694 |
+| 7 | S S S | S | S | 0.003319 | 0.001963 | 0.004807 | 0.006262 |
+| 8 | S S S | S | S | 0.002979 | 0.003894 | 0.003886 | 0.005722 |
+| **Sum** | | | | 0.026532 | 0.020301 | 0.025662 | 0.045835 |
+
+- **Alone:** answer 1 is S in 7 of 8, so 87.5% consistent and 7 right. 0.026532 ÷ 8 = $0.003316
+- **Asked 3 times:** S in 8 of 8, so 100%. (0.026532 + 0.020301 + 0.025662) ÷ 8 = $0.009062
+- **With a review:** S in 8 of 8, so 100%. (0.026532 + 0.045835) ÷ 8 = $0.009046
+
+#### What the runs led to
+
+- **Run 1's two awards weren't close after all,** 3.35% and 14.24% apart, so I asked for their reviews. I showed the automatic start afterwards, with the real models on a local database: the 0.09% award started its own review, which concluded in 3 turns with its figures and policy sections.
+- **Run 1's shared views ignored the main risk,** because the policy specialist spoke last and wrote only about policy. The instructions now say to weigh everything that was said and name the risk that remains.
+- **The first trial stopped one review.** OpenRouter sent a reply that didn't say what it used, and our code crashed on it. Such a reply now counts as an unusable answer, for every agent. It didn't happen again.
+- **In 3 of that trial's 8 reviews, the specialists asked each other about certifications** that none of them could see and our systems had already checked. They are now told so. I repeated the trial, and its 8 reviews were sound.
+- **What I read:** both reviews in run 1, and all 16 in the two trials. No figure was wrong, which our code also checks, and no disagreement was left out. Some wording is loose, such as calling a lower price "partly offset" by duty. Findings repeat figures that an earlier turn gave.
+- **The review of the branch** found no blockers. Asking 3 times left out what a failed answer cost, which is fixed with a test. No answer failed in run 4, so its scores didn't change.
+- **Left as they are:** an outage on turn 8 ends a review for good, and an award made while a specialist is thinking is logged as an error, though it is handled correctly.
+
+**Cost:** run 4 cost $1.15, and the app's record matches OpenRouter's within 0.2%. Phase 5 cost $1.66 in all, more than the $1.35 I expected, because of the second trial. Of that, about 2 cents is missing from our records, most likely the reply above and judge calls cut off when I paused the trials.
