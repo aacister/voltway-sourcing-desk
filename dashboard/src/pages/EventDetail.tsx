@@ -4,6 +4,7 @@ import { useOutletContext, useParams } from "react-router";
 import { endEvent, getEvent, type SourcingEvent, type User } from "../api";
 import { AgentsWork } from "../components/AgentsWork";
 import { AwardForm } from "../components/AwardForm";
+import { AwardReview } from "../components/AwardReview";
 import { Comparison } from "../components/Comparison";
 import { Confidential } from "../components/Confidential";
 import { EventClock } from "../components/EventClock";
@@ -19,7 +20,7 @@ import { RfqCard } from "../components/RfqCard";
 import { Shortlist } from "../components/Shortlist";
 import { EventState } from "../components/Status";
 import { type Amount, formatDate, formatName, formatUsd } from "../format";
-import { isAgentsTurn, isDirector, manages } from "../roles";
+import { isAgentsTurn, manages, oversees } from "../roles";
 import { useLoad } from "../useLoad";
 
 /** One sourcing event in full. */
@@ -53,6 +54,7 @@ export function EventDetail() {
             {event.recommendation && (
               <Recommendation recommendation={event.recommendation} offers={event.offers} />
             )}
+            <AwardReview event={event} mayAsk={oversees(user, event)} reload={reload} />
             {event.status === "waiting_for_award" && (
               <AwardForm
                 key={`award-${event.id}`}
@@ -97,11 +99,6 @@ export function EventDetail() {
   );
 }
 
-/** Whether the person may award or end the event, like its manager and the director. */
-function oversees(user: User | undefined, event: SourcingEvent): boolean {
-  return isDirector(user) || manages(user, event);
-}
-
 /** Whether the event has its award, or ended without one. */
 function isOver(event: SourcingEvent): boolean {
   return event.status === "done" || event.status === "ended";
@@ -114,6 +111,7 @@ function needsManager(event: SourcingEvent): boolean {
 
 /** Whether an agent or a supplier is still to answer. */
 function isMoving(event: SourcingEvent): boolean {
+  if (event.review?.status === "running") return true;
   if (isAgentsTurn(event.status)) return event.stop_reason === null;
   return event.threads.some(
     ({ status }) => status === "waiting_for_supplier" || status === "negotiating",

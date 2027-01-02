@@ -168,13 +168,13 @@ The three specialists and their graph, tested with a stand-in for the model.
 
 ### Phase 3: the page
 
-- [ ] The page shows each turn as it happens: who spoke, what they found, who they chose and the question. The specialist at work pulses, and stays still for people who reduce motion
-- [ ] It shows the route, the conclusion, whether it agrees with the analyst, what would change its mind, what they disagree on, and the cost
-- [ ] **Review this award** and **Try again** show only to the people who may use them
-- [ ] The award form works during a review, and the review then shows as not finished
-- [ ] The whole review stays on the event after the award
-- [ ] An end-to-end test covers a review from the recommendation to the award
-- [ ] I check the page in the browser, in light and dark mode and at phone width
+- [x] The page shows each turn as it happens: who spoke, what they found, who they chose and the question. The specialist at work pulses, and stays still for people who reduce motion
+- [x] It shows the route, the conclusion, whether it agrees with the analyst, what would change its mind, what they disagree on, and the cost
+- [x] **Review this award** and **Try again** show only to the people who may use them
+- [x] The award form works during a review, and the review then shows as not finished
+- [x] The whole review stays on the event after the award
+- [x] An end-to-end test covers a review from the recommendation to the award
+- [x] I check the page in the browser, in light and dark mode and at phone width
 
 ### Phase 4: the comparison
 

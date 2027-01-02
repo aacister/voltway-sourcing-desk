@@ -6,11 +6,11 @@ Stages 1 to 4 are built: the backend and dashboard from `docs/PLAN.md`, one nego
 |---|---|---|
 | 1 | A review's records, what each specialist may know, and the rules | Done |
 | 2 | The three specialists and their handovers | Done |
-| 3 | The review on the event's page | Next |
+| 3 | The review on the event's page | Done |
 | 4 | The comparison of three ways of advising | |
 | 5 | Real runs | |
 
-A close award now gets its review, which calls real models, at an estimated 1 to 4 cents. Until phase 3 the page shows only its cost. The award goes ahead as before.
+A close award now gets its review, which calls real models, at an estimated 1 to 4 cents. The event's page shows it turn by turn. The award goes ahead as before.
 
 ## Running it
 

@@ -117,6 +117,7 @@ export interface SourcingEvent {
   is_near_tie: boolean;
   is_sole_source: boolean;
   recommendation: Recommendation | null;
+  review: Review | null;
   award: Award | null;
   ending: { reason: string; ended_by: string; ended_at: string } | null;
   costs: { role: string; cost_usd: Amount }[];
@@ -154,6 +155,39 @@ export interface Recommendation {
   supplier_name: string | null;
   explanation: string;
   citations: Citation[];
+}
+
+export type Specialist = "cost" | "supplier_risk" | "policy";
+export type ReviewStatus = "running" | "concluded" | "no_shared_view" | "stopped" | "not_finished";
+
+/** What a specialist said on its turn, and who it asked to go next. */
+export interface ReviewTurn {
+  turn: number;
+  specialist: Specialist;
+  finding: string;
+  citations: Citation[];
+  /** None on the turn that concluded. */
+  handover: { to: Specialist; question: string } | null;
+}
+
+/** The specialists' review of an award. */
+export interface Review {
+  status: ReviewStatus;
+  /** Nobody when it started by itself. */
+  asked_by: string | null;
+  at_work: Specialist | null;
+  stop_reason: string | null;
+  turns: ReviewTurn[];
+  shared_view: {
+    /** No supplier means no award. */
+    supplier_name: string | null;
+    agrees_with_analyst: boolean;
+    view: string;
+    would_change_it: string;
+    /** Empty when there are none. */
+    disagreements: string;
+  } | null;
+  cost_usd: Amount;
 }
 
 export interface Award {
@@ -435,6 +469,10 @@ export const approveRfq = (eventId: string, approval: Approval) =>
   post(`/events/${encodeURIComponent(eventId)}/approve-rfq`, approval);
 export const approveAward = (eventId: string, choice: AwardChoice) =>
   post(`/events/${encodeURIComponent(eventId)}/award`, choice);
+export const askForReview = (eventId: string) =>
+  post(`/events/${encodeURIComponent(eventId)}/review`);
+export const tryReviewAgain = (eventId: string) =>
+  post(`/events/${encodeURIComponent(eventId)}/review/try-again`);
 export const endEvent = (eventId: string, reason: string) =>
   post(`/events/${encodeURIComponent(eventId)}/end`, { reason });
 export const setClockSpeed = (eventId: string, speed: ClockSpeed) =>

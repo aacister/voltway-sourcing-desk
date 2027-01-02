@@ -4,7 +4,7 @@ import { PASSWORD } from "../settings";
 import { HELEN, openAsMaya, submitSignIn } from "../signIn";
 import { AGENTS_ANSWER_MS, NEGOTIATIONS_END_MS } from "../waits";
 
-test("a typed request becomes an award, with people deciding only the RFQ and the award", async ({
+test("a typed request becomes an award that was reviewed, with people deciding only the RFQ and the award", async ({
   page,
 }) => {
   test.setTimeout(NEGOTIATIONS_END_MS + 60_000);
@@ -50,9 +50,18 @@ test("a typed request becomes an award, with people deciding only the RFQ and th
   );
   await expect(page.getByRole("table", { name: "Total cost" })).toBeVisible();
 
+  const review = page.getByRole("region", { name: "Award review" });
+  // The two best offers are within 2%, so nobody has to ask
+  await expect(review).toContainText("This agrees with the analyst", { timeout: AGENTS_ANSWER_MS });
+  await expect(review).toContainText("Started by itself");
+  await expect(review).toContainText("Route: Cost \u2192 Supplier risk \u2192 Policy");
+
   await page.getByRole("button", { name: "Sign out" }).click();
   await submitSignIn(page, HELEN, PASSWORD);
   await award.getByRole("button", { name: "Approve award" }).click();
   await expect(page.getByRole("region", { name: /Awarded to/ })).toContainText("Helen Okafor");
-  await expect(page.getByRole("region", { name: "Cost of model calls" })).toContainText("Analyst");
+  await expect(review).toContainText("Shared view reached");
+  await expect(page.getByRole("region", { name: "Cost of model calls" })).toContainText(
+    "Award review, policy",
+  );
 });

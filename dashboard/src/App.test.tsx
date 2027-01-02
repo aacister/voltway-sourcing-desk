@@ -42,6 +42,7 @@ const EVENT: api.SourcingEvent = {
   is_near_tie: false,
   is_sole_source: false,
   recommendation: null,
+  review: null,
   award: null,
   ending: null,
   costs: [],
