@@ -18,7 +18,7 @@ def test_events_are_listed_in_the_order_they_open(client: TestClient) -> None:
     ]
     assert {e["status"] for e in listed} == {"waiting_for_rfq_approval"}
     assert listed[0]["manager_name"] == "Maya Lindqvist"
-    assert listed[0]["budget_usd"] == "920000.00"
+    assert listed[0]["budget_usd"] == "1034516.61"
     assert listed[0]["quantity"] == 300000
 
 

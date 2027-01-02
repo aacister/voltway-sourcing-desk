@@ -15,7 +15,8 @@ from backend.event_input import analyst_input, planner_input, scout_input
 from backend.event_lock import lock_event
 from backend.event_records import Event, find_event
 from backend.event_steps import AGENTS_STEPS, stop_work
-from backend.model_calls import ModelCall, Role, record_call
+from backend.model_calls import Role, record_call
+from backend.real_events import may_trace
 from backend.recommendations import (
     Recommended,
     recommendation_refusals,
@@ -25,6 +26,7 @@ from backend.shortlists import Shortlist, invite, shortlist_refusals
 from backend.statuses import EventStatus
 from backend.submissions import Attempt, earlier_result, record_submission
 from backend.tables import events
+from openrouter import ModelCall
 
 router = APIRouter(prefix="/agent/runs/{run_id}", dependencies=[NEEDS_AGENT_KEY])
 
@@ -33,6 +35,7 @@ class Work(BaseModel):
     """What the agents are to do on an event, and what the role that does it may know."""
 
     event_id: str
+    may_trace: bool
     title: str
     step: EventStatus
     turn: int
@@ -99,8 +102,10 @@ def get_event_work(event: RequestedRun, database: Database) -> Work:
     """Return what the agents are to do now, if anything."""
     is_agents_turn = event.status in AGENTS_STEPS and event.stop_reason is None
     known = _known(database, event) if is_agents_turn else {}
+    traceable = select(may_trace(events.c.id)).where(events.c.id == event.id)
     return Work(
         event_id=event.id,
+        may_trace=database.execute(traceable).scalar_one(),
         title=event.title,
         step=event.status,
         turn=event.turn,

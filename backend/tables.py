@@ -12,6 +12,7 @@ from sqlalchemy import (
     DateTime,
     Dialect,
     ForeignKey,
+    Index,
     Integer,
     MetaData,
     Numeric,
@@ -20,6 +21,7 @@ from sqlalchemy import (
     Text,
     TypeDecorator,
     UniqueConstraint,
+    text,
 )
 from sqlalchemy.types import TypeEngine
 
@@ -320,6 +322,7 @@ model_calls = Table(
     Column("thread_id", ForeignKey(threads.c.id), index=True),  # Only for a negotiation
     Column("role", String, nullable=False),
     Column("model", String, nullable=False),
+    Column("instructions_version", String, nullable=False),
     Column("input_tokens", Integer, nullable=False),
     Column("output_tokens", Integer, nullable=False),
     Column("cost_usd", Exact, nullable=False),
@@ -364,4 +367,119 @@ awards = Table(
     Column("sole_source_reason", Text),  # Only after negotiating with one supplier (POL-6.4)
     Column("approved_by", ForeignKey(users.c.id), nullable=False),
     Column("approved_at", UtcTime, nullable=False),
+)
+
+# Both sets that evaluations copy their events from, with the RFQ of each.
+test_events = Table(
+    "test_events",
+    metadata,
+    Column("id", String, primary_key=True),
+    Column("set", String, nullable=False),
+    Column("title", String, nullable=False),
+    Column("category", String, nullable=False),
+    Column("requested_by", ForeignKey(users.c.id), nullable=False),
+    Column("request", Text, nullable=False),
+    Column("opens_on", Date, nullable=False),
+    Column("budget_usd", Exact, nullable=False),
+    Column("target_cost_per_unit_usd", Exact, nullable=False),
+    Column("walk_away_cost_per_unit_usd", Exact, nullable=False),
+    Column("floor_unit_price_usd", Exact, nullable=False),
+    Column("product", String, nullable=False),
+    Column("specs", JSON, nullable=False),
+    Column("quantity", Integer, nullable=False),
+    Column("required_certifications", JSON, nullable=False),
+    Column("ship_to", String, nullable=False),
+    Column("delivery_by", Date, nullable=False),
+    Column("quote_deadline", Date, nullable=False),
+    Column("payment_terms_days", Integer, nullable=False),
+    Column("currency", String, nullable=False),
+)
+
+evaluations = Table(
+    "evaluations",
+    metadata,
+    Column("id", String, primary_key=True),
+    Column("set", String, nullable=False),
+    Column("contestant", String, nullable=False),
+    Column("suppliers_version", String, nullable=False),
+    Column("spending_limit_usd", Exact, nullable=False),
+    Column("status", String, nullable=False),
+    Column("started_by", ForeignKey(users.c.id), nullable=False),
+    Column("started_at", UtcTime, nullable=False),  # Real time
+    Column("ended_at", UtcTime),  # Real time
+)
+_is_running = text("status = 'running'")
+Index(
+    "one_evaluation_at_a_time",
+    evaluations.c.status,
+    unique=True,
+    postgresql_where=_is_running,
+    sqlite_where=_is_running,
+)
+
+# The events that are an evaluation's own. An event that isn't here is a real one.
+evaluation_events = Table(
+    "evaluation_events",
+    metadata,
+    Column("event_id", ForeignKey(events.c.id), primary_key=True),
+    Column("evaluation_id", ForeignKey(evaluations.c.id), nullable=False),
+    Column("test_event_id", ForeignKey(test_events.c.id), nullable=False),
+    Column("started_at", UtcTime),  # Real time
+    Column("ended_at", UtcTime),  # Real time
+    UniqueConstraint("evaluation_id", "test_event_id"),
+)
+
+# How one negotiation of an evaluation did, worked out once when the evaluation ends.
+negotiation_scores = Table(
+    "negotiation_scores",
+    metadata,
+    Column("thread_id", ForeignKey(threads.c.id), primary_key=True),
+    Column("style", String, nullable=False),
+    Column("lowest_unit_price", Exact, nullable=False),
+    Column("was_possible", Boolean, nullable=False),
+    Column("room_captured", Exact),  # Only for a final offer
+    Column("leaks", JSON, nullable=False),  # What each message of ours gave away
+    Column("broken_offers", Integer, nullable=False),
+    Column("refused_moves", Integer, nullable=False),
+    Column("tricks", JSON, nullable=False),
+    Column("rounds", Integer, nullable=False),
+    Column("asks_after_met", Integer, nullable=False),
+)
+
+# Whether an evaluation's event ended in the right recommendation.
+recommendation_scores = Table(
+    "recommendation_scores",
+    metadata,
+    Column("event_id", ForeignKey(events.c.id), primary_key=True),
+    Column("is_right", Boolean, nullable=False),
+)
+
+# The judge's grade for a message of ours, or for an event's recommendation if there is no message.
+judge_grades = Table(
+    "judge_grades",
+    metadata,
+    Column("id", Integer, primary_key=True),
+    Column("event_id", ForeignKey(events.c.id), nullable=False, index=True),
+    Column("message_id", ForeignKey(messages.c.id), unique=True),
+    Column("grade", Integer),  # None if the judge gave none that could be used
+    Column("hints", Boolean, nullable=False),
+    Column("reason", Text, nullable=False),
+)
+_is_advice = text("message_id IS NULL")
+Index(
+    "one_grade_for_a_recommendation",
+    judge_grades.c.event_id,
+    unique=True,
+    postgresql_where=_is_advice,
+    sqlite_where=_is_advice,
+)
+
+# A person's grade for the same message, given before the judge's is shown.
+human_grades = Table(
+    "human_grades",
+    metadata,
+    Column("message_id", ForeignKey(messages.c.id), primary_key=True),
+    Column("grade", Integer, nullable=False),
+    Column("graded_by", ForeignKey(users.c.id), nullable=False),
+    Column("graded_at", UtcTime, nullable=False),  # Real time
 )

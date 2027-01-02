@@ -19,6 +19,7 @@ class Negotiation(BaseModel):
     """What the code needs of a negotiation, and everything the negotiator may know of it."""
 
     event_id: str
+    may_trace: bool
     supplier_name: str
     round: int
     is_negotiators_turn: bool
@@ -36,6 +37,7 @@ class EventWork(BaseModel):
     """What the agents are to do on an event, and what the role that does it may know."""
 
     event_id: str
+    may_trace: bool
     title: str
     step: str
     turn: int
@@ -83,7 +85,8 @@ def record_event_call(run_id: str, role: str, call: dict[str, Any]) -> None:
 def get_negotiation(negotiation_id: str) -> Negotiation:
     """Return a negotiation as it stands."""
     known = _send("GET", f"{NEGOTIATIONS}/{negotiation_id}").raise_for_status().json()
-    return Negotiation.model_validate({**known, "known": known})
+    may_trace = known.pop("may_trace")  # For our code alone, not the model
+    return Negotiation.model_validate({**known, "may_trace": may_trace, "known": known})
 
 
 def make_move(

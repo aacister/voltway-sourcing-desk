@@ -6,6 +6,8 @@ from typing import Literal
 
 from pydantic import BaseModel
 
+from openrouter import ModelCall
+
 
 class Rfq(BaseModel):
     """The parts of an RFQ that a scripted supplier reads."""
@@ -26,7 +28,7 @@ class Offer(BaseModel):
 
 
 class DeliverMessage(BaseModel):
-    """A message from Voltway to one supplier. An RFQ carries no offer."""
+    """A message from Voltway to one supplier."""
 
     operation: Literal["deliver_message"]
     thread_id: int
@@ -35,14 +37,18 @@ class DeliverMessage(BaseModel):
     supplier_id: str
     text: str
     rfq: Rfq
-    offer: Offer | None
+    offers: list[Offer]  # Ours so far, this message's last. None yet with an RFQ
 
 
 class Reply(BaseModel):
-    """A supplier's reply to one round, with the simulated time it is due."""
+    """A supplier's reply to one round, with the simulated time it is due.
+
+    One without an offer ends the negotiation.
+    """
 
     thread_id: int
     round: int
     due_at: datetime
     text: str
-    offer: Offer
+    offer: Offer | None
+    calls: list[ModelCall] = []  # To the model that worded it

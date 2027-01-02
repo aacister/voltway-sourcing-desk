@@ -107,8 +107,8 @@ def test_a_negotiator_knows_nothing_of_other_suppliers_or_the_budget(
     assert knows["trading_room"]["max_lead_time_days"] == 107  # January 12 to May 31, less 32
     everything = json.dumps(knows).lower()
     budget = event(client)["budget_usd"]
-    assert budget == "920000.00"
-    for secret in (budget, "920000", "budget", "hanbit", "mizuho", "3.28", "3.42", "maya", "risk"):
+    assert budget == "1034516.61"
+    for secret in (budget, "1034516", "budget", "hanbit", "mizuho", "3.28", "3.42", "maya", "risk"):
         assert secret not in everything, secret
 
 
@@ -138,7 +138,13 @@ def test_people_can_follow_every_move_and_its_cost(
     quote_all(client, sim, seeded, real_time)
     negotiator = Negotiator(client, seeded)
     for call_id, cost in (("a", "0.0021"), ("b", "0.00004")):
-        used = {"id": call_id, "model": "m", "input_tokens": 1, "output_tokens": 1}
+        used = {
+            "id": call_id,
+            "model": "m",
+            "instructions_version": "v1",
+            "input_tokens": 1,
+            "output_tokens": 1,
+        }
         negotiator.tell("model-calls", used | {"cost_usd": cost})
     negotiator.move(1, counteroffer(unit_price="2.96"))
     negotiator.move(1, counteroffer(), attempt=2)

@@ -2,8 +2,9 @@
 
 from typing import Any
 
-from agents.asking import Answer, Shape, Text, ask
+from agents.asking import ask
 from agents.models import Role
+from openrouter import Answer, Shape, Text
 
 INSTRUCTIONS = """\
 You choose which suppliers Voltway, an e-bike maker, invites to quote. Each one you choose is sent \

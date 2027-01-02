@@ -22,6 +22,7 @@ export const ENV = {
   SUPPLIER_WEBHOOK_SECRET: "end-to-end-secret",
   SOURCING_API_KEY: "end-to-end-agent-key",
   OPENROUTER_API_KEY: "open-router-key",
+  SIM_MODE: "scripted",
 };
 
 export const START_AUTH = `uv run uvicorn e2e.supabase_auth:app --port ${String(AUTH_PORT)}`;
@@ -30,5 +31,5 @@ export const START_AGENTS = `uv run uvicorn e2e.agents:app --port ${String(AGENT
 export const START_APP = [
   "npx vite build dashboard --outDir ../e2e/dist --logLevel warn",
   "uv run python -m e2e.seed",
-  `uv run uvicorn backend.main:app --port ${String(APP_PORT)}`,
+  `uv run uvicorn e2e.backend:app --port ${String(APP_PORT)}`,
 ].join(" && ");

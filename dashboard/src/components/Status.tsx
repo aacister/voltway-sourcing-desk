@@ -10,7 +10,7 @@ import {
   MessagesSquare,
 } from "lucide-react";
 
-import type { EventStatus, SupplierStatus, ThreadStatus } from "../api";
+import type { EvaluationStatus, EventStatus, SupplierStatus, ThreadStatus } from "../api";
 import { type Color, Mark } from "./Mark";
 
 type Appearance = [LucideIcon, Color, string];
@@ -33,8 +33,16 @@ const THREAD_LOOKS: Record<ThreadStatus, Appearance> = {
   negotiating: [Bot, "cerulean", "Negotiator's turn"],
   final_offer: [Handshake, "green", "Final offer"],
   walk_away: [CircleX, "marigold", "Walking away recommended"],
+  withdrawn: [CircleX, "marigold", "Supplier withdrew"],
   needs_manager: [CircleAlert, "raspberry", "Stopped, needs the category manager"],
   left_out: [Ban, "marigold", "Left out"],
+};
+
+const EVALUATION_LOOKS: Record<EvaluationStatus, Appearance> = {
+  running: [Bot, "cerulean", "Running"],
+  finished: [CircleCheck, "green", "Finished"],
+  incomplete: [CircleAlert, "raspberry", "Reached its spending limit"],
+  stopped: [Ban, "marigold", "Stopped"],
 };
 
 /** Shows where an event or a supplier stands. */
@@ -50,6 +58,11 @@ export function EventState({ status, isStopped }: { status: EventStatus; isStopp
 /** Shows where the conversation with a supplier stands. */
 export function ThreadState({ status }: { status: ThreadStatus }) {
   return <Look look={THREAD_LOOKS[status]} />;
+}
+
+/** Shows where an evaluation stands. */
+export function EvaluationState({ status }: { status: EvaluationStatus }) {
+  return <Look look={EVALUATION_LOOKS[status]} />;
 }
 
 /** Shows a state. The robot stands for an agent at work, so it pulses. */

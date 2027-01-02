@@ -2,51 +2,25 @@
 
 import json
 import logging
-from typing import Annotated, Any, NamedTuple
+from typing import Any
 
 from langchain_core.messages import AIMessage
 from openai import OpenAIError
-from pydantic import AfterValidator, BaseModel, ConfigDict, ValidationError
+from pydantic import BaseModel, ValidationError
 
-from agents.models import HOSTS, ModelCall, Role, model_call, model_for
+from agents.models import Role, model_call, model_for
+from openrouter import HOSTS, Answer, ModelFailed, answer_format
 
 MODEL_FAILED = "The model couldn't be reached, or gave no usable answer."
 
 log = logging.getLogger(__name__)
 
 
-class ModelFailed(Exception):
-    """The model couldn't be reached, however often it was tried."""
-
-
-def _recordable(text: str) -> str:
-    """Refuse text that Postgres can't hold."""
-    if "\0" in text:
-        raise ValueError("The text holds a NUL character")
-    return text
-
-
-Text = Annotated[str, AfterValidator(_recordable)]
-
-
-class Shape(BaseModel):
-    """Part of an answer, with nothing added to it."""
-
-    model_config = ConfigDict(extra="forbid")
-
-
-class Answer[T](NamedTuple):
-    """What the model decided, or None if that wasn't usable, and what the call used."""
-
-    decided: T | None
-    call: ModelCall | None
-
-
 def ask[T: BaseModel](
     role: Role, instructions: str, document: dict[str, Any], kind: type[T]
 ) -> Answer[T]:
     """Ask a role's model to decide something, from instructions and a document of data."""
-    extra = {"response_format": _answer_format(kind), "provider": HOSTS}
+    extra = {"response_format": answer_format(kind), "provider": HOSTS}
     model = model_for(role).bind(extra_body=extra)
     try:
         answer = model.invoke([("system", instructions), ("human", json.dumps(document))])
@@ -56,13 +30,7 @@ def ask[T: BaseModel](
     except (ValueError, AttributeError) as error:  # OpenRouter sent something else entirely
         log.warning("OpenRouter's reply was no answer: %r", error)
         return Answer(None, None)
-    return Answer(_read(answer, kind), model_call(answer))
-
-
-def _answer_format(kind: type[BaseModel]) -> dict[str, Any]:
-    """Return the format to ask for. LangChain's own would lose the cost of an answer cut short."""
-    schema = {"name": kind.__name__.lower(), "strict": True, "schema": kind.model_json_schema()}
-    return {"type": "json_schema", "json_schema": schema}
+    return Answer(_read(answer, kind), model_call(answer, instructions))
 
 
 def _read[T: BaseModel](answer: AIMessage, kind: type[T]) -> T | None:

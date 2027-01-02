@@ -14,6 +14,8 @@ export function Header({ user }: { user: User | undefined }) {
       <nav>
         <NavLink to="/events">Events</NavLink>
         <NavLink to="/suppliers">Suppliers</NavLink>
+        <NavLink to="/simulations">Simulations</NavLink>
+        <NavLink to="/scoreboard">Scoreboard</NavLink>
       </nav>
       {user && (
         <span className="user">

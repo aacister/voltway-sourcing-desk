@@ -5,8 +5,9 @@ from typing import Annotated, Any, Literal
 
 from pydantic import Field
 
-from agents.asking import Answer, Shape, Text, ask
+from agents.asking import ask
 from agents.models import Role
+from openrouter import Answer, Shape, Text
 
 INSTRUCTIONS = """\
 You plan sourcing events for Voltway, an e-bike maker. You turn a category manager's request into \

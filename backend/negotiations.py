@@ -9,7 +9,9 @@ from sqlalchemy import Connection, select, update
 from backend.comparisons import compare_when_over
 from backend.dependencies import NEEDS_SIGN_IN, Database, SignedIn, require_manager
 from backend.event_clock import settle_clock
-from backend.statuses import UNFINISHED, ThreadStatus
+from backend.leaving_out import leave_out_where
+from backend.real_events import IS_REAL
+from backend.statuses import ThreadStatus
 from backend.suppliers import refuse_blocked
 from backend.tables import events, threads
 from backend.users import User
@@ -51,17 +53,7 @@ def try_again(thread_id: int, user: SignedIn, database: Database) -> None:
 def leave_out(thread_id: int, why: Reason, user: SignedIn, database: Database) -> None:
     """Finish an event without one of its suppliers. Only the category's manager may."""
     thread = _hold_thread(database, user, thread_id)
-    left_out = (
-        update(threads)
-        .where(threads.c.id == thread_id, threads.c.status.in_(UNFINISHED))
-        .values(
-            status=ThreadStatus.LEFT_OUT,
-            left_out_reason=why.reason,
-            left_out_by=user.id,
-            left_out_at=thread.time,
-        )
-    )
-    if database.execute(left_out).rowcount == 0:
+    if not leave_out_where(database, threads.c.id == thread_id, why.reason, user.id, thread.time):
         raise HTTPException(status.HTTP_409_CONFLICT, "This negotiation has already ended.")
     compare_when_over(database, thread.event_id)
 
@@ -69,7 +61,7 @@ def leave_out(thread_id: int, why: Reason, user: SignedIn, database: Database) -
 def _hold_thread(connection: Connection, user: User, thread_id: int) -> Held:
     """Hold a thread's event for its category's manager, and return the thread."""
     query = select(threads.c.supplier_id, threads.c.event_id, events.c.category).join(events)
-    thread = connection.execute(query.where(threads.c.id == thread_id)).one_or_none()
+    thread = connection.execute(query.where(threads.c.id == thread_id, IS_REAL)).one_or_none()
     if thread is None:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "There is no such thread.")
     require_manager(user, thread.category)

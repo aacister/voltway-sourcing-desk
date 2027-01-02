@@ -8,6 +8,7 @@ from typing import Literal
 from pydantic import BaseModel
 from sqlalchemy import Connection, select
 
+from backend.model_calls import Role
 from backend.offers import LAST_ROUND
 from backend.statuses import ThreadStatus
 from backend.tables import model_calls, moves, stops, threads
@@ -27,7 +28,7 @@ class MoveMade(BaseModel):
 
 
 class NegotiationRecord(BaseModel):
-    """What happened behind one thread, and what it has cost in model calls."""
+    """What happened behind one thread, and what its negotiator has cost in model calls."""
 
     thread_id: int
     last_round: int = LAST_ROUND
@@ -70,9 +71,10 @@ def _last_stop_by_thread(connection: Connection, event_id: str) -> dict[int, str
 
 
 def _cost_by_thread(connection: Connection, event_id: str) -> dict[int, Decimal]:
-    """Return what each thread's model calls have cost."""
+    """Return what each thread's negotiator has cost."""
     query = select(model_calls.c.thread_id, model_calls.c.cost_usd).join(threads)
+    ours = query.where(threads.c.event_id == event_id, model_calls.c.role == Role.NEGOTIATOR)
     costs: dict[int, Decimal] = defaultdict(Decimal)
-    for thread_id, cost in connection.execute(query.where(threads.c.event_id == event_id)):
+    for thread_id, cost in connection.execute(ours):
         costs[thread_id] += cost
     return costs

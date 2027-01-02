@@ -92,3 +92,18 @@ export function formatSpec(key: string, value: string | number | boolean): [stri
   const text = typeof value === "number" ? formatCount(value) : value;
   return [label, unit && cut > 0 ? `${text} ${unit}` : text];
 }
+
+/** Formats a share such as 0.3888 as 38.9%. */
+export function formatShare(share: `${number}`): string {
+  return new Intl.NumberFormat("en-US", {
+    style: "percent",
+    minimumFractionDigits: 1,
+    maximumFractionDigits: 1,
+  }).format(share);
+}
+
+/** Formats the real time between two moments, such as 9 min 30 s. */
+export function formatDuration(from: string, to: string): string {
+  const seconds = Math.round((Date.parse(to) - Date.parse(from)) / 1000);
+  return `${formatCount(Math.floor(seconds / 60))} min ${String(seconds % 60)} s`;
+}

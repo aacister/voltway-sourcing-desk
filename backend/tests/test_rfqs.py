@@ -76,9 +76,9 @@ def test_suppliers_are_told_nothing_confidential(client: TestClient, sim: AppSta
             "supplier_id",
             "text",
             "rfq",
-            "offer",
+            "offers",
         }
-        assert message["offer"] is None
+        assert message["offers"] == []
         sent = json.dumps(message)
         others = [n for s, n in names.items() if s != message["supplier_id"]]
         other_ids = [s for s in names if s != message["supplier_id"]]

@@ -54,7 +54,8 @@ def _run(negotiation_id: str, negotiation: api.Negotiation) -> None:
     """Run the graph from its last checkpoint."""
     with _lock:
         graph = get_graph()
-    config = traced(negotiation.event_id, f"Negotiation with {negotiation.supplier_name}")
+    name = f"Negotiation with {negotiation.supplier_name}"
+    config = traced(negotiation.event_id, name, negotiation.may_trace)
     config["configurable"] = {"thread_id": negotiation_id}
     saved = graph.get_state(config)
     if _awaited_round(saved) > negotiation.round:

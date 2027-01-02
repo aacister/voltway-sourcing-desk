@@ -1,5 +1,5 @@
 import { CircleAlert, RotateCw, UserX } from "lucide-react";
-import { Fragment } from "react";
+import { Fragment, type ReactNode } from "react";
 
 import {
   leaveOut,
@@ -10,6 +10,7 @@ import {
   type Thread,
 } from "../api";
 import { formatCount, formatDays, formatMoney, formatPaymentTerms, formatTime } from "../format";
+import { latestOffer } from "../offers";
 import { isUnfinished } from "../roles";
 import { ActionButton } from "./ActionButton";
 import { Facts } from "./Facts";
@@ -24,12 +25,14 @@ interface Props {
   negotiation: Negotiation | undefined;
   isManager: boolean;
   reload: () => Promise<void>;
+  /** What else the page knows of it, shown first. */
+  children?: ReactNode;
 }
 
 /** One supplier: where it stands, its latest offer, and the conversation. */
-export function SupplierThread({ thread, negotiation, isManager, reload }: Props) {
+export function SupplierThread({ thread, negotiation, isManager, reload, children }: Props) {
   const heading = `thread-${String(thread.id)}`;
-  const quote = thread.messages.findLast((message) => message.sender === "supplier")?.offer;
+  const quote = latestOffer(thread, "supplier");
   const asked = thread.messages.findLast((message) => message.sender === "voltway");
   return (
     <section className="panel wide" aria-labelledby={heading}>
@@ -37,6 +40,7 @@ export function SupplierThread({ thread, negotiation, isManager, reload }: Props
       <div role="status">
         <ThreadState status={thread.status} />
       </div>
+      {children}
       <div className="columns">
         <div>
           {quote && negotiation && (
@@ -55,7 +59,8 @@ export function SupplierThread({ thread, negotiation, isManager, reload }: Props
           {thread.left_out_reason && <p>Left out: {thread.left_out_reason}</p>}
           {thread.left_out_at && (
             <p className="quiet">
-              {thread.left_out_by}, {formatTime(thread.left_out_at)}
+              {thread.left_out_by && `${thread.left_out_by}, `}
+              {formatTime(thread.left_out_at)}
             </p>
           )}
           {isManager && isUnfinished(thread.status) && (

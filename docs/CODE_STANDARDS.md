@@ -17,7 +17,7 @@ The module names below are the intended design for Voltway's Sourcing Desk. A pl
 8. One way to do each thing.
    - The agents reach the backend only through `agents/api.py`, on the one client in `agents/connection.py`, the one place with the backend's address (`SOURCING_API`) and the agents' key (`SOURCING_API_KEY`).
    - The agents' tools take one route, chosen by `agents/tool_route.py` when an event's agents are built: `agents/gateway.py`, the AgentCore Gateway's MCP tools signed with SigV4, when `SOURCING_GATEWAY_URL` is set, or else `agents/direct.py`, straight to the app through `agents/api.py` and to the MCP servers on the laptop. Both are what `agents/routes.py` says a route is, and MCP tools are called only through `agents/mcp_tools.py`. `SOURCING_GATEWAY_URL` and the Gateway's tool-name prefixes are written in `gateway.py` alone, and the laptop's MCP addresses in `direct.py` alone.
-   - The agents reach models only through `agents/models.py`, the one place with OpenRouter's address, the model for each role and `MODEL_NAME`.
+   - OpenRouter's address and the hosts we rule out are written only in `openrouter.py`, at the root. The agents reach models only through `agents/models.py`, the one place with the model for each role and `MODEL_NAME`. The judge and the Supplier Sim's wording use `openrouter.py`'s one call.
    - The agents reach their memory only through `agents/memory.py`, the one place with `SOURCING_MEMORY_ID` and the `("suppliers", ...)`, `("categories", ...)` and `("managers", ...)` namespaces.
    - The agents reach AgentCore Identity only through `agents/identity.py`.
    - The backend reaches the buyer agents only through `backend/agent_service.py`, the Copilot only through `backend/copilot_service.py` and the Supplier Sim only through `backend/supplier_service.py`, one function per operation. All three send on `backend/runtime_calls.py`, the one place with `/invocations` and the `bedrock-agentcore` client.
@@ -84,7 +84,7 @@ The module names below are the intended design for Voltway's Sourcing Desk. A pl
 ## The Supplier Sim
 
 23. The Supplier Sim is a part of its own, in `supplier_sim/`, deployed as its own runtime.
-    - `personas.json` lives in `supplier_sim/data/`. It is read only by `supplier_sim/personas.py` and, for scoring, through `supplier_sim/limits.py`'s one function, which `backend/scoring.py` calls.
+    - `personas.json` lives in `supplier_sim/data/`. It is read only by `supplier_sim/personas.py` and, for scoring, through `supplier_sim/limits.py`, which only the backend's evaluation modules call.
     - A persona never accepts below its reservation price: the code enforces the limit, and the model only phrases the reply.
     - A persona's injection tricks come from its data, so an evaluation knows which replies carry one.
 

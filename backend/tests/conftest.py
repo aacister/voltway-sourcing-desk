@@ -16,6 +16,7 @@ from backend.seed import rebuild
 from backend.tests.analyzing import Analyst
 from backend.tests.approvals import AGENT_KEY
 from backend.tests.apps import AppStandIn, AppStandIns
+from backend.tests.held_out import HELD_OUT
 from backend.tests.real_time import RealTime
 from backend.tests.sign_in import PROJECT, published_keys
 from backend.tests.supplier_sim import SECRET
@@ -32,7 +33,7 @@ def seeded_file(tmp_path_factory: pytest.TempPathFactory) -> Path:
     """Return a SQLite file loaded from data/ once, to copy for each test."""
     file = tmp_path_factory.mktemp("seeded") / "seeded.db"
     engine = create_database(f"sqlite:///{file}")
-    rebuild(engine)
+    rebuild(engine, HELD_OUT)
     engine.dispose()
     return file
 
@@ -44,8 +45,10 @@ def seeded(tmp_path: Path, seeded_file: Path) -> Engine:
 
 
 @pytest.fixture
-def client(seeded: Engine, monkeypatch: pytest.MonkeyPatch) -> Iterator[TestClient]:
-    """Return a client of the app, with a seeded database and a stand-in for Supabase's keys."""
+def client(
+    seeded: Engine, apps: AppStandIns, monkeypatch: pytest.MonkeyPatch
+) -> Iterator[TestClient]:
+    """Return a client of the app, with a seeded database and stand-ins for all it reaches."""
     monkeypatch.setenv("VITE_SUPABASE_URL", PROJECT)
     monkeypatch.setenv("SUPPLIER_WEBHOOK_SECRET", SECRET)
     monkeypatch.setenv("SOURCING_API_KEY", AGENT_KEY)

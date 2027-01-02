@@ -2,8 +2,9 @@
 
 from typing import Any
 
-from agents.asking import Answer, Shape, Text, ask
+from agents.asking import ask
 from agents.models import Role
+from openrouter import Answer, Shape, Text
 
 INSTRUCTIONS = """\
 You advise Voltway, an e-bike maker, on which supplier to award an order to, now that every \
@@ -27,7 +28,7 @@ order, the total `per_unit`, and how much `more_than_first` it costs, also as a 
 percentage that arrived late, the percentage of units we rejected, and the average price we paid \
 for this product in each year. An empty figure means that we have no such orders.
 - `without_offer` lists the suppliers we walked away from, because their prices or terms stayed \
-out of reach, and any that the category manager left out.
+out of reach, any that ended the negotiation themselves, and any that the category manager left out.
 - `refused` holds your last recommendation and the rules it broke, if our systems refused it. \
 Correct it.
 
@@ -49,8 +50,8 @@ offers nearest to it, and name its main risk.
 several suppliers were negotiated with, so one offer alone doesn't make it a sole-source award.
   - If there are no offers, recommend no award and say why.
   - Say truly how the others ended. An `outcome` of `walk_away` means that we ended the \
-negotiation, not the supplier, and `left_out` that the category manager did. One with no \
-`last_asked_unit_price` never quoted.
+negotiation, `withdrawn` that the supplier did, and `left_out` that the category manager did. \
+One with no `last_asked_unit_price` never quoted.
   - Write for a busy manager. Use suppliers' names, not their ids, and say what a figure is in \
 words: "we rejected N% of its units", not "rejected_pct of N". Write money as \
 $61,242.86.

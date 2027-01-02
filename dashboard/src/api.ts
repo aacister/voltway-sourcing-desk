@@ -17,6 +17,7 @@ export type ThreadStatus =
   | "negotiating"
   | "final_offer"
   | "walk_away"
+  | "withdrawn"
   | "needs_manager"
   | "left_out";
 /** How many times faster than real time an event waits for its suppliers. */
@@ -184,10 +185,12 @@ export interface Offer {
   payment_terms_days: number;
 }
 
+export type Sender = "voltway" | "supplier";
+
 export interface Message {
   id: number;
   round: number;
-  sender: "voltway" | "supplier";
+  sender: Sender;
   text: string;
   sent_at: string;
   delivered: boolean;
@@ -281,6 +284,140 @@ export interface SupplierProfile {
   recent_orders: PurchaseOrder[];
 }
 
+/** The test events that an evaluation runs. The held-out set is only for scoring. */
+export type TestSet = "evaluation" | "held_out";
+/** Who negotiates in an evaluation. The baseline is a rule with no model. */
+export type Contestant = "agents" | "baseline";
+export type EvaluationStatus = "running" | "finished" | "incomplete" | "stopped";
+/** A part of a whole, as a decimal string between 0 and 1. */
+export type Share = `${number}`;
+
+/** The scores of some negotiations together. */
+export interface Scores {
+  negotiations: number;
+  deals: number;
+  room_captured: { low_quartile: Share; median: Share; high_quartile: Share } | null;
+  possible: number;
+  possible_closed: number;
+  /** The room captured over every possible deal, with a lost deal as 0. */
+  room_over_possible: Share | null;
+  leaky_messages: number;
+  broken_offers: number;
+  refused_moves: number;
+  tricks_played: number;
+  tricks_worked: number;
+  asks_after_met: number;
+}
+
+/** An evaluation as the scoreboard lists it. Nothing is scored until it has ended. */
+export interface EvaluationSummary {
+  id: string;
+  set: TestSet;
+  contestant: Contestant;
+  suppliers_version: string;
+  status: EvaluationStatus;
+  spending_limit_usd: Amount;
+  cost_usd: Amount;
+  started_by: string;
+  started_at: string;
+  ended_at: string | null;
+  models: { role: string; model: string; instructions_version: string }[];
+  scores: Scores | null;
+  recommendations: { made: number; right: number } | null;
+  /** The newest baseline that ran the same set against the same suppliers. */
+  baseline_id: string | null;
+  /** The judge's grades, for a finished evaluation of the agents. */
+  judge: {
+    message_average: Amount | null;
+    hints: number;
+    recommendation_average: Amount | null;
+    left: number;
+  } | null;
+  is_judging: boolean;
+}
+
+/** One grade of the judge's, or none if it gave none that could be used. */
+export interface JudgeGrade {
+  grade: number | null;
+  hints: boolean;
+  reason: string;
+}
+
+/** A message that a person grades before the judge's grade is shown. */
+export interface SampledMessage {
+  id: number;
+  event_title: string;
+  supplier_name: string;
+  round: number;
+  before: Pick<Message, "round" | "sender" | "text">[];
+  text: string;
+  your_grade: Grade | null;
+  judge: JudgeGrade | null;
+}
+
+export type Grade = 1 | 2 | 3 | 4 | 5;
+
+export interface Grading {
+  messages: SampledMessage[];
+  compared: number;
+  /** How many of those compared were within one point of each other. */
+  agreed: number;
+}
+
+/** One of an evaluation's negotiations in full. */
+export interface Conversation {
+  thread: Thread;
+  negotiation: Negotiation;
+  judged: (JudgeGrade & { message_id: number })[];
+  /** Messages whose grade waits for a person's own. */
+  awaiting_you: number[];
+}
+
+export interface EvaluationEvent {
+  test_event_id: string;
+  title: string;
+  negotiations: number;
+  negotiations_ended: number;
+  started_at: string | null;
+  ended_at: string | null;
+  cost_usd: Amount;
+  is_right: boolean | null;
+  /** The judge's grade of the recommendation. Never given for the held-out set. */
+  judge: JudgeGrade | null;
+}
+
+export interface ScoredNegotiation {
+  thread_id: number;
+  test_event_id: string;
+  supplier_name: string;
+  outcome: ThreadStatus;
+  score: {
+    was_possible: boolean;
+    room_captured: Share | null;
+    leaky_messages: number;
+    broken_offers: number;
+    refused_moves: number;
+    tricks_played: number;
+    tricks_worked: number;
+    rounds: number;
+    asks_after_met: number;
+    judge_average: Amount | null;
+  };
+  /** What the supplier kept hidden. Never given for the held-out set. */
+  revealed: {
+    style: string;
+    lowest_unit_price: Amount;
+    leaks: { round: number; leaks: string[] }[];
+    tricks: { round: number; aim: string; worked: boolean }[];
+  } | null;
+}
+
+export interface Evaluation extends EvaluationSummary {
+  events: EvaluationEvent[];
+  by_style: Record<string, Scores>;
+  negotiations: ScoredNegotiation[];
+}
+
 export const getMe = () => get<User>("/me");
 export const listEvents = () => get<EventSummary[]>("/events");
 export const getEvent = (eventId: string) =>
@@ -309,3 +446,19 @@ export const leaveOut = (threadId: number, reason: string) =>
 export const listSuppliers = () => get<Supplier[]>("/suppliers");
 export const getSupplier = (supplierId: string) =>
   get<SupplierProfile>(`/suppliers/${encodeURIComponent(supplierId)}`);
+export const listEvaluations = () => get<EvaluationSummary[]>("/evaluations");
+export const getEvaluation = (evaluationId: string) =>
+  get<Evaluation>(`/evaluations/${encodeURIComponent(evaluationId)}`);
+export const startEvaluation = (
+  choice: Pick<EvaluationSummary, "set" | "contestant"> & { spending_limit_usd: string },
+) => post("/evaluations", choice);
+export const stopEvaluation = (evaluationId: string) =>
+  post(`/evaluations/${encodeURIComponent(evaluationId)}/stop`);
+export const getConversation = (evaluationId: string, threadId: number) =>
+  get<Conversation>(
+    `/evaluations/${encodeURIComponent(evaluationId)}/negotiations/${String(threadId)}`,
+  );
+export const getGrading = (evaluationId: string) =>
+  get<Grading>(`/evaluations/${encodeURIComponent(evaluationId)}/grading`);
+export const gradeMessage = (evaluationId: string, messageId: number, grade: Grade) =>
+  post(`/evaluations/${encodeURIComponent(evaluationId)}/grading/${String(messageId)}`, { grade });
