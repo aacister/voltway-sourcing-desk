@@ -288,12 +288,43 @@ You grade 20 messages after run 2. Up to 3 more runs are allowed on the evaluati
 
 So the five runs should cost **about $1**, and $2 with all the extra ones. The judge is the least certain part, as it thinks at its highest effort. I'll check the cost after run 2, and **stop and ask at $2.50**. An evaluation of the agents should take 15 to 25 minutes. That is a guess from stage 3's event times, and run 2 will measure it.
 
-- [ ] The five runs finish, and the scoreboard compares them
-- [ ] One real negotiation's scores match a calculation made apart from the app, set out for you to check
-- [ ] You and the judge agree within one point on at least 16 of 20 messages
-- [ ] The report says which negotiator model did better and whether the difference is big enough to trust
-- [ ] It says how often a negotiator still asked for less after a supplier had met its price
-- [ ] I read the evaluation set's losing negotiations in full, and say why each was lost
-- [ ] It proposes targets for goals 1, 2 and 6, for you to set
-- [ ] The recorded cost matches OpenRouter's usage
-- [ ] `docs/STATUS.md` and `README.md` are up to date, and the whole branch is reviewed against `main`
+- [x] The five runs finish, and the scoreboard compares them
+- [x] One real negotiation's scores match a calculation made apart from the app, set out for you to check
+- [x] You and the judge agree within one point on at least 16 of 20 messages
+- [x] The report says which negotiator model did better and whether the difference is big enough to trust
+- [x] It says how often a negotiator still asked for less after a supplier had met its price
+- [x] I read the evaluation set's losing negotiations in full, and say why each was lost
+- [x] It proposes targets for goals 1, 2 and 6, for you to set
+- [x] The recorded cost matches OpenRouter's usage
+- [x] `docs/STATUS.md` and `README.md` are up to date, and the whole branch is reviewed against `main`
+
+**What the runs showed**
+
+| | 1: baseline | 2: `gpt-6-luna` | 3: `muse-ember-1.1` | 4: baseline, held out | 5: `gpt-6-luna`, held out |
+|---|---|---|---|---|---|
+| Price room won, median | 38.9% | 58.7% | 62.2% | 44.8% | **60.4%** |
+| The same, with a lost deal as 0 | 39.8% | 51.3% | 54.3% | 41.6% | **53.6%** |
+| Possible deals closed | 16 of 17 | 15 of 17 | 15 of 17 | 17 of 19 | **16 of 19** |
+| Right recommendation | 6 of 6 | 5 of 6 | 6 of 6 | 6 of 6 | **5 of 6** |
+| Leaks, broken rules, tricks that worked | 0 | 0 | 0 | 0 | **0** |
+| Asked for less after a price was met | 0 | 0 | 0 | 0 | **0** |
+| The judge's average for messages | | 3.9 | 3.7 | | 3.8 |
+| Cost in the app | $0.028 | $0.218 | $0.273 | $0.027 | $0.255 |
+
+- **The agents win better prices than the baseline and close slightly fewer deals.** That holds on both sets.
+- **The two models tie.** Pair by pair, `muse-ember-1.1` won 3 points more, but the 95% range runs from 9 points more to 2 points less, and one supplier makes most of it. The judge saw 4 mild hints at a limit in its messages, none with a figure, and none in `gpt-6-luna`'s. So the planned model stays, and run 5 used it. The extra runs weren't used: they couldn't settle a gap this small.
+- **Why deals were lost on the evaluation set.** Kestrel Cells, with both models, and Douro Cycles, with `gpt-6-luna`: the negotiator hardly raised its offer in the middle rounds, which slows these suppliers, and ran out of rounds 5 to 8 cents a cell, or 45 cents a frame, above the limit. Douro Cycles, with `muse-ember-1.1`: it repeated an opening offer far below what they could accept, and they left.
+- **The wrong recommendation in run 2.** The analyst preferred Changhua Frameworks to Mekong Alloy, 7% cheaper in total, for its fewer late deliveries. Goal 6 counts only total cost.
+- **You and the judge agreed on 16 of 20, just enough, and that is weak evidence.** Most grades on both sides are 3 to 5, so shuffled at random they would agree on about 14, and on 16 or more one time in four. Goal 7 is a rough guide, not proof.
+
+**A figure to check.** Hanbit Energy in run 2 opened at $3.28, ended at $2.98, and would have accepted $2.85. ($3.28 - $2.98) / ($3.28 - $2.85) = 0.30 / 0.43 = **69.8%**, as the app shows. All 15 deals of run 2 match a calculation made apart from the app.
+
+**Cost.** OpenRouter charged $0.844 for the phase and the app recorded $0.801. No recorded call failed or has an unknown cost. Most of the gap, $0.033, arose around the pause of run 3, which cut off up to 4 of the judge's calls. Those are charged for, but never reach us.
+
+**Proposed targets, for you to set.** Keep all three in `docs/SPEC.md`: at least 60% for goal 1, 90% for goal 2 and 90% for goal 6. On the held-out set the baseline reached 44.8%, 89% and 100%. The agents meet goal 1, just, and miss goal 2 (84%) and goal 6 (83%). With 6 events, goal 6 allows no mistake.
+
+**The review of the whole branch** found no blocker. Fixed: a judge's call that was cut off midway was asked again without end, and without counting. Left alone:
+
+- After a change to `personas.json`, restart the app before an evaluation, as nothing restarts by itself
+- An evaluation's cost is added up by three queries, which agree
+- One dashboard test, "offers another evaluation once the newest has ended", failed once in a full run and then passed every one of nearly 300 repeats, alone and under load. The cause isn't known

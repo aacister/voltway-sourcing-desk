@@ -15,7 +15,7 @@ from backend.supplier_service import SupplierMessage, deliver_message
 from backend.tables import messages, threads
 from backend.thread_records import UNANSWERED, Sender, offer_in
 
-RETRY_AFTER = timedelta(seconds=30)  # Real time. The Sim answers at once, with a time it is due
+RETRY_AFTER = timedelta(seconds=30)  # Real time. The Sim ignores a message it is still answering
 
 log = logging.getLogger(__name__)
 

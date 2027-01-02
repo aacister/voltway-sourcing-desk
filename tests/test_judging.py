@@ -261,16 +261,26 @@ def test_a_negotiations_average_waits_for_every_grade_of_a_persons(desk: Desk) -
     assert waiting <= averaged()
 
 
-def _times_out(_: dict[str, Any]) -> dict[str, Any]:
-    """Think for too long, which may still cost money."""
-    raise httpx2.ReadTimeout("Too slow")
+# Each comes after the model has been asked, so it may still cost money
+LOST = [
+    httpx2.ReadTimeout("Too slow"),
+    httpx2.ReadError("Cut off"),
+    httpx2.RemoteProtocolError("Cut off"),
+]
 
 
-@pytest.mark.parametrize("failure", ["unreadable", "timeout"])
-def test_an_answer_that_never_comes_through_is_given_up_on(desk: Desk, failure: str) -> None:
+@pytest.mark.parametrize("failure", [None, *LOST], ids=lambda failure: type(failure).__name__)
+def test_an_answer_that_never_comes_through_is_given_up_on(
+    desk: Desk, failure: httpx2.HTTPError | None
+) -> None:
     evaluation_id = _finished(desk, "held_out")
-    if failure == "timeout":
-        desk.open_router.answer = _times_out
+
+    def loses_it(_: dict[str, Any]) -> dict[str, Any]:
+        assert failure
+        raise failure
+
+    if failure:
+        desk.open_router.answer = loses_it
     else:
         desk.open_router.body = "{}"
     to_grade = read(desk, evaluation_id)["judge"]["left"]

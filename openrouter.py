@@ -14,6 +14,9 @@ OPENROUTER = "https://openrouter.ai/api/v1"
 # Google's host fills a Structured Output with "test" or "placeholder", 8 times out of 8 when tried
 HOSTS = {"ignore": ["google-vertex"]}
 
+# The model was asked, but its answer never came through. It may have cost money all the same
+ANSWER_LOST = (httpx2.ReadTimeout, httpx2.ReadError, httpx2.RemoteProtocolError)
+
 log = logging.getLogger(__name__)
 
 
@@ -112,8 +115,8 @@ def ask[T: BaseModel](
     try:
         with httpx2.Client(headers=headers, timeout=model.timeout_seconds) as client:
             reply = client.post(f"{OPENROUTER}/chat/completions", json=body).raise_for_status()
-    except httpx2.ReadTimeout:
-        log.warning("The model took too long")  # It may have cost money all the same
+    except ANSWER_LOST as error:
+        log.warning("The model's answer was lost: %r", error)
         return Answer(None, None)
     except httpx2.HTTPError as error:
         log.warning("The model wasn't reached: %r", error)
