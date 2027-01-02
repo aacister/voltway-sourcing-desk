@@ -7,6 +7,7 @@ from bedrock_agentcore import BedrockAgentCoreApp
 from pydantic import BaseModel, Field, TypeAdapter
 
 from agents.event_work import carry_on_event
+from agents.review_work import carry_on_review
 from agents.work import carry_on
 
 PORT = 8080
@@ -28,9 +29,15 @@ class ResumeThread(BaseModel):
     negotiation_id: str
 
 
-REQUEST = TypeAdapter[ResumeEvent | ResumeThread](
-    Annotated[ResumeEvent | ResumeThread, Field(discriminator="operation")]
-)
+class ResumeReview(BaseModel):
+    """Asks for the review of an award to go on."""
+
+    operation: Literal["resume_review"]
+    review_id: str
+
+
+Request = ResumeEvent | ResumeThread | ResumeReview
+REQUEST = TypeAdapter[Request](Annotated[Request, Field(discriminator="operation")])
 
 
 @app.entrypoint
@@ -42,13 +49,16 @@ def accept(payload: dict[str, Any]) -> dict[str, bool]:
     return {"accepted": True}
 
 
-def _work(request: ResumeEvent | ResumeThread, task_id: int) -> None:
+def _work(request: Request, task_id: int) -> None:
     """Take the turn, then report the work as finished."""
     try:
-        if isinstance(request, ResumeEvent):
-            carry_on_event(request.run_id)
-        else:
-            carry_on(request.negotiation_id)
+        match request:
+            case ResumeEvent():
+                carry_on_event(request.run_id)
+            case ResumeThread():
+                carry_on(request.negotiation_id)
+            case ResumeReview():
+                carry_on_review(request.review_id)
     finally:
         app.complete_async_task(task_id)
 

@@ -9,6 +9,7 @@ from agents import connection
 
 NEGOTIATIONS = "/api/agent/negotiations"
 RUNS = "/api/agent/runs"
+REVIEWS = "/api/agent/reviews"
 
 
 class BackendUnavailable(Exception):
@@ -50,6 +51,25 @@ class Attempt(BaseModel):
 
     turn: int
     attempt: int
+
+
+class ReviewWork(BaseModel):
+    """Whose turn it is in a review, and what that specialist may know."""
+
+    event_id: str
+    title: str
+    turn: int
+    run: int
+    specialist: str
+    is_agents_turn: bool
+    known: dict[str, Any]
+
+
+class ReviewTurn(BaseModel):
+    """A turn of a review, and the run it is taken in."""
+
+    turn: int
+    run: int
 
 
 def get_event_work(run_id: str) -> EventWork:
@@ -117,9 +137,50 @@ def submit_recommendation(run_id: str, tried: Attempt, made: dict[str, Any]) -> 
     return _submit(run_id, "recommendation", tried, {"recommendation": made})
 
 
+def get_review_work(review_id: str) -> ReviewWork:
+    """Return whose turn it is in the review of an award."""
+    reply = _send("GET", f"{REVIEWS}/{review_id}").raise_for_status()
+    return ReviewWork.model_validate_json(reply.text)
+
+
+def may_ask_model(review_id: str) -> bool:
+    """Return whether a specialist may ask its model. A review that may spend no more ends."""
+    return _send("POST", f"{REVIEWS}/{review_id}/ask").raise_for_status().json()["may_ask"]
+
+
+def submit_turn(review_id: str, turn: ReviewTurn, attempt: int, said: dict[str, Any]) -> str | None:
+    """Submit a specialist's turn. Return the refusal if it breaks a rule."""
+    chosen = {name: value for name, value in said["next_step"].items() if name != "kind"}
+    concludes = said["next_step"]["kind"] == "conclude"
+    work = {
+        "finding": said["finding"],
+        "citations": said["citations"],
+        "handover": None if concludes else chosen,
+        "conclusion": chosen if concludes else None,
+    }
+    body = turn.model_dump() | {"attempt": attempt, "work": work}
+    return _refusal_in(_send("POST", f"{REVIEWS}/{review_id}/turns", body))
+
+
+def stop_review(review_id: str, turn: ReviewTurn, reason: str) -> None:
+    """Stop a review at a turn. It is ignored if the review has moved on."""
+    body = turn.model_dump() | {"reason": reason}
+    _send("POST", f"{REVIEWS}/{review_id}/stop", body).raise_for_status()
+
+
+def record_review_call(review_id: str, role: str, call: dict[str, Any]) -> None:
+    """Record what a specialist's model call used. The same call again is ignored."""
+    body = {"role": role, **call}
+    _send("POST", f"{REVIEWS}/{review_id}/model-calls", body).raise_for_status()
+
+
 def _submit(run_id: str, operation: str, tried: Attempt, work: dict[str, Any]) -> str | None:
     """Submit a role's work, which the backend acts on once. Return the refusal, if any."""
-    reply = _send("POST", f"{RUNS}/{run_id}/{operation}", tried.model_dump() | work)
+    return _refusal_in(_send("POST", f"{RUNS}/{run_id}/{operation}", tried.model_dump() | work))
+
+
+def _refusal_in(reply: Response) -> str | None:
+    """Return the refusal that the backend answered with, if any."""
     if reply.status_code == codes.UNPROCESSABLE_CONTENT:
         return reply.json()["detail"]
     reply.raise_for_status()

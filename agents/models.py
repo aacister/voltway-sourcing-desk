@@ -23,6 +23,9 @@ class Role(StrEnum):
     SCOUT = "scout"
     NEGOTIATOR = "negotiator"
     ANALYST = "analyst"
+    COST = "cost"
+    SUPPLIER_RISK = "supplier_risk"
+    POLICY = "policy"
 
 
 class Choice(NamedTuple):
@@ -36,6 +39,9 @@ CHOICES = {
     Role.PLANNER: Choice("meta/muse-ember-1.1", None),
     Role.SCOUT: Choice("meta/muse-ember-1.1", None),
     Role.ANALYST: Choice("meta/muse-ember-1.1", None),
+    Role.COST: Choice("meta/muse-ember-1.1", None),
+    Role.SUPPLIER_RISK: Choice("meta/muse-ember-1.1", None),
+    Role.POLICY: Choice("meta/muse-ember-1.1", None),
     Role.NEGOTIATOR: Choice("openai/gpt-6-luna", "high"),
 }
 

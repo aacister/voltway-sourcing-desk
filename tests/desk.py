@@ -7,7 +7,7 @@ from fastapi.testclient import TestClient
 from langchain_core.runnables import RunnableConfig
 from sqlalchemy import Engine, select, update
 
-from agents import api, checkpoints, event_work, graph, work
+from agents import api, checkpoints, event_work, graph, review_work, work
 from agents.tests.open_router import OpenRouterStandIn
 from backend.evaluation_steps import advance
 from backend.heartbeat import beat
@@ -71,6 +71,8 @@ class Desk:
         """Take the turn that the backend asks for, as the agents' app does."""
         if asked["operation"] == "resume_event":
             event_work.carry_on_event(asked["run_id"])
+        elif asked["operation"] == "resume_review":
+            review_work.carry_on_review(asked["review_id"])
         else:
             work.carry_on(asked["negotiation_id"])
 
@@ -172,6 +174,7 @@ def restart() -> None:
     """Give the agents a new graph, which knows only what was saved."""
     work.get_graph.cache_clear()
     event_work.get_graph.cache_clear()
+    review_work.get_graph.cache_clear()
     checkpoints._open.cache_clear()
 
 

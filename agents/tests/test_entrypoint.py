@@ -14,6 +14,7 @@ from agents.tracing import traced
     [
         ({"operation": "resume_thread", "negotiation_id": "n-1"}, "carry_on"),
         ({"operation": "resume_event", "run_id": "n-1"}, "carry_on_event"),
+        ({"operation": "resume_review", "review_id": "n-1"}, "carry_on_review"),
     ],
 )
 def test_work_is_accepted_before_it_is_done(

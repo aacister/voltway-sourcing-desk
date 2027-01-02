@@ -13,9 +13,10 @@ from langgraph.types import interrupt
 
 from agents import api
 from agents.analyst import recommend
+from agents.event_step import EventStep, EventStepState, RoleWork
 from agents.models import Role
 from agents.planner import make_plan
-from agents.role_step import RoleWork, build_role_step
+from agents.role_step import build_role_step
 from agents.scout import choose_suppliers
 
 # By the event's status
@@ -39,7 +40,7 @@ def build_sourcing(checkpoints: BaseCheckpointSaver[str]) -> CompiledStateGraph[
     graph = StateGraph(EventState)
     graph.add_node(wait_for_turn)
     for step, how in ROLES.items():
-        graph.add_node(step, build_role_step(how))
+        graph.add_node(step, build_role_step(EventStep(how), EventStepState))
         graph.add_edge(step, "wait_for_turn")
     graph.add_conditional_edges(START, _step, list(ROLES))
     graph.add_conditional_edges("wait_for_turn", _step, list(ROLES))

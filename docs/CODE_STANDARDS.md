@@ -42,7 +42,7 @@ The module names below are the intended design for Voltway's Sourcing Desk. A pl
 ## The sourcing graph and its agents
 
 14. The agents' parts are kept apart.
-    - `graph.py` is the sourcing graph, from request to contract, and `role_step.py` the subgraph that each of its roles, and each specialist, runs in.
+    - `graph.py` is the sourcing graph, from request to contract, and `role_step.py` the subgraph that each of its roles, and each specialist, runs in. `event_step.py` is how the roles do their step of an event.
     - `negotiation.py` is the negotiation graph for one supplier.
     - `planner.py`, `scout.py`, `negotiator.py`, `analyst.py` and `drafter.py` are the roles, each with its instructions, its tools and the state it reads.
     - `award_review.py` is the award review swarm, and `specialists.py` its roles. It is the one place where agents choose which agent goes next. The sourcing and negotiation graphs are routed by code.

@@ -116,7 +116,7 @@ Starting all three from the same first answer means that they differ only in wha
 | `specialists.py` | The three roles: their goals, and the shape of their answers |
 | `review_work.py` | Carries on with a review from wherever it was left |
 
-- `role_step.py` already asks, records the cost, submits and tries again, and survives a restart in between. It is tied to the event's operations today, so I'll first make it take the operations it works through, then use it for the specialists too.
+- `role_step.py` already asks, records the cost, submits and tries again, and survives a restart in between. It is tied to the event's operations today, so I'll first move those to `event_step.py`, then use what is left for the specialists too.
 - `models.py` gains the three roles on `meta/muse-ember-1.1`, and `entrypoint.py` the operation `resume_review`.
 
 I tested the handovers in a small graph with no model. Each specialist was a graph of its own that hands over from inside, and one was asked twice. Killed at 15 different points and restarted, it took the right route every time, with no turn missing or repeated. At worst, one model call was made again.
@@ -157,14 +157,14 @@ The tables, what each specialist may know, the rules, and the operations for peo
 
 The three specialists and their graph, tested with a stand-in for the model.
 
-- [ ] With the stand-in choosing, two reviews take different routes, and one specialist is asked twice
-- [ ] No code in `agents/` chooses the next specialist. Only the specialist's answer does
-- [ ] A conclusion that comes too early is sent back, and the specialist hands over instead
-- [ ] A review that would go on for ever ends at 8 turns
-- [ ] Killed after any step of any turn and restarted, a review carries on with no turn missing or repeated, and no cost recorded twice
-- [ ] 3 failed tries stop it with the reason, and **Try again** carries on from that turn
-- [ ] The sourcing graph's tests pass unchanged after `role_step.py` is made general
-- [ ] On your Supabase with the stand-in, a review starts by itself on a close award, and survives everything being stopped
+- [x] With the stand-in choosing, two reviews take different routes, and one specialist is asked twice
+- [x] No code in `agents/` chooses the next specialist. Only the specialist's answer does
+- [x] A conclusion that comes too early is sent back, and the specialist hands over instead
+- [x] A review that would go on for ever ends at 8 turns
+- [x] Killed after any step of any turn and restarted, a review carries on with no turn missing or repeated, and no cost recorded twice
+- [x] 3 failed tries stop it with the reason, and **Try again** carries on from that turn
+- [x] The sourcing graph's tests pass unchanged after `role_step.py` is made general
+- [x] On your Supabase with the stand-in, a review starts by itself on a close award, and survives everything being stopped
 
 ### Phase 3: the page
 

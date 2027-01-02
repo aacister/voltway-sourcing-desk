@@ -5,12 +5,12 @@ Stages 1 to 4 are built: the backend and dashboard from `docs/PLAN.md`, one nego
 | Swarm phase | What it adds | Status |
 |---|---|---|
 | 1 | A review's records, what each specialist may know, and the rules | Done |
-| 2 | The three specialists and their handovers | Next |
-| 3 | The review on the event's page | |
+| 2 | The three specialists and their handovers | Done |
+| 3 | The review on the event's page | Next |
 | 4 | The comparison of three ways of advising | |
 | 5 | Real runs | |
 
-Until phase 2, a close award starts a review that no agent takes up, and the page doesn't show it. The award goes ahead as before. Meanwhile the backend asks the agents again every 10 seconds, and each time the agents log an error.
+A close award now gets its review, which calls real models, at an estimated 1 to 4 cents. Until phase 3 the page shows only its cost. The award goes ahead as before.
 
 ## Running it
 
