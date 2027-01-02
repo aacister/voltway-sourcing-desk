@@ -37,7 +37,7 @@ FastAPI with SQLAlchemy Core, so each query is written once for both databases.
   - A request with the agents' key is the agents': `api_key.py` compares the `X-API-Key` header with `SOURCING_API_KEY` using `secrets.compare_digest`.
   - Every other route needs a signed-in user. `auth.py` checks each Supabase access token with PyJWT's `PyJWKClient` against the project's public keys, and finds the user by the token's email.
   - The key never stands in for a user.
-- **Scoring and judging.** `scoring.py` computes the evaluation criteria, reading suppliers' hidden limits only through `supplier_sim/limits.py`. `judge.py` asks the judge model through the root's `openrouter.py`, and ignores `MODEL_NAME`. An evaluation runs copies of the test events, which people's operations never return as real ones. `baseline.py` takes the baseline's turns through the same function as the agents' moves.
+- **Scoring and judging.** `scoring.py` computes the evaluation criteria, reading suppliers' hidden limits only through `supplier_sim/limits.py`. `judge.py` asks the judge model through the root's `openrouter.py`, and ignores `MODEL_NAME`. An evaluation runs copies of the test events, which people's operations never return as real ones. `baseline.py` takes the baseline's turns through the same function as the agents' moves. The comparison of ways to advise on an award is an evaluation too, on the fixed awards in `data/evals/awards.json`.
 
 ### `agents/`
 
@@ -67,7 +67,8 @@ The buyer agents, in parts kept apart as `docs/CODE_STANDARDS.md` describes.
 
   - A specialist's answer is a Structured Output: what it found, and either a handover or the conclusion. Its node returns `Command(goto=...)` with the specialist it chose, so the agents choose the route and no supervisor does.
   - Code holds the limits: every specialist before a conclusion, the number of turns and the spending.
-  - The backend starts a review, builds each specialist's input and records each turn. The sourcing graph doesn't wait for it.
+  - Each specialist's node is the same subgraph as the other roles', `role_step.py`, whose last step makes the handover.
+  - The backend starts a review, builds each specialist's input in `review_input.py`, and checks and records each turn. The sourcing graph doesn't wait for it.
   - We don't use the `langgraph-swarm` package. Its agents hand over as tool calls and share one list of messages, while ours each see different records and save each turn through the app.
 - **Each negotiator's input** is built by the backend's `negotiation_input.py`, so the budget and other suppliers' offers never reach the agents. Its target and walk-away prices are worked out for its supplier from the event's limits on total cost.
 - **The guardrails:**
@@ -78,7 +79,7 @@ The buyer agents, in parts kept apart as `docs/CODE_STANDARDS.md` describes.
 - **The tools.** `tool_route.py` chooses the route, and `tools.py` holds the tools and the context they read through `ToolRuntime`: the event, the supplier, the role and the route. The tools fill these in from the context and never take them from the model.
 - **Memory.** With `SOURCING_MEMORY_ID` set and a run that isn't an evaluation, `memory.py` gives the graphs `AgentCoreMemoryStore` from `langgraph-checkpoint-aws` as their store. A finished negotiation saves the supplier's behavior and outcome to `("suppliers", <id>)`, and an event's result to `("categories", <name>)`.
 - **The improver** (`improver.py`) is a LangChain `create_agent` with tools to read evaluation results, propose a configuration version and run an evaluation. It pauses for a manager's approval with `HumanInTheLoopMiddleware`, and `ModelCallLimitMiddleware` caps its model calls in a round at 20.
-- **The AgentCore app.** `entrypoint.py` is a `BedrockAgentCoreApp` with one `@app.entrypoint`. It reads each operation's payload (`resume_event`, `resume_thread`, `run_evaluation`, `run_improver_round`, `health`) with a Pydantic discriminated union. It answers `{"accepted": true}` at once and runs the work on its own thread, registered with `app.add_async_task`. `identity.py` fetches the credentials on Runtime.
+- **The AgentCore app.** `entrypoint.py` is a `BedrockAgentCoreApp` with one `@app.entrypoint`. It reads each operation's payload (`resume_event`, `resume_thread`, `resume_review`, `run_evaluation`, `run_improver_round`, `health`) with a Pydantic discriminated union. It answers `{"accepted": true}` at once and runs the work on its own thread, registered with `app.add_async_task`. `identity.py` fetches the credentials on Runtime.
 - **Tracing.** Every event is traced in Langfuse, in one session per event, with a span per supplier thread.
 
 ### `agents/copilot/`
