@@ -60,6 +60,24 @@ class EvaluationStatus(StrEnum):
     STOPPED = "stopped"  # Somebody stopped it
 
 
+class Specialist(StrEnum):
+    """Who takes part in the review of an award."""
+
+    COST = "cost"
+    SUPPLIER_RISK = "supplier_risk"
+    POLICY = "policy"
+
+
+class ReviewStatus(StrEnum):
+    """Where the review of an award stands."""
+
+    RUNNING = "running"
+    CONCLUDED = "concluded"
+    NO_SHARED_VIEW = "no_shared_view"  # It ran out of turns or money
+    STOPPED = "stopped"  # Until somebody has it try again
+    NOT_FINISHED = "not_finished"  # The event was awarded or ended first
+
+
 class SupplierStatus(StrEnum):
     """Whether Voltway may deal with a supplier."""
 

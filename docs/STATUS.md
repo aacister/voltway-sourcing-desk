@@ -1,14 +1,16 @@
 # Status
 
-Stages 1 to 4 are built: the backend and dashboard from `docs/PLAN.md`, one negotiator from `docs/PLAN_NEGOTIATOR.md`, the whole pipeline from `docs/PLAN_PIPELINE.md`, and the evaluations from `docs/PLAN_EVALS.md`, which ends with the first real scores. The award review swarm in `docs/SWARM.md` comes next.
+Stages 1 to 4 are built: the backend and dashboard from `docs/PLAN.md`, one negotiator from `docs/PLAN_NEGOTIATOR.md`, the whole pipeline from `docs/PLAN_PIPELINE.md`, and the evaluations from `docs/PLAN_EVALS.md`, which ends with the first real scores. The award review swarm is being built from `docs/PLAN_SWARM.md`.
 
-| Stage 4 phase | What it adds | Status |
+| Swarm phase | What it adds | Status |
 |---|---|---|
-| 1 | Suppliers that respond to how we bargain | Done |
-| 2 | Evaluations, the baseline and the scores | Done |
-| 3 | Simulations and the Scoreboard | Done |
-| 4 | Suppliers' wording, the judge and your grades | Done |
-| 5 | Real runs | Done |
+| 1 | A review's records, what each specialist may know, and the rules | Done |
+| 2 | The three specialists and their handovers | Next |
+| 3 | The review on the event's page | |
+| 4 | The comparison of three ways of advising | |
+| 5 | Real runs | |
+
+Until phase 2, a close award starts a review that no agent takes up, and the page doesn't show it. The award goes ahead as before. Meanwhile the backend asks the agents again every 10 seconds, and each time the agents log an error.
 
 ## Running it
 

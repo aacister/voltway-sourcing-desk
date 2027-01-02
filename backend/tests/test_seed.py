@@ -33,6 +33,8 @@ COUNTS = {
     "cost_breakdowns": 0,
     "recommendations": 0,
     "awards": 0,
+    "reviews": 0,
+    "review_turns": 0,
     "model_calls": 0,
     "stops": 0,
     "test_events": 7,

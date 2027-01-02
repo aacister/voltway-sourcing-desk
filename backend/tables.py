@@ -314,12 +314,42 @@ stops = Table(
     Column("stopped_at", UtcTime, nullable=False),
 )
 
+# The specialists' review of an award, at most one for each event.
+reviews = Table(
+    "reviews",
+    metadata,
+    Column("id", String, primary_key=True),
+    Column("event_id", ForeignKey(events.c.id), nullable=False, unique=True),
+    Column("status", String, nullable=False),
+    Column("run", Integer, nullable=False),  # Goes up each time somebody has it try again
+    Column("asked_by", ForeignKey(users.c.id)),  # Empty when it started by itself
+    Column("stop_reason", Text),  # Or why it ended with no shared view
+    Column("asked_at", UtcTime),  # Real time. Empty when the agents haven't heard of this turn
+)
+
+# What a specialist said on its turn, and any refusal, after which it tries again.
+review_turns = Table(
+    "review_turns",
+    metadata,
+    Column("id", Integer, primary_key=True),
+    Column("review_id", ForeignKey(reviews.c.id), nullable=False),
+    Column("turn", Integer, nullable=False),
+    Column("run", Integer, nullable=False),
+    Column("attempt", Integer, nullable=False),
+    Column("specialist", String, nullable=False),
+    Column("work", JSON, nullable=False),
+    Column("refusal", Text),
+    Column("submitted_at", UtcTime, nullable=False),  # Real time
+    UniqueConstraint("review_id", "turn", "run", "attempt"),
+)
+
 model_calls = Table(
     "model_calls",
     metadata,
     Column("id", String, primary_key=True),
     Column("event_id", ForeignKey(events.c.id), nullable=False, index=True),
     Column("thread_id", ForeignKey(threads.c.id), index=True),  # Only for a negotiation
+    Column("review_id", ForeignKey(reviews.c.id), index=True),  # Only for an award's review
     Column("role", String, nullable=False),
     Column("model", String, nullable=False),
     Column("instructions_version", String, nullable=False),

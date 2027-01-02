@@ -1,6 +1,7 @@
 """The work that the agents submit on a whole event, each piece recorded and acted on once."""
 
-from fastapi import HTTPException, status
+from fastapi import HTTPException, Response, status
+from fastapi.responses import JSONResponse
 from pydantic import BaseModel
 from sqlalchemy import Connection, insert, select
 
@@ -63,3 +64,10 @@ def record_submission(
         )
     )
     return refusal
+
+
+def answer_to_try(refusal: str | None) -> Response:
+    """Return the answer to a submission. Raising a refusal would undo the record of it."""
+    if refusal:
+        return JSONResponse({"detail": refusal}, status.HTTP_422_UNPROCESSABLE_CONTENT)
+    return Response(status_code=status.HTTP_204_NO_CONTENT)

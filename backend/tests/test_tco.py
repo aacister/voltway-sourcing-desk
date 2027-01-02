@@ -5,7 +5,14 @@ from decimal import Decimal
 
 import pytest
 
-from backend.tco import CostBreakdown, Costs, cost_per_unit, highest_unit_price, total_cost
+from backend.tco import (
+    CostBreakdown,
+    Costs,
+    cost_per_unit,
+    highest_unit_price,
+    tipping_points,
+    total_cost,
+)
 from backend.thread_records import Offer
 
 KESTREL = Costs(
@@ -96,3 +103,30 @@ def test_a_limit_on_total_cost_allows_each_supplier_its_own_price(
 
 def test_the_cost_of_a_unit_agrees_with_the_whole_order_s() -> None:
     assert round(cost_per_unit(Decimal("2.62"), "FOB", 45, KESTREL), 4) == Decimal("3.3877")
+
+
+@pytest.mark.parametrize("rate", ["defect_rate_pct", "duty_rate_pct", "freight_usd_per_kg"])
+def test_the_order_changes_at_each_tipping_point(rate: str) -> None:
+    """Worked out again in full, just below and just above the rate."""
+    first, second = (_offer("2.62", "FOB"), KESTREL), (_offer("3.35", "CIF", days=30), MIZUHO)
+    other = total_cost(*second).total
+    assert total_cost(*first).total < other
+    tipping = getattr(tipping_points(first, second), rate)
+    step = Decimal("0.01")
+    below = replace(KESTREL, **{rate: tipping - step})
+    above = replace(KESTREL, **{rate: tipping + step})
+    assert total_cost(first[0], below).total < other < total_cost(first[0], above).total
+
+
+def test_freight_that_is_not_ours_to_pay_changes_nothing() -> None:
+    first, second = (_offer("2.95", "CIF"), MIZUHO), (_offer("2.62", "FOB"), KESTREL)
+    assert tipping_points(first, second).freight_usd_per_kg is None
+
+
+def test_tipping_points_match_an_example_worked_out_by_hand() -> None:
+    """Kestrel costs 3.387699 a unit and Mizuho 3.447233, so 0.059534 more: 2.2723% of 2.62."""
+    first, second = (_offer("2.62", "FOB"), KESTREL), (_offer("3.35", "CIF", days=30), MIZUHO)
+    points = tipping_points(first, second)
+    assert points.defect_rate_pct == Decimal("1.54")  # 0.40, and half of 2.2723
+    assert points.duty_rate_pct == Decimal("30.67")  # 28.40, and 2.2723
+    assert points.freight_usd_per_kg == Decimal("1.17")  # 0.38, and 0.059534 / 0.075 kg

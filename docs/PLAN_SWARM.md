@@ -41,7 +41,7 @@ A review is in one of five states:
 | Each offer's total cost, with every part and rate | Yes | | |
 | What would change the order of the first two offers | Yes | | |
 | Each supplier's ratings, defect rate, risk score, late deliveries and rejected units | | Yes | |
-| POL-1.3, POL-3 and POL-6, and whether the award is sole-source | | | Yes |
+| POL-1.3, POL-3 and POL-6, whether the award is sole-source, and which offers only the director may award | | | Yes |
 
 - **The defect rate is in two columns,** because the brief puts it among both the cost rates and the risk records.
 - **"What would change the order"** is worked out in code: the defect rate, duty rate or freight rate at which the second offer would cost less than the first. On stage 4's 0.6% call, that is a defect rate of 1.12% instead of 0.75%. Without it, a specialist could only guess at what would change its mind, and our systems refuse a figure that nobody was given.
@@ -50,7 +50,7 @@ A review is in one of five states:
 ### The rules in code
 
 - No conclusion until all three have had a turn, and no handover on turn 8. A turn 8 that fails 3 times ends the review with no shared view
-- **Spending:** no call starts once 4 cents are spent. One call costs at most about 0.7 cents at today's prices, so a review stays under 5
+- **Spending:** the agents ask the backend before every call, and no call starts once 4 cents are spent. An answer already paid for still counts. One call costs at most about 0.7 cents at today's prices, so a review stays under 5
 - Every figure is one that the specialist was given, or that was said earlier in the review. Every policy section exists
 - A preferred offer is a final offer of this event, or no award. Whether that agrees with the analyst is worked out in code
 - A turn that arrives after the award is refused, and the review stays closed
@@ -98,7 +98,7 @@ Starting all three from the same first answer means that they differ only in wha
 | `review_records.py` | A review as it is stored and shown |
 | `review_input.py` | What each specialist may know, in one function for each |
 | `review_rules.py` | Why a turn is refused |
-| `agent_review_api.py` | The agents' operations: read the work, submit a turn, stop, record a call |
+| `agent_review_api.py` | The agents' operations: read the work, ask whether they may call a model, submit a turn, stop, record a call |
 | `advice_awards.py` | The copies of the fixed awards |
 | `advice_scores.py` | The three ways and their scores, worked out from the copies |
 
@@ -142,16 +142,16 @@ I tested the handovers in a small graph with no model. Each specialist was a gra
 
 The tables, what each specialist may know, the rules, and the operations for people and agents. No agent yet: tests play the specialists.
 
-- [ ] A recommendation with the first two offers within 2%, or for an offer that isn't first, starts one review. A clear one starts none, and nor does one in an evaluation
-- [ ] The category's manager and the director can ask for a review of an event that waits for its award with a final offer. Anyone else, a second review and an event with no offer are refused
-- [ ] A test inspects everything each specialist is given. It finds no budget, price limit or negotiator's reason, and nothing that belongs only to another
-- [ ] The tipping points match a calculation made apart from the app: at each one, the first two offers cost the same
-- [ ] Refused with the reason: a conclusion before all three have spoken, a handover on turn 8, an invented figure, a policy section that doesn't exist, and an offer that isn't a final one
-- [ ] A review ends at 8 turns, and no call starts after 4 cents
-- [ ] An award made during a review goes through and closes it, and a turn that arrives later changes nothing. The same holds for ending the event
-- [ ] The same turn submitted twice is recorded once
-- [ ] Nothing from a review is in a negotiator's input
-- [ ] The tables are rebuilt in Supabase, and `npm run check` passes
+- [x] A recommendation with the first two offers within 2%, or for an offer that isn't first, starts one review. A clear one starts none, and nor does one in an evaluation
+- [x] The category's manager and the director can ask for a review of an event that waits for its award with a final offer. Anyone else, a second review and an event with no offer are refused
+- [x] A test inspects everything each specialist is given. It finds no budget, price limit or negotiator's reason, and nothing that belongs only to another
+- [x] The tipping points match a calculation made apart from the app: at each one, the first two offers cost the same
+- [x] Refused with the reason: a conclusion before all three have spoken, a handover on turn 8, an invented figure, a policy section that doesn't exist, and an offer that isn't a final one
+- [x] A review ends at 8 turns, and no call starts after 4 cents
+- [x] An award made during a review goes through and closes it, and a turn that arrives later changes nothing. The same holds for ending the event
+- [x] The same turn submitted twice is recorded once
+- [x] Nothing from a review is in a negotiator's input
+- [x] The tables are rebuilt in Supabase, and `npm run check` passes
 
 ### Phase 2: the swarm
 

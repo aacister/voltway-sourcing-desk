@@ -3,7 +3,6 @@
 from typing import Annotated, Any
 
 from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Response, status
-from fastapi.responses import JSONResponse
 from pydantic import BaseModel
 from sqlalchemy import Connection, select
 
@@ -22,9 +21,10 @@ from backend.recommendations import (
     recommendation_refusals,
     record_recommendation,
 )
+from backend.review_steps import start_if_due
 from backend.shortlists import Shortlist, invite, shortlist_refusals
 from backend.statuses import EventStatus
-from backend.submissions import Attempt, earlier_result, record_submission
+from backend.submissions import Attempt, answer_to_try, earlier_result, record_submission
 from backend.tables import events
 from openrouter import ModelCall
 
@@ -118,10 +118,10 @@ def get_event_work(event: RequestedRun, database: Database) -> Work:
 def submit_rfq(submitted: SubmittedPlan, event: RequestedRun, database: Database) -> Response:
     """Take the planner's RFQ or question, or refuse it with the rules it breaks."""
     if earlier := earlier_result(database, event.id, submitted):
-        return _answer(earlier.refusal)
+        return answer_to_try(earlier.refusal)
     broken = take_plan(database, event, submitted.plan)
     refusal = record_submission(database, event.id, submitted, Role.PLANNER, submitted.plan, broken)
-    return _answer(refusal)
+    return answer_to_try(refusal)
 
 
 @router.post("/shortlist", operation_id="submit_shortlist", status_code=status.HTTP_204_NO_CONTENT)
@@ -134,13 +134,13 @@ def submit_shortlist(
 ) -> Response:
     """Take the scout's shortlist and send the RFQ to it, or refuse it with the rules it breaks."""
     if earlier := earlier_result(database, event.id, submitted):
-        return _answer(earlier.refusal)
+        return answer_to_try(earlier.refusal)
     planned, shortlist = as_planned(event), submitted.shortlist
     broken = shortlist_refusals(database, planned, shortlist)
     refusal = record_submission(database, event.id, submitted, Role.SCOUT, shortlist, broken)
     if not refusal:
         after_commit.add_task(deliver_all, engine, invite(database, planned, shortlist))
-    return _answer(refusal)
+    return answer_to_try(refusal)
 
 
 @router.post(
@@ -153,13 +153,15 @@ def submit_recommendation(
 ) -> Response:
     """Take the analyst's recommendation, or refuse it with the rules it breaks."""
     if earlier := earlier_result(database, event.id, submitted):
-        return _answer(earlier.refusal)
+        return answer_to_try(earlier.refusal)
     made = submitted.recommendation
-    broken = recommendation_refusals(analyst_input(database, as_planned(event)), made)
+    planned = as_planned(event)
+    broken = recommendation_refusals(analyst_input(database, planned), made)
     refusal = record_submission(database, event.id, submitted, Role.ANALYST, made, broken)
     if not refusal:
         record_recommendation(database, event.id, made)
-    return _answer(refusal)
+        start_if_due(database, event.id, planned.offers, made.supplier_id)
+    return answer_to_try(refusal)
 
 
 @router.post("/stop", operation_id="stop_event_work", status_code=status.HTTP_204_NO_CONTENT)
@@ -173,8 +175,7 @@ def stop_event_work(stop: Stop, event: RequestedRun, database: Database) -> None
 )
 def record_event_call(call: RoleCall, event_id: RequestedEventId, database: Database) -> None:
     """Record what a model call used, once."""
-    used = ModelCall.model_validate(call.model_dump(include=set(ModelCall.model_fields)))
-    record_call(database, used, call.role, event_id, None)
+    record_call(database, call, call.role, event_id)
 
 
 def _known(connection: Connection, event: Event) -> dict[str, Any]:
@@ -185,10 +186,3 @@ def _known(connection: Connection, event: Event) -> dict[str, Any]:
     if event.status == EventStatus.SHORTLISTING:
         return scout_input(connection, planned).model_dump(mode="json")
     return analyst_input(connection, planned).model_dump(mode="json")
-
-
-def _answer(refusal: str | None) -> Response:
-    """Return the answer to a submission. Raising a refusal would undo the record of it."""
-    if refusal:
-        return JSONResponse({"detail": refusal}, status.HTTP_422_UNPROCESSABLE_CONTENT)
-    return Response(status_code=status.HTTP_204_NO_CONTENT)
