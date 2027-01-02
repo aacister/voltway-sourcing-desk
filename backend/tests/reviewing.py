@@ -71,6 +71,12 @@ class Specialists:
         return self.client.post(path, json=body, headers={"X-API-Key": AGENT_KEY})
 
 
+def recommend_and_ask(analyst: Analyst) -> None:
+    """Recommend the first offer, and ask for a review of it."""
+    assert analyst.recommend(MIZUHO).status_code == 204
+    assert ask(analyst).status_code == 204
+
+
 def ask(analyst: Analyst, email: str = MAYA, operation: str = "") -> Response:
     """Ask for a review of evt-001's award, or for one that stopped to try again."""
     path = f"/api/events/evt-001/review{operation}"

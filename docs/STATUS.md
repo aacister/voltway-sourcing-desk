@@ -10,7 +10,7 @@ Stages 1 to 4 are built: the backend and dashboard from `docs/PLAN.md`, one nego
 | 4 | The comparison of three ways of advising | Done |
 | 5 | Real runs | Done |
 
-A close award now gets its review, which calls real models, at about half a cent. The event's page shows it turn by turn. The award goes ahead as before.
+**Review this award** has the specialists review a recommendation, which calls real models, at about half a cent. Nothing starts a review by itself. The event's page shows it turn by turn. The award goes ahead as before.
 
 ## Running it
 

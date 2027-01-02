@@ -322,7 +322,7 @@ reviews = Table(
     Column("event_id", ForeignKey(events.c.id), nullable=False, unique=True),
     Column("status", String, nullable=False),
     Column("run", Integer, nullable=False),  # Goes up each time somebody has it try again
-    Column("asked_by", ForeignKey(users.c.id)),  # Empty when it started by itself
+    Column("asked_by", ForeignKey(users.c.id)),  # Empty in an evaluation
     Column("stop_reason", Text),  # Or why it ended with no shared view
     Column("asked_at", UtcTime),  # Real time. Empty when the agents haven't heard of this turn
 )

@@ -4,7 +4,7 @@ Builds `docs/SWARM.md`: three specialists that review a close award by handing i
 
 ## Scope
 
-- A review of an award, started by our systems on a close call or by a person, while the event waits for its award
+- A review of an award, started by a person, while the event waits for its award
 - The cost, supplier risk and policy specialists, who choose between them who goes next
 - The rules on a review, enforced by the backend
 - The review on the event's page as it happens, and afterwards
@@ -18,7 +18,7 @@ The planner, the scout, the negotiators and the analyst don't change. Nor do the
 cost ⇄ supplier_risk ⇄ policy, each to either of the others, or to END
 ```
 
-1. **It starts** when the analyst's recommendation is recorded, if the first two offers are within 2% or the recommended offer isn't first. Otherwise the category's manager or the director can ask for it, if there is a final offer.
+1. **It starts** when the category's manager or the director asks for it, if there is a final offer. Until the decision under phase 5, it also started by itself when the first two offers were within 2% or the recommended one wasn't first.
 2. **A specialist takes a turn.** It is given its own records and the review so far. It answers with what it found, the policy sections it cites, and one of two things: a handover, to one of the other two with a question, or a conclusion.
 3. **The backend checks the turn,** records it and says what comes next. A refused turn goes back with the reason, up to 3 tries.
 4. **The specialist's node sends the graph on** to the specialist it chose, with `Command(goto=...)`.
@@ -95,7 +95,7 @@ Starting all three from the same first answer means that they differ only in wha
 | Module | What it is for |
 |---|---|
 | `reviews.py` | What people may do: ask for a review, and have it try again |
-| `review_steps.py` | Starting a review, by itself or when asked, trying again and closing it |
+| `review_steps.py` | Starting a review, trying again and closing it |
 | `review_records.py` | A review as it is stored and shown |
 | `review_input.py` | What each specialist may know, in one function for each |
 | `review_rules.py` | Why a turn is refused |
@@ -105,7 +105,7 @@ Starting all three from the same first answer means that they differ only in wha
 | `advice_scores.py` | The three ways and their scores, worked out from the copies |
 
 - `tco.py` gains `tipping_points`, pure functions like the rest of it.
-- `agent_event_api.py` starts a review when one is due, for real events only. Ordinary evaluations don't change, so their scores still compare with stage 4's.
+- Ordinary evaluations don't change, so their scores still compare with stage 4's.
 - `awards.py` and ending an event close a review that is running.
 - `turns.py` asks the agents for reviews as it does for events and negotiations.
 - **New tables:** `reviews`, `review_turns`, which keeps refused tries too, and `test_awards`. `model_calls` gains the review it belongs to, and `evaluation_events` the award and the number of the try.
@@ -131,7 +131,7 @@ I tested the handovers in a small graph with no model. Each specialist was a gra
 ## Choices to review
 
 1. **The decision rule** above, and its 10 points.
-2. **Close means within 2%** for starting a review, as the brief says. The analyst still calls a tie at 1%, as the policy does.
+2. **Close means within 2%,** as the brief says. The analyst still calls a tie at 1%, as the policy does.
 3. **Two of the 8 awards have a changed price.** Stage 4 had no award where a supplier with a high risk score came first.
 4. **The right supplier is still the lowest total cost,** as in goal 6. On a 0.1% gap, a specialist may have good reasons for the second offer and will be counted wrong. The report will quote some of those reasons.
 5. **The judge was only just trusted in stage 4.** So before the comparison I'll give it 4 sound recommendations and a spoiled version of each. If it doesn't grade all 4 spoiled ones lower, its grades are left out of the conclusion.
@@ -243,7 +243,7 @@ How often each supplier was advised, where the ways differed. On the other 5 awa
 | `risky-frames` | Changhua 6, Mekong 2 | Changhua 5, Mekong 3 | Changhua 6, Mekong 2 |
 | `risky-cells` | Hanbit 8 | Hanbit 8 | Hanbit 7, Redwater 1 |
 
-**The decision rule:** on the close awards, a review needed to beat asking 3 times by 10 points. It tied, at 100% on both measures. **So reviews don't earn their automatic start, and should run only when someone asks.** Nothing could have beaten 100%: the analyst alone was already right 31 times out of 32, so these awards left almost no room to improve. That says the analyst didn't need help on them, not that a review could never help.
+**The decision rule:** on the close awards, a review needed to beat asking 3 times by 10 points. It tied, at 100% on both measures. **So reviews don't earn their automatic start, and should run only when someone asks.** Nothing could have beaten 100%: the analyst alone was already right 31 times out of 32, so these awards left almost no room to improve. That says the analyst didn't need help on them, not that a review could never help. The engineer agreed, and the automatic start is gone.
 
 **Too close to call:** everything between the ways except cost and time. One try is 12.5 points on one award. The judge's lower grades for reviews of the risky awards, 4.2 against 4.7, rest on 6 tries.
 

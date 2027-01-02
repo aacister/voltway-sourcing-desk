@@ -268,7 +268,7 @@ it("ends an event with a reason, unless it isn't theirs to end", async () => {
 
 const RUNNING: api.Review = {
   status: "running",
-  asked_by: null,
+  asked_by: "Maya Lindqvist",
   at_work: "policy",
   stop_reason: null,
   turns: [
@@ -330,7 +330,7 @@ it("lets those who may award ask for a review, and nobody else", async () => {
 it("shows a review as it happens, and the award can still be made", async () => {
   open(HELEN, { ...WAITING, review: RUNNING });
   const panel = await reviewPanel();
-  expect(panel.textContent).toContain("Started by itself");
+  expect(panel.textContent).toContain("Asked for by Maya Lindqvist");
   expect(panel.textContent).toContain("Route: Cost \u2192 Supplier risk");
   expect(panel.textContent).toContain("Mizuho leads by little.");
   expect(panel.textContent).toContain("Asked supplier risk: Is Mizuho late often?");

@@ -77,7 +77,7 @@ function Progress({ review }: { review: Review }) {
         )}
       </p>
       <p className="byline">
-        <span>{asked_by === null ? "Started by itself" : `Asked for by ${asked_by}`}</span>
+        {asked_by && <span>Asked for by {asked_by}</span>}
         {turns.length > 0 && (
           <span>Route: {turns.map((turn) => formatName(turn.specialist)).join(" → ")}</span>
         )}

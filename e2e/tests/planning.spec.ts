@@ -51,9 +51,9 @@ test("a typed request becomes an award that was reviewed, with people deciding o
   await expect(page.getByRole("table", { name: "Total cost" })).toBeVisible();
 
   const review = page.getByRole("region", { name: "Award review" });
-  // The two best offers are within 2%, so nobody has to ask
+  await review.getByRole("button", { name: "Review this award" }).click();
   await expect(review).toContainText("This agrees with the analyst", { timeout: AGENTS_ANSWER_MS });
-  await expect(review).toContainText("Started by itself");
+  await expect(review).toContainText("Asked for by Maya Lindqvist");
   await expect(review).toContainText("Route: Cost \u2192 Supplier risk \u2192 Policy");
 
   await page.getByRole("button", { name: "Sign out" }).click();

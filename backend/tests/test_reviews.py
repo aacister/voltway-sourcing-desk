@@ -1,28 +1,30 @@
 """Tests of the review of an award, through the API."""
 
 import json
-from decimal import Decimal
 from typing import Any
 
 import pytest
-from sqlalchemy import insert, select, update
+from sqlalchemy import select
 
-from backend.clock import now
 from backend.figures import figures_not_in
 from backend.heartbeat import beat
 from backend.tables import (
-    cost_breakdowns,
-    evaluation_events,
-    evaluations,
     model_calls,
     review_turns,
-    reviews,
 )
 from backend.tests.analyzing import HANBIT, KESTREL, MIZUHO, WORKED_EXAMPLES, Analyst
 from backend.tests.approvals import PRICES
 from backend.tests.apps import AppStandIn
-from backend.tests.negotiating import Negotiator, thread_with
-from backend.tests.reviewing import CLOSE_CALL, Specialists, ask, concludes, hands_to, says
+from backend.tests.negotiating import Negotiator
+from backend.tests.reviewing import (
+    CLOSE_CALL,
+    Specialists,
+    ask,
+    concludes,
+    hands_to,
+    recommend_and_ask,
+    says,
+)
 from backend.tests.sign_in import HELEN, MAYA, TOMAS, signed_in
 
 CALL = {
@@ -38,15 +40,15 @@ CALL = {
 
 @pytest.fixture
 def close(analyst: Analyst) -> Analyst:
-    """Return evt-001 waiting for its award on a close call."""
+    """Return evt-001 waiting for its award on a close call, which is under review."""
     analyst.finish(CLOSE_CALL)
-    assert analyst.recommend(MIZUHO).status_code == 204
+    recommend_and_ask(analyst)
     return analyst
 
 
 @pytest.fixture
 def specialists(close: Analyst) -> Specialists:
-    """Return the specialists on a review that started by itself."""
+    """Return the specialists on the review of a close call."""
     return Specialists(close)
 
 
@@ -56,67 +58,20 @@ def _hear_everyone(specialists: Specialists) -> None:
         assert specialists.take(work).status_code == 204
 
 
-def test_a_close_call_starts_one_review(close: Analyst) -> None:
-    review = close.event()["review"]
-    assert (review["status"], review["at_work"], review["asked_by"]) == ("running", "cost", None)
-    assert review["turns"] == []
-    assert ask(close).status_code == 409
-
-
-@pytest.mark.parametrize(("second", "starts"), [("102.00", True), ("102.01", False)])
-def test_close_is_within_2_percent_of_the_lower_total(
-    analyst: Analyst, second: str, starts: bool
-) -> None:
-    analyst.finish(WORKED_EXAMPLES)
-    with analyst.engine.begin() as connection:
-        for supplier_id, total in ((MIZUHO, "100.00"), (KESTREL, second)):
-            thread_id = thread_with(analyst.client, supplier_id)
-            costs = update(cost_breakdowns).where(cost_breakdowns.c.thread_id == thread_id)
-            connection.execute(costs.values(total=Decimal(total)))
-    analyst.recommend(MIZUHO)
-    assert (analyst.event()["review"] is not None) == starts
-
-
-@pytest.mark.parametrize(("supplier_id", "starts"), [(MIZUHO, False), (KESTREL, True)])
-def test_a_recommendation_that_is_not_the_first_offer_starts_one(
-    analyst: Analyst, supplier_id: str, starts: bool
-) -> None:
-    analyst.finish(WORKED_EXAMPLES)
-    analyst.recommend(supplier_id)
-    assert (analyst.event()["review"] is not None) == starts
-
-
-def test_an_evaluation_starts_none(analyst: Analyst) -> None:
+@pytest.mark.parametrize("supplier_id", [MIZUHO, KESTREL])
+def test_a_close_call_waits_for_somebody_to_ask(analyst: Analyst, supplier_id: str) -> None:
     analyst.finish(CLOSE_CALL)
-    with analyst.engine.begin() as connection:
-        connection.execute(
-            insert(evaluations).values(
-                id="eval-1",
-                set="evaluation",
-                contestant="agents",
-                suppliers_version="v1",
-                spending_limit_usd=1,
-                status="finished",
-                started_by="maya-lindqvist",
-                started_at=now(),
-            )
-        )
-        copy = {
-            "event_id": "evt-001",
-            "evaluation_id": "eval-1",
-            "test_event_id": "evt-001",
-            "is_judged": True,
-        }
-        connection.execute(insert(evaluation_events).values(copy))
-    assert analyst.recommend(MIZUHO).status_code == 204
-    with analyst.engine.connect() as connection:
-        assert connection.execute(select(reviews)).all() == []
+    assert analyst.recommend(supplier_id).status_code == 204
+    assert analyst.event()["review"] is None
+
+
+def test_a_review_starts_with_the_cost_specialist(close: Analyst) -> None:
+    review = close.event()["review"]
+    assert (review["status"], review["at_work"], review["turns"]) == ("running", "cost", [])
 
 
 @pytest.mark.parametrize(("email", "name"), [(MAYA, "Maya Lindqvist"), (HELEN, "Helen Okafor")])
-def test_a_person_asks_for_a_review_of_a_clear_call(
-    analyst: Analyst, email: str, name: str
-) -> None:
+def test_a_person_asks_for_a_review_of_any_award(analyst: Analyst, email: str, name: str) -> None:
     analyst.finish(WORKED_EXAMPLES)
     assert ask(analyst, email).status_code == 409  # The analyst hasn't finished
     analyst.recommend(MIZUHO)

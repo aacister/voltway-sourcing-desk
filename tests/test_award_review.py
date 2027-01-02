@@ -14,7 +14,7 @@ from backend.review_steps import start
 from backend.tables import model_calls, review_turns, reviews
 from backend.tests.analyzing import KESTREL, MIZUHO, WORKED_EXAMPLES, Analyst
 from backend.tests.approvals import event
-from backend.tests.reviewing import CLOSE_CALL, ask
+from backend.tests.reviewing import CLOSE_CALL, ask, recommend_and_ask
 from tests.desk import Desk, Killed, restart
 
 
@@ -54,7 +54,7 @@ def _route(review: dict[str, Any]) -> list[str]:
 )
 def test_the_specialists_choose_the_route(desk: Desk, analyst: Analyst, route: list[str]) -> None:
     desk.open_router.answer = _plays(*map(hands_over, route[1:]), concludes(KESTREL))
-    analyst.recommend(MIZUHO)
+    recommend_and_ask(analyst)
     review = _review(desk)
     assert _route(review) == route
     assert review["status"] == "concluded"
@@ -84,7 +84,7 @@ def test_a_conclusion_that_comes_too_early_goes_back(desk: Desk, analyst: Analys
         return hear_everyone(document) if document["refused"] else concludes(MIZUHO)
 
     desk.open_router.answer = hasty
-    analyst.recommend(MIZUHO)
+    recommend_and_ask(analyst)
     review = _review(desk)
     assert (_route(review), review["status"]) == (["cost", "supplier_risk", "policy"], "concluded")
     assert len(desk.open_router.requests) == 5
@@ -97,7 +97,7 @@ def test_a_review_that_would_never_end_stops_at_8_turns(desk: Desk, analyst: Ana
     desk.open_router.answer = lambda document: hands_over(
         "policy" if len(document["review"]["said"]) % 2 == 0 else "cost"
     )
-    analyst.recommend(MIZUHO)
+    recommend_and_ask(analyst)
     review = _review(desk)
     assert (len(review["turns"]), review["status"]) == (7, "no_shared_view")
     assert "must conclude" in review["stop_reason"]
@@ -111,7 +111,7 @@ def test_a_review_stops_asking_once_it_has_spent_enough(
 ) -> None:
     monkeypatch.setattr("agents.tests.open_router.COST", 0.021)
     desk.open_router.answer = hear_everyone
-    analyst.recommend(MIZUHO)
+    recommend_and_ask(analyst)
     review = _review(desk)
     assert (_route(review), review["status"]) == (["cost", "supplier_risk"], "no_shared_view")
     assert review["stop_reason"] == "The review reached its spending limit."
@@ -134,7 +134,7 @@ def test_three_failed_tries_stop_it_until_somebody_tries_again(
 
     monkeypatch.setattr("openai._base_client.BaseClient._calculate_retry_timeout", lambda *_: 0)
     desk.open_router.answer = answer
-    analyst.recommend(MIZUHO)
+    recommend_and_ask(analyst)
     review = _review(desk)
     assert (_route(review), review["status"]) == (["cost"], "stopped")
     assert why in review["stop_reason"]
@@ -156,7 +156,7 @@ def test_an_award_while_a_specialist_thinks_closes_the_review(desk: Desk, analys
         return hear_everyone(document)
 
     desk.open_router.answer = awarded_meanwhile
-    analyst.recommend(MIZUHO)
+    recommend_and_ask(analyst)
     review = _review(desk)
     assert (review["status"], review["turns"]) == ("not_finished", [])
     assert event(desk.client)["status"] == "done"
@@ -177,7 +177,7 @@ def test_another_copy_of_the_agents_decides_who_goes_next(desk: Desk, analyst: A
         return hear_everyone(document)
 
     desk.open_router.answer = beaten_to_it
-    analyst.recommend(MIZUHO)
+    recommend_and_ask(analyst)
     _review(desk)
     review = _review(desk)
     assert (_route(review), review["status"]) == (["cost", "policy", "supplier_risk"], "concluded")
@@ -201,7 +201,7 @@ def test_a_problem_in_our_code_stops_the_review_until_somebody_tries_again(
 
     with monkeypatch.context() as patch:
         patch.setattr(api, "record_review_call", breaks)
-        analyst.recommend(MIZUHO)
+        recommend_and_ask(analyst)
         review = _review(desk)
     assert (_route(review), review["status"]) == (["cost"], "stopped")
     assert review["stop_reason"] == review_work.WORK_FAILED
@@ -218,7 +218,7 @@ def test_dying_between_a_turn_and_the_next_loses_nothing(
     desk.open_router.answer = hear_everyone
     with monkeypatch.context() as patch:
         patch.setattr(award_review, "hand_over", dies)
-        analyst.recommend(MIZUHO)
+        recommend_and_ask(analyst)
         with pytest.raises(Killed):
             desk.pass_time()
     restart()

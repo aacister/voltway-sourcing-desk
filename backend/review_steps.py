@@ -1,27 +1,11 @@
 """Moves the review of an award on: starts it, stops it and ends it."""
 
-from decimal import Decimal
 from uuid import uuid4
 
 from sqlalchemy import Connection, exists, insert, select, update
 
-from backend.comparison_records import ComparedOffer
-from backend.real_events import IS_REAL
 from backend.statuses import EventStatus, ReviewStatus
 from backend.tables import events, reviews
-
-CLOSE = Decimal("0.02")  # Of the lowest total
-
-
-def start_if_due(
-    connection: Connection, event_id: str, offers: list[ComparedOffer], recommended: str | None
-) -> None:
-    """Start a review of a real event's award if it is a close call, or not for the first offer."""
-    is_close = len(offers) > 1 and offers[1].more_than_first <= CLOSE * offers[0].total
-    is_real = select(events.c.id).where(events.c.id == event_id, IS_REAL)
-    is_due = bool(offers) and (is_close or recommended != offers[0].supplier_id)
-    if is_due and connection.execute(is_real).first():
-        start(connection, event_id, None)
 
 
 def start(connection: Connection, event_id: str, asked_by: str | None) -> bool:

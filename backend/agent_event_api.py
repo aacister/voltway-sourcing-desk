@@ -21,7 +21,6 @@ from backend.recommendations import (
     recommendation_refusals,
     record_recommendation,
 )
-from backend.review_steps import start_if_due
 from backend.shortlists import Shortlist, invite, shortlist_refusals
 from backend.statuses import EventStatus
 from backend.submissions import Attempt, answer_to_try, earlier_result, record_submission
@@ -155,12 +154,10 @@ def submit_recommendation(
     if earlier := earlier_result(database, event.id, submitted):
         return answer_to_try(earlier.refusal)
     made = submitted.recommendation
-    planned = as_planned(event)
-    broken = recommendation_refusals(analyst_input(database, planned), made)
+    broken = recommendation_refusals(analyst_input(database, as_planned(event)), made)
     refusal = record_submission(database, event.id, submitted, Role.ANALYST, made, broken)
     if not refusal:
         record_recommendation(database, event.id, made)
-        start_if_due(database, event.id, planned.offers, made.supplier_id)
     return answer_to_try(refusal)
 
 

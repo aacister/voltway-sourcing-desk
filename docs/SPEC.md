@@ -23,7 +23,7 @@ We want a team of AI agents to run our sourcing events the way a category manage
 - **The scout** shortlists 3 to 5 suppliers from our supplier records, their risk data and what we remember of them.
 - **The negotiators**, one per supplier and working at the same time, each negotiate with their supplier by message over several rounds.
 - **The analyst** compares the final offers on total cost of ownership and ranks them, with its reasons.
-- **The award review** is a small swarm of specialists in cost, supplier risk and policy. When an award is a close call, they hand the question to each other until they have a shared view.
+- **The award review** is a small swarm of specialists in cost, supplier risk and policy. When a person asks for a second view of an award, they hand the question to each other until they have a shared view.
 - **The contract drafter** assembles a contract from our clause library and marks up the supplier's terms against our negotiation playbook.
 
 A category manager approves the RFQ before any supplier sees it, and approves the award before any contract is drafted. The agents never commit Voltway to anything.
@@ -64,7 +64,7 @@ When our AgentCore Gateway is set up, every tool the agents call goes through it
   - quality risk
 
   The figures are worked out by our systems, not by a model. The analyst ranks the offers and explains the ranking.
-- **Reviewing.** When the first two offers are close, the analyst prefers one that isn't first, or a person asks, the award review gives a second view. Its specialists decide among themselves who looks next. It is advice only, and never holds up an award.
+- **Reviewing.** When a person asks, the award review gives a second view. Its specialists decide among themselves who looks next. It is advice only, and never holds up an award.
 - **Awarding.** The event waits for the award. The procurement director approves an award over $50,000, and the category manager approves anything else. An award to a single supplier needs a recorded justification. Only a person can award a contract, and only a person can end an event.
 - **Contracting.** Once an award is approved, the contract drafter assembles the contract from the clause library and marks up the supplier's terms against the playbook, citing each clause and playbook section.
 - **Recording.** Every step on an event is recorded on it: each message, each offer, each lookup with where it came from, each check and its result, each approval and who gave it.

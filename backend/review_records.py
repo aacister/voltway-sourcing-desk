@@ -72,7 +72,7 @@ class Review(BaseModel):
     """The review of an award in full."""
 
     status: ReviewStatus
-    asked_by: str | None  # Nobody when it started by itself
+    asked_by: str | None  # Nobody in an evaluation
     at_work: Specialist | None  # Only while it runs
     stop_reason: str | None
     turns: list[Turn]

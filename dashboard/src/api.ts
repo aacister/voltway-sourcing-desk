@@ -173,7 +173,7 @@ export interface ReviewTurn {
 /** The specialists' review of an award. */
 export interface Review {
   status: ReviewStatus;
-  /** Nobody when it started by itself. */
+  /** Nobody in an evaluation. */
   asked_by: string | null;
   at_work: Specialist | null;
   stop_reason: string | null;
