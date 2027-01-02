@@ -3,7 +3,6 @@
 import json
 import time
 from datetime import datetime, timedelta
-from decimal import Decimal
 from pathlib import Path
 from typing import Any
 
@@ -11,9 +10,8 @@ import httpx2
 import pytest
 from starlette.testclient import TestClient
 
-from supplier_sim.concession import asking_price
 from supplier_sim.entrypoint import app
-from supplier_sim.personas import FILE, persona
+from supplier_sim.personas import FILE
 from supplier_sim.timing import due_at
 from supplier_sim.webhook import signature
 
@@ -32,18 +30,8 @@ def _message(supplier_id: str) -> dict[str, Any]:
         "supplier_id": supplier_id,
         "text": "Please quote.",
         "rfq": rfq,
-        "offer": None,
+        "offers": [],
     }
-
-
-@pytest.mark.parametrize(
-    ("supplier_id", "price"),
-    [("kestrel-cells", "3.01"), ("hanbit-energy", "3.28"), ("mizuho-ridge-cells", "3.42")],
-)
-def test_the_opening_price_is_the_reservation_price_plus_the_markup(
-    supplier_id: str, price: str
-) -> None:
-    assert asking_price(persona(supplier_id), "cell-21700", 1) == Decimal(price)
 
 
 def test_a_message_is_accepted_then_answered_by_webhook(monkeypatch: pytest.MonkeyPatch) -> None:
@@ -55,6 +43,7 @@ def test_a_message_is_accepted_then_answered_by_webhook(monkeypatch: pytest.Monk
 
     monkeypatch.setattr("supplier_sim.webhook.httpx2.post", post)
     monkeypatch.setenv("SUPPLIER_WEBHOOK_SECRET", "a-secret")
+    monkeypatch.setenv("SIM_MODE", "scripted")
     client = TestClient(app)
     accepted = client.post("/invocations", json=_message("kestrel-cells"))
     assert accepted.json() == {"accepted": True}

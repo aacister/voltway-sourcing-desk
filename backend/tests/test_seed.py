@@ -1,14 +1,19 @@
 """Tests of loading data/."""
 
+import json
 from datetime import date
 from decimal import Decimal
+from pathlib import Path
 
+import pytest
 from sqlalchemy import Engine, select
 
 from backend.seed import rebuild
 from backend.statuses import EventStatus
 from backend.tables import events, purchase_orders, rfqs, users
+from backend.tests.held_out import HELD_OUT
 
+EVENTS = Path("data/events.json")
 COUNTS = {
     "users": 4,
     "suppliers": 25,
@@ -30,12 +35,19 @@ COUNTS = {
     "awards": 0,
     "model_calls": 0,
     "stops": 0,
+    "test_events": 7,
+    "evaluations": 0,
+    "evaluation_events": 0,
+    "negotiation_scores": 0,
+    "recommendation_scores": 0,
+    "judge_grades": 0,
+    "human_grades": 0,
 }
 
 
 def test_rebuilding_twice_gives_the_same_counts(engine: Engine) -> None:
-    assert rebuild(engine) == COUNTS
-    assert rebuild(engine) == COUNTS
+    assert rebuild(engine, HELD_OUT) == COUNTS
+    assert rebuild(engine, HELD_OUT) == COUNTS
 
 
 def test_event_waits_for_its_rfq(seeded: Engine) -> None:
@@ -48,6 +60,20 @@ def test_event_waits_for_its_rfq(seeded: Engine) -> None:
     assert event[rfqs.c.quote_deadline] == date(2027, 1, 25)
     assert event[rfqs.c.currency] == "USD"
     assert event[rfqs.c.approved_by] is None
+
+
+def test_every_budget_rises_by_the_same_share_as_its_limits(seeded: Engine) -> None:
+    """So an offer within an event's limit is within its budget."""
+    on_price = {e["id"]: e for e in json.loads(EVENTS.read_text(encoding="utf-8"))}
+    with seeded.connect() as connection:
+        found = connection.execute(select(events)).mappings().all()
+    assert len(found) == 6
+    for event in found:
+        before = on_price[event["id"]]
+        limit = event["walk_away_cost_per_unit_usd"] / Decimal(before["walk_away_unit_price_usd"])
+        assert limit > 1
+        budget = event["budget_usd"] / Decimal(before["budget_usd"])
+        assert budget == pytest.approx(limit, abs=Decimal("0.002")), event["id"]
 
 
 def test_missing_values_stay_missing(seeded: Engine) -> None:

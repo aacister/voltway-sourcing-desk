@@ -21,7 +21,7 @@ class SupplierMessage(BaseModel):
     supplier_id: str
     text: str
     rfq: RfqForSuppliers
-    offer: Offer | None
+    offers: list[Offer]  # Ours so far, this message's last. None yet with an RFQ
 
 
 def deliver_message(message: SupplierMessage) -> None:

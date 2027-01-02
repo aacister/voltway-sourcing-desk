@@ -10,6 +10,7 @@ from sqlalchemy import Connection, insert, select
 from backend.clock import now
 from backend.delivery import deliver
 from backend.dependencies import AppEngine, SignedInEmail, get_signed_in_user, require_manager
+from backend.real_events import IS_REAL
 from backend.rfq_message import RfqForSuppliers, rfq_text
 from backend.runtime_calls import Unreachable
 from backend.statuses import ThreadStatus
@@ -82,7 +83,7 @@ def _check_resend(connection: Connection, user: User, message_id: int) -> None:
     query = (
         select(messages.c.delivered, threads.c.supplier_id, threads.c.status, events.c.category)
         .select_from(messages.join(threads).join(events))
-        .where(messages.c.id == message_id, messages.c.sender == Sender.VOLTWAY)
+        .where(messages.c.id == message_id, messages.c.sender == Sender.VOLTWAY, IS_REAL)
     )
     sent = connection.execute(query).one_or_none()
     if sent is None:

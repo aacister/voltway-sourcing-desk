@@ -9,6 +9,7 @@ from sqlalchemy import Engine, select, update
 
 from agents import api, checkpoints, event_work, graph, work
 from agents.tests.open_router import OpenRouterStandIn
+from backend.evaluation_steps import advance
 from backend.heartbeat import beat
 from backend.tables import model_calls, suppliers, threads
 from backend.tests.approvals import THREE_CELL_SUPPLIERS, event, send_rfq
@@ -128,6 +129,7 @@ class Desk:
         """Let a minute go by, which lets in the next reply on the event that is due."""
         self.real_time.pass_by(minutes=1)
         beat(self.engine)
+        advance(self.engine)
 
     def run(self) -> dict[str, Any]:
         """Let time pass until the negotiation ends or stops."""

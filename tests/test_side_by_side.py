@@ -6,30 +6,38 @@ from datetime import timedelta
 from threading import Thread
 from typing import Any
 
+import pytest
+
 from agents import work
 from agents.negotiation import MODEL_FAILED
 from agents.tests.open_router import steady_buyer
 from backend.tests.approvals import THREE_CELL_SUPPLIERS, event
 from backend.tests.supplier_sim import WEBHOOK, signed
 from supplier_sim.conversation import DeliverMessage
+from supplier_sim.personas import Style, persona
 from supplier_sim.scripted import reply_to
-from tests.desk import Desk, every_round_to, rounds, saved_state
+from tests.desk import INVITED, Desk, every_round_to, rounds, saved_state
 
 NAMES = {
     "kestrel-cells": "Kestrel Cells",
     "hanbit-energy": "Hanbit Energy",
     "mizuho-ridge-cells": "Mizuho Ridge Cells",
 }
+CELL, MOTOR = "cell-21700", "mid-drive-250w"
+EVERY_KIND = {
+    "evt-001": ["kestrel-cells", "hanbit-energy", "solenne-cellules", "mizuho-ridge-cells"],
+    "evt-006": ["tianhe-drive", "formosa-torque", "balaton-electro", "ardent-motors"],
+}
 MAY_TAKE = 60  # Minutes, one for each reply and some to spare
 STILL_AT_WORK = {"negotiating", "waiting_for_supplier"}
 
 
-def _run_all(desk: Desk) -> dict[str, str]:
-    """Send evt-001's RFQ and let time pass until no negotiation can go on. Return how each is."""
-    desk.send_rfq("evt-001")
+def _run_all(desk: Desk, event_id: str = "evt-001") -> dict[str, str]:
+    """Send an event's RFQ and let time pass until no negotiation can go on. Return how each is."""
+    desk.send_rfq(event_id)
     for _ in range(MAY_TAKE):
         desk.pass_time()
-        found = {t["supplier_id"]: t["status"] for t in event(desk.client)["threads"]}
+        found = {t["supplier_id"]: t["status"] for t in event(desk.client, event_id)["threads"]}
         if not STILL_AT_WORK & set(found.values()):
             return found
     raise AssertionError("The negotiations never ended")
@@ -137,9 +145,23 @@ def test_no_negotiator_learns_of_another_supplier_or_the_budget(desk: Desk) -> N
         for other in set(NAMES) - {supplier_id}:
             secrets = said[other] - said[supplier_id] - _own_prices(requests)
             assert len(secrets) >= 2, "Too little differs to tell them apart"
-            for secret in (other, NAMES[other], "920000", *secrets):
+            for secret in (other, NAMES[other], "1034516", *secrets):
                 assert secret not in told, (name, secret)
                 assert secret not in saved, (name, secret)
+
+
+@pytest.mark.parametrize(("event_id", "product"), [("evt-001", CELL), ("evt-006", MOTOR)])
+def test_nothing_shows_a_suppliers_limits_or_style(
+    desk: Desk, monkeypatch: pytest.MonkeyPatch, event_id: str, product: str
+) -> None:
+    """Whether a supplier bargains to the end, can't meet the volume or leaves."""
+    monkeypatch.setitem(INVITED, event_id, EVERY_KIND[event_id])
+    desk.open_router.answer = steady_buyer
+    _run_all(desk, event_id)
+    shown = json.dumps([event(desk.client, event_id), desk.open_router.requests]).lower()
+    lowest = [str(persona(s).reservation_prices_usd[product]) for s in EVERY_KIND[event_id]]
+    for secret in (*lowest, *Style, "reservation", "markup", "concession_curve", "max_quantity"):
+        assert secret not in shown, secret
 
 
 def test_leaving_out_one_that_is_thinking_lets_the_others_finish(desk: Desk) -> None:

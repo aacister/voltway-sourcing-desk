@@ -79,7 +79,7 @@ def test_the_planner_is_never_given_a_price(planner: Planner) -> None:
     assert len(known["spec_library"]) == 10
     assert {section["id"][:5] for section in known["policy"]} == {"POL-2", "POL-3", "POL-5"}
     everything = json.dumps(known)
-    for price in ("$", "_usd", "920000", "50,000"):
+    for price in ("$", "_usd", "1034516", "50,000"):
         assert price not in everything, price
 
 
@@ -175,7 +175,13 @@ def test_stopped_work_starts_afresh_when_the_manager_says_so(planner: Planner) -
 def test_a_role_s_model_call_is_recorded_once_on_the_event(
     planner: Planner, seeded: Engine
 ) -> None:
-    call = {"id": "gen-1", "model": "m", "input_tokens": 3, "output_tokens": 9}
+    call = {
+        "id": "gen-1",
+        "model": "m",
+        "instructions_version": "v1",
+        "input_tokens": 3,
+        "output_tokens": 9,
+    }
     for _ in range(2):
         body = call | {"cost_usd": "0.0000107", "role": "planner"}
         assert planner.tell("model-calls", body).status_code == 204

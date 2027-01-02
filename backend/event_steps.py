@@ -6,7 +6,8 @@ from fastapi import HTTPException, status
 from sqlalchemy import ColumnElement, Connection, insert, update
 
 from backend.event_clock import settle_clock
-from backend.statuses import UNFINISHED, EventStatus, ThreadStatus
+from backend.leaving_out import leave_out_where
+from backend.statuses import EventStatus
 from backend.tables import events, stops, threads
 
 # The steps at which the agents work on the whole event
@@ -58,14 +59,8 @@ def end_without_award(connection: Connection, event_id: str, user_id: str, reaso
     }
     is_open = events.c.status.not_in((EventStatus.DONE, EventStatus.ENDED))
     _change(connection, event_id, ended, is_open)
-    still_on = (threads.c.event_id == event_id, threads.c.status.in_(UNFINISHED))
-    left_out = {
-        "status": ThreadStatus.LEFT_OUT,
-        "left_out_reason": "The event was ended.",
-        "left_out_by": user_id,
-        "left_out_at": time,
-    }
-    connection.execute(update(threads).where(*still_on).values(left_out))
+    on_event = threads.c.event_id == event_id
+    leave_out_where(connection, on_event, "The event was ended.", user_id, time)
 
 
 def _change(

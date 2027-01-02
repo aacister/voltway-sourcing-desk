@@ -1,5 +1,7 @@
 """Tests of receiving suppliers' replies."""
 
+import json
+from decimal import Decimal
 from typing import Any
 
 from fastapi.testclient import TestClient
@@ -97,3 +99,23 @@ def test_a_reply_to_nothing_is_refused(client: TestClient, sim: AppStandIn) -> N
     thread_id = _first_thread(client)
     for body in (reply_to(999), reply_to(thread_id, round_number=2)):
         assert client.post(WEBHOOK, content=body, headers=signed(body)).status_code == 409
+
+
+def test_what_a_reply_cost_to_word_is_recorded_once_even_if_it_comes_too_late(
+    client: TestClient, sim: AppStandIn, seeded: Engine, real_time: RealTime
+) -> None:
+    thread_id = _first_thread(client)
+    used = {
+        "model": "a/model",
+        "instructions_version": "abc",
+        "input_tokens": 300,
+        "output_tokens": 40,
+        "cost_usd": "0.0002",
+    }
+    for call_id, expected in (("gen-1", 204), ("gen-1", 409), ("gen-2", 409)):
+        reply = json.loads(reply_to(thread_id)) | {"calls": [used | {"id": call_id}]}
+        body = json.dumps(reply).encode()
+        assert client.post(WEBHOOK, content=body, headers=signed(body)).status_code == expected
+    found = event(client)
+    assert found["costs"] == [{"role": "supplier", "cost_usd": "0.0004"}]
+    assert Decimal(found["negotiations"][0]["cost_usd"]) == 0  # Not our negotiator's

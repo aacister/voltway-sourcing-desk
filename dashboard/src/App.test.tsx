@@ -593,6 +593,22 @@ it("says how a negotiation ended", async () => {
   expect(screen.getByText(/recommends walking away/)).toBeTruthy();
 });
 
+it("shows a supplier that withdrew, with its last offer", async () => {
+  const event = negotiating("withdrawn");
+  const messages = [...OPENING, said(2, "voltway", "60.00"), said(2, "supplier")];
+  vi.mocked(api.getEvent).mockResolvedValue({
+    ...event,
+    threads: [thread(2, "Formosa", "withdrawn", messages)],
+  });
+  open("/events/evt-1");
+  const row = (await screen.findByRole("button", { name: "Formosa" })).closest("tr");
+  expect(row?.textContent).toContain("Supplier withdrew");
+  expect(row?.textContent).toContain("$128.00");
+  const panel = await formosa();
+  expect(within(panel).getByText("The supplier has ended the negotiation.")).toBeTruthy();
+  expect(within(panel).getByText("The supplier's latest offer")).toBeTruthy();
+});
+
 it("shows why a negotiation stopped, and tries again", async () => {
   const refused = { ...COUNTEROFFER, refusal: "Above the walk-away price (POL-4.2)." };
   vi.mocked(api.getEvent).mockResolvedValue(

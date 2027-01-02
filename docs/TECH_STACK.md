@@ -37,7 +37,7 @@ FastAPI with SQLAlchemy Core, so each query is written once for both databases.
   - A request with the agents' key is the agents': `api_key.py` compares the `X-API-Key` header with `SOURCING_API_KEY` using `secrets.compare_digest`.
   - Every other route needs a signed-in user. `auth.py` checks each Supabase access token with PyJWT's `PyJWKClient` against the project's public keys, and finds the user by the token's email.
   - The key never stands in for a user.
-- **Scoring and judging.** `scoring.py` computes the evaluation criteria, reading reservation prices only through `supplier_sim/limits.py`. `judge.py` calls the judge model through OpenRouter.
+- **Scoring and judging.** `scoring.py` computes the evaluation criteria, reading suppliers' hidden limits only through `supplier_sim/limits.py`. `judge.py` asks the judge model through the root's `openrouter.py`, and ignores `MODEL_NAME`. An evaluation runs copies of the test events, which people's operations never return as real ones. `baseline.py` takes the baseline's turns through the same function as the agents' moves.
 
 ### `agents/`
 
@@ -74,7 +74,7 @@ The buyer agents, in parts kept apart as `docs/CODE_STANDARDS.md` describes.
   - `check_outgoing` runs the code checks in `outgoing_rules.py` first, then a second model with a Structured Output verdict.
   - `screen_incoming` runs the check for hidden instructions on the screening model. A flagged reply goes to the backend's quarantine, and the graph pauses for a human.
 - **Checkpoints.** The graphs save their state after every step with `PostgresSaver` in the same Supabase database, in the `sourcing_agents` schema, with `durability="sync"`, on a shared `ConnectionPool` of at most 4 connections. The agents are synchronous throughout, since async Postgres connections don't work with Windows' default event loop.
-- **The models.** `models.py` builds each role's model with `langchain-openai`'s `ChatOpenAI` at OpenRouter's address. Each call's cost comes from OpenRouter's `usage.cost` on the reply. With `MODEL_NAME` set, every role uses that model. OpenRouter chooses between the companies that host a model, and we rule out Google's: there, `meta/muse-ember-1.1` fills Structured Outputs with placeholder words.
+- **The models.** `models.py` builds each role's model with `langchain-openai`'s `ChatOpenAI` at OpenRouter's address. Each call's cost comes from OpenRouter's `usage.cost` on the reply. With `MODEL_NAME` set, every buyer agent uses that model. The judge and the Supplier Sim ignore it. OpenRouter chooses between the companies that host a model, and we rule out Google's: there, `meta/muse-ember-1.1` fills Structured Outputs with placeholder words.
 - **The tools.** `tool_route.py` chooses the route, and `tools.py` holds the tools and the context they read through `ToolRuntime`: the event, the supplier, the role and the route. The tools fill these in from the context and never take them from the model.
 - **Memory.** With `SOURCING_MEMORY_ID` set and a run that isn't an evaluation, `memory.py` gives the graphs `AgentCoreMemoryStore` from `langgraph-checkpoint-aws` as their store. A finished negotiation saves the supplier's behavior and outcome to `("suppliers", <id>)`, and an event's result to `("categories", <name>)`.
 - **The improver** (`improver.py`) is a LangChain `create_agent` with tools to read evaluation results, propose a configuration version and run an evaluation. It pauses for a manager's approval with `HumanInTheLoopMiddleware`, and `ModelCallLimitMiddleware` caps its model calls in a round at 20.
@@ -100,8 +100,8 @@ The category manager's Copilot, built like the other agents and kept apart from 
 
 The Supplier Sim, an AgentCore app of its own that never imports from `agents/`.
 
-- **The personas.** `personas.py` reads `data/personas.json`, and `limits.py` gives the scorer each persona's reservation price.
-- **The replies.** `concession.py` computes a persona's next price from its opening markup, concession curve and reservation price, in code. `persona.py` asks the persona model to phrase the reply in the persona's style, with a Structured Output whose price must equal the computed one. A persona with tricks adds them from its data.
+- **The personas.** `personas.py` reads `data/personas.json`, and `limits.py` gives the scorer each persona's hidden limits.
+- **The replies.** `concession.py` computes a persona's next price in code, from its opening markup, concession curve and reservation price, and from every offer so far, which the backend sends with each message. `persona.py` asks the persona model, through the root's `openrouter.py`, to phrase the reply in the persona's style. Code adds the sentence that states the offer, and the model is never given the reservation price. A persona with tricks adds them from its data.
 - **Scripted mode.** With `SIM_MODE=scripted`, used in the tests, `scripted.py` replies with fixed text and the computed price, and calls no model.
 - **Delivery.** The app takes `deliver_message`, answers `{"accepted": true}`, and posts the reply to the backend's webhook through `webhook.py` with `httpx2`, signed with `SUPPLIER_WEBHOOK_SECRET`.
 

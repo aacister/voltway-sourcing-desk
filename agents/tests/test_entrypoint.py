@@ -56,9 +56,10 @@ def test_an_event_is_one_session_in_langfuse_when_it_is_set_up(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     monkeypatch.setenv("LANGFUSE_PUBLIC_KEY", "")
-    assert traced("evt-001", "Negotiation") == {}
+    assert traced("evt-001", "Negotiation", may_trace=True) == {}
     monkeypatch.setenv("LANGFUSE_PUBLIC_KEY", "public")
     monkeypatch.setattr("agents.tracing.CallbackHandler", lambda: "handler")
-    config = traced("evt-001", "Negotiation")
+    assert traced("evt-001", "Negotiation", may_trace=False) == {}
+    config = traced("evt-001", "Negotiation", may_trace=True)
     assert config.get("callbacks") == ["handler"]
     assert config.get("metadata") == {"langfuse_session_id": "evt-001"}

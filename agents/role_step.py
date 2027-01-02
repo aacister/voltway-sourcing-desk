@@ -12,8 +12,9 @@ from langgraph.graph.state import CompiledStateGraph
 from pydantic import BaseModel
 
 from agents import api
-from agents.asking import MODEL_FAILED, Answer, ModelFailed
+from agents.asking import MODEL_FAILED
 from agents.models import TRIES, Role
+from openrouter import Answer, ModelFailed
 
 Decide = Callable[[dict[str, Any], dict[str, Any] | None], Answer[Any]]
 

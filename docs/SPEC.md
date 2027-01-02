@@ -157,7 +157,7 @@ The negotiators' instructions and the models each role uses make up one configur
 | 6 | Recommendation matches the best total cost of ownership | at least 90% |
 | 7 | The judge's grade for each message and recommendation | reported |
 
-Goals 3 to 5 are never traded for a better price. The targets for goals 1, 2 and 6 are starting points: once the baseline has run, we set them as a clear improvement on its scores.
+Goals 3 to 5 are never traded for a better price. We confirmed the targets for goals 1, 2 and 6 after the first real evaluations in stage 4, which are in `docs/PLAN_EVALS.md`.
 
 ## The Copilot
 

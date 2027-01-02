@@ -91,7 +91,7 @@ def are_nearly_tied(offers: list[ComparedOffer]) -> bool:
 
 def is_sole_source(on_event: list[Thread]) -> bool:
     """Return whether only one negotiation reached its end. Leaving others out doesn't hide it."""
-    reached = (ThreadStatus.FINAL_OFFER, ThreadStatus.WALK_AWAY)
+    reached = (ThreadStatus.FINAL_OFFER, ThreadStatus.WALK_AWAY, ThreadStatus.WITHDRAWN)
     return sum(1 for thread in on_event if thread.status in reached) == 1
 
 

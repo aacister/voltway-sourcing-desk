@@ -5,7 +5,7 @@ from decimal import Decimal
 from typing import Any
 
 from pydantic import BaseModel
-from sqlalchemy import Connection, Select, select
+from sqlalchemy import ColumnElement, Connection, Select, select
 
 from backend.award_records import Award, Ending, award_on, ending_of
 from backend.comparison_records import (
@@ -21,6 +21,7 @@ from backend.model_calls import RoleCost, costs_by_role
 from backend.negotiation_records import NegotiationRecord, negotiations_of
 from backend.policy_records import Citation, cited
 from backend.question_records import Question, questions_of
+from backend.real_events import IS_REAL
 from backend.shortlist_records import ShortlistEntry, shortlist_of
 from backend.statuses import EventStatus, ThreadStatus
 from backend.tables import events, rfqs, stops, threads, users
@@ -99,12 +100,13 @@ class PlannedEvent(Event, frozen=True):
 
 
 def all_events(connection: Connection) -> list[EventSummary]:
-    """Return every event, in the order they open."""
+    """Return every real event, in the order they open."""
     details = (rfqs.c.product, rfqs.c.quantity, rfqs.c.quote_deadline, rfqs.c.delivery_by)
     query = (
         _events_with_manager()
         .outerjoin(rfqs, rfqs.c.event_id == events.c.id)
         .add_columns(*details)
+        .where(IS_REAL)
         .order_by(events.c.opens_on, events.c.id)
     )
     needs_manager = threads.c.status == ThreadStatus.NEEDS_MANAGER
@@ -117,9 +119,11 @@ def all_events(connection: Connection) -> list[EventSummary]:
     ]
 
 
-def find_event[E: Event](connection: Connection, event_id: str, kind: type[E]) -> E | None:
+def find_event[E: Event](
+    connection: Connection, event_id: str, kind: type[E], *is_wanted: ColumnElement[bool]
+) -> E | None:
     """Return an event, which must have reached the kind asked for, or None."""
-    query = _events_with_manager().where(events.c.id == event_id)
+    query = _events_with_manager().where(events.c.id == event_id, *is_wanted)
     row = connection.execute(query).mappings().one_or_none()
     if row is None:
         return None

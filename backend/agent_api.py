@@ -13,21 +13,30 @@ from backend.cost_rates import find_cost_rates
 from backend.delivery import deliver_all
 from backend.dependencies import AppEngine, Database
 from backend.event_lock import lock_event
-from backend.model_calls import ModelCall, Role, record_call
+from backend.model_calls import Role, record_call
 from backend.negotiated_event import NegotiatedEvent, read_negotiated_event
 from backend.negotiation_input import NegotiationInput, negotiation_input
+from backend.real_events import may_trace
 from backend.supplier_records import find_supplier
 from backend.tables import threads
 from backend.thread_records import Thread, read_thread
+from openrouter import ModelCall
 
 router = APIRouter(prefix="/agent/negotiations/{negotiation_id}", dependencies=[NEEDS_AGENT_KEY])
 
 
+class NegotiationWork(NegotiationInput):
+    """What the negotiator may know, and whether its work may be traced."""
+
+    may_trace: bool
+
+
 class NegotiationIds(NamedTuple):
-    """The thread that a negotiation is on, and its event."""
+    """The thread that a negotiation is on, its event, and whether its work may be traced."""
 
     thread_id: int
     event_id: str
+    may_trace: bool
 
 
 class Negotiation(NamedTuple):
@@ -46,7 +55,7 @@ class Stop(BaseModel):
 
 def get_requested_ids(negotiation_id: str, database: Database) -> NegotiationIds:
     """Return the ids of the negotiation in the request's path, held until the request is done."""
-    query = select(threads.c.id, threads.c.event_id)
+    query = select(threads.c.id, threads.c.event_id, may_trace(threads.c.event_id))
     found = database.execute(query.where(threads.c.negotiation_id == negotiation_id)).one_or_none()
     if found is None:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "There is no such negotiation.")
@@ -67,13 +76,16 @@ RequestedNegotiation = Annotated[Negotiation, Depends(get_requested_negotiation,
 
 
 @router.get("", operation_id="get_negotiation")
-def get_negotiation(negotiation: RequestedNegotiation, database: Database) -> NegotiationInput:
+def get_negotiation(
+    ids: RequestedIds, negotiation: RequestedNegotiation, database: Database
+) -> NegotiationWork:
     """Return what the negotiator may know."""
     event, thread = negotiation
     supplier = find_supplier(database, thread.supplier_id)
     assert supplier  # The thread's foreign key says so
     rates = find_cost_rates(database, supplier, event.rfq.product, event.clock.time.date())
-    return negotiation_input(event, thread, rates)
+    known = negotiation_input(event, thread, rates)
+    return NegotiationWork(may_trace=ids.may_trace, **known.model_dump())
 
 
 @router.post(
