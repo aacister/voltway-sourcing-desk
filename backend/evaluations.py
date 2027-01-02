@@ -1,14 +1,16 @@
 """Starting an evaluation of the agents or the baseline, following it, and reading its results."""
 
 from decimal import Decimal
-from typing import Annotated
+from typing import Annotated, Self
 from uuid import uuid4
 
 from fastapi import APIRouter, HTTPException, status
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, model_validator
 from sqlalchemy import insert, select
 from sqlalchemy.exc import IntegrityError
 
+from backend.advice_awards import copy_awards
+from backend.advice_scores import AdviceComparison, compare_ways
 from backend.clock import now
 from backend.dependencies import NEEDS_SIGN_IN, Database, SignedIn
 from backend.evaluation_events import copy_events
@@ -36,6 +38,14 @@ class NewEvaluation(BaseModel):
     set: TestSet
     contestant: Contestant
     spending_limit_usd: Annotated[Decimal, Field(gt=0, le=10, decimal_places=2)] = Decimal(1)
+    tries: Annotated[int, Field(ge=1, le=8)] = 8  # At each fixed award
+
+    @model_validator(mode="after")
+    def _only_agents_advise(self) -> Self:
+        """Refuse the baseline for the fixed awards, which nobody negotiates."""
+        if self.set == TestSet.AWARDS and self.contestant == Contestant.BASELINE:
+            raise ValueError("The baseline can't advise on an award.")
+        return self
 
 
 class Started(BaseModel):
@@ -65,11 +75,14 @@ def start_evaluation(new: NewEvaluation, user: SignedIn, database: Database) -> 
         "started_at": now(),
     }
     try:
-        database.execute(insert(evaluations).values(new.model_dump() | record))
+        database.execute(insert(evaluations).values(new.model_dump(exclude={"tries"}) | record))
     except IntegrityError as error:  # The index allows only one that is running
         reason = "An evaluation is already running."
         raise HTTPException(status.HTTP_409_CONFLICT, reason) from error
-    copy_events(database, evaluation_id, new.set)
+    if new.set == TestSet.AWARDS:
+        copy_awards(database, evaluation_id, new.tries)
+    else:
+        copy_events(database, evaluation_id, new.set)
     return Started(id=evaluation_id)
 
 
@@ -86,6 +99,22 @@ def get_evaluation(evaluation_id: str, database: Database) -> Evaluation:
     if evaluation is None:
         raise HTTPException(status.HTTP_404_NOT_FOUND, "There is no such evaluation.")
     return evaluation
+
+
+@router.get("/{evaluation_id}/advice", operation_id="get_advice_comparison")
+def get_advice_comparison(evaluation_id: str, database: Database) -> AdviceComparison:
+    """Return how the ways of advising on the fixed awards compare, once they are all tried."""
+    query = select(evaluations.c.ended_at).where(
+        evaluations.c.id == evaluation_id, evaluations.c.set == TestSet.AWARDS
+    )
+    evaluation = database.execute(query).one_or_none()
+    if evaluation is None:
+        reason = "There is no such comparison of ways of advising."
+        raise HTTPException(status.HTTP_404_NOT_FOUND, reason)
+    if evaluation.ended_at is None:
+        reason = "The ways can be compared once the evaluation has ended."
+        raise HTTPException(status.HTTP_409_CONFLICT, reason)
+    return compare_ways(database, evaluation_id)
 
 
 @router.post(

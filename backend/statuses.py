@@ -42,6 +42,15 @@ class TestSet(StrEnum):
 
     EVALUATION = "evaluation"
     HELD_OUT = "held_out"  # Only for scoring. Nobody sees its messages
+    AWARDS = "awards"  # Fixed awards, to compare ways of advising on them
+
+
+class AwardKind(StrEnum):
+    """What makes a fixed award worth advising on."""
+
+    CLOSE = "close"  # The first two offers are within 2%
+    CLEAR = "clear"
+    RISKY = "risky"  # The lowest total cost comes from a risky supplier
 
 
 class Contestant(StrEnum):
@@ -58,6 +67,24 @@ class EvaluationStatus(StrEnum):
     FINISHED = "finished"
     INCOMPLETE = "incomplete"  # It reached its spending limit
     STOPPED = "stopped"  # Somebody stopped it
+
+
+class Specialist(StrEnum):
+    """Who takes part in the review of an award."""
+
+    COST = "cost"
+    SUPPLIER_RISK = "supplier_risk"
+    POLICY = "policy"
+
+
+class ReviewStatus(StrEnum):
+    """Where the review of an award stands."""
+
+    RUNNING = "running"
+    CONCLUDED = "concluded"
+    NO_SHARED_VIEW = "no_shared_view"  # It ran out of turns or money
+    STOPPED = "stopped"  # Until somebody has it try again
+    NOT_FINISHED = "not_finished"  # The event was awarded or ended first
 
 
 class SupplierStatus(StrEnum):

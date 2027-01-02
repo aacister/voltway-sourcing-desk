@@ -73,6 +73,13 @@ def require_manager(user: User, category: str) -> None:
         raise HTTPException(status.HTTP_403_FORBIDDEN, "Only the category's manager may do this.")
 
 
+def require_overseer(user: User, category: str) -> None:
+    """Refuse anyone but the category's manager and the procurement director (POL-1.2)."""
+    if not user.oversees(category):
+        reason = "Only the category's manager or the procurement director may do this."
+        raise HTTPException(status.HTTP_403_FORBIDDEN, reason)
+
+
 def get_requested_event(event_id: str, database: Database) -> Event:
     """Return the real event named in the request's path."""
     event = find_event(database, event_id, Event, IS_REAL)

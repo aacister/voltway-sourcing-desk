@@ -7,13 +7,13 @@ from typing import NamedTuple
 
 from sqlalchemy import Column, ColumnElement, Connection, Table, or_, select, update
 
-from backend.agent_service import resume_event, resume_thread
+from backend.agent_service import resume_event, resume_review, resume_thread
 from backend.baseline import is_baselines
 from backend.clock import now
 from backend.event_steps import AGENTS_STEPS
 from backend.runtime_calls import Unreachable
-from backend.statuses import ThreadStatus
-from backend.tables import events, threads
+from backend.statuses import ReviewStatus, ThreadStatus
+from backend.tables import events, reviews, threads
 
 ASK_AGAIN_AFTER = timedelta(seconds=10)  # Real time
 
@@ -38,12 +38,14 @@ def claim_turns(connection: Connection) -> list[Turn]:
         threads.c.status == ThreadStatus.NEGOTIATING,
         ~is_baselines(threads.c.event_id),
     )
+    reviewing = reviews.c.status == ReviewStatus.RUNNING
     return [
         *(Turn(resume_event, i) for i in _claim(connection, events, events.c.run_id, *at_work)),
         *(
             Turn(resume_thread, i)
             for i in _claim(connection, threads, threads.c.negotiation_id, *negotiating)
         ),
+        *(Turn(resume_review, i) for i in _claim(connection, reviews, reviews.c.id, reviewing)),
     ]
 
 

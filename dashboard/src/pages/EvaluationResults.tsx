@@ -2,6 +2,7 @@ import { lazy, Suspense } from "react";
 import { useParams } from "react-router";
 
 import { type Evaluation, type EvaluationEvent, getEvaluation, type Scores } from "../api";
+import { AdviceComparison } from "../components/AdviceComparison";
 import { Facts } from "../components/Facts";
 import { GoalTable } from "../components/GoalTable";
 import { JudgesView } from "../components/JudgesView";
@@ -53,7 +54,12 @@ export function EvaluationResults() {
               {CONTESTANTS[evaluation.contestant]}, {SETS[evaluation.set].toLowerCase()}
             </h1>
             <About evaluation={evaluation} />
-            {evaluation.scores && <Results evaluation={evaluation} scores={evaluation.scores} />}
+            {evaluation.scores && evaluation.set === "awards" && (
+              <AdviceComparison evaluation={evaluation} />
+            )}
+            {evaluation.scores && evaluation.set !== "awards" && (
+              <Results evaluation={evaluation} scores={evaluation.scores} />
+            )}
           </>
         )}
       </Loading>
@@ -85,8 +91,8 @@ function About({ evaluation }: { evaluation: Evaluation }) {
       {isRunning(evaluation) && <p className="quiet">The scores show once it has ended.</p>}
       {(status === "incomplete" || status === "stopped") && (
         <p className="problem">
-          It didn't run to the end. The scores cover only the negotiations that were over, and can't
-          be compared with another evaluation's.
+          It didn't run to the end. The scores cover only what was over, and can't be compared with
+          another evaluation's.
         </p>
       )}
     </>

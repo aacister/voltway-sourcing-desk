@@ -15,6 +15,11 @@ export function manages(user: User | undefined, event: SourcingEvent): boolean {
   return user?.role === "category_manager" && user.categories.includes(event.category);
 }
 
+/** Whether the person may award the event, have its award reviewed, or end it. */
+export function oversees(user: User | undefined, event: SourcingEvent): boolean {
+  return isDirector(user) || manages(user, event);
+}
+
 /** Whether the person has no limit on awards, in every category. */
 export function isDirector(user: User | undefined): boolean {
   return user?.role === "procurement_director";

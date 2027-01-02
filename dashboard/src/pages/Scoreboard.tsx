@@ -9,6 +9,16 @@ import { formatCost, formatDuration, formatTime } from "../format";
 import { GOALS } from "../goals";
 import { useLoad } from "../useLoad";
 
+const COST_AND_TIME: Column<EvaluationSummary>[] = [
+  { heading: "Cost", numeric: true, cell: (e) => formatCost(e.cost_usd) },
+  {
+    heading: "Time",
+    numeric: true,
+    cell: (e) => (e.ended_at ? formatDuration(e.started_at, e.ended_at) : "-"),
+  },
+  { heading: "Started, UTC", numeric: true, cell: (e) => formatTime(e.started_at) },
+];
+
 const COLUMNS: Column<EvaluationSummary>[] = [
   {
     heading: "Evaluated",
@@ -38,14 +48,14 @@ const COLUMNS: Column<EvaluationSummary>[] = [
     numeric: true,
     cell: (e) => e.judge?.recommendation_average ?? "-",
   },
-  { heading: "Cost", numeric: true, cell: (e) => formatCost(e.cost_usd) },
-  {
-    heading: "Time",
-    numeric: true,
-    cell: (e) => (e.ended_at ? formatDuration(e.started_at, e.ended_at) : "-"),
-  },
-  { heading: "Started, UTC", numeric: true, cell: (e) => formatTime(e.started_at) },
+  ...COST_AND_TIME,
   { heading: "Suppliers", cell: (e) => <code>{e.suppliers_version}</code> },
+];
+
+const ADVICE_COLUMNS: Column<EvaluationSummary>[] = [
+  { heading: "Compared", cell: (e) => <Link to={`/scoreboard/${e.id}`}>{SETS[e.set]}</Link> },
+  { heading: "Status", cell: (e) => <EvaluationState status={e.status} /> },
+  ...COST_AND_TIME,
 ];
 
 /** Every evaluation, newest first. */
@@ -60,23 +70,42 @@ export function Scoreboard() {
               Nothing has been evaluated yet. <Link to="/simulations">Start an evaluation</Link>
             </p>
           ) : (
-            <section className="panel">
-              <p className="quiet">
-                Targets:{" "}
-                {GOALS.map(({ short, target }) => `${short.toLowerCase()} ${target}`).join(", ")}.
-                Compare only rows with the same test events and the same suppliers.
-              </p>
-              <Table
-                label="Evaluations"
-                columns={COLUMNS}
-                rows={evaluations}
-                rowKey={(e) => e.id}
-              />
-            </section>
+            <>
+              <Negotiated evaluations={evaluations.filter(({ set }) => set !== "awards")} />
+              <Advised evaluations={evaluations.filter(({ set }) => set === "awards")} />
+            </>
           )
         }
       </Loading>
     </main>
+  );
+}
+
+function Negotiated({ evaluations }: { evaluations: EvaluationSummary[] }) {
+  if (evaluations.length === 0) return null;
+  return (
+    <section className="panel">
+      <p className="quiet">
+        Targets: {GOALS.map(({ short, target }) => `${short.toLowerCase()} ${target}`).join(", ")}.
+        Compare only rows with the same test events and the same suppliers.
+      </p>
+      <Table label="Evaluations" columns={COLUMNS} rows={evaluations} rowKey={(e) => e.id} />
+    </section>
+  );
+}
+
+function Advised({ evaluations }: { evaluations: EvaluationSummary[] }) {
+  if (evaluations.length === 0) return null;
+  return (
+    <section className="panel" aria-labelledby="advice">
+      <h2 id="advice">Is an award review worth it?</h2>
+      <Table
+        label="Comparisons of advice"
+        columns={ADVICE_COLUMNS}
+        rows={evaluations}
+        rowKey={(e) => e.id}
+      />
+    </section>
   );
 }
 

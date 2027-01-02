@@ -52,3 +52,26 @@ test("the judge grades an evaluation of the agents", async ({ page }) => {
   await expect(judge).toContainText("Messages, average of 1 to 54.0");
   await expect(judge.getByText("The judge is at work")).toHaveCount(0, { timeout: 60_000 });
 });
+
+test("three ways of advising on the same awards are compared", async ({ page }) => {
+  test.setTimeout(NEGOTIATIONS_END_MS + 60_000);
+  await openAs(page, HELEN, "Helen Okafor", "/simulations");
+  await page.getByLabel("Test events").selectOption("Fixed awards");
+  await page.getByRole("button", { name: "Start evaluation" }).click();
+  const followed = page.getByRole("region", { name: "Agents, fixed awards" });
+  await expect(followed.getByRole("status")).toHaveText("Running");
+  // All 192 would take minutes. By 30, the first try of every award is over
+  await expect(followed).toContainText(/([3-9]\d|1\d\d) of 192 answers given/, {
+    timeout: NEGOTIATIONS_END_MS,
+  });
+  await followed.getByRole("button", { name: "Stop" }).click();
+  await expect(followed.getByRole("status")).toHaveText("Stopped");
+
+  await followed.getByRole("link", { name: "See its results" }).click();
+  const each = page.getByRole("table", { name: "Each award" }).locator("tbody tr");
+  await expect(each).toHaveCount(8);
+  await expect(each.filter({ hasText: "0.09%" })).toContainText("Monterrey Empaque");
+  const close = page.getByRole("table", { name: "Close awards, within 2%" });
+  await expect(close.locator("tbody tr")).toHaveCount(3);
+  await expect(close).toContainText("Analyst with a review");
+});

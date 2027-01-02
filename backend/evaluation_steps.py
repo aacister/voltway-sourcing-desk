@@ -2,9 +2,10 @@
 
 from typing import NamedTuple
 
-from sqlalchemy import Connection, Engine, or_, select, update
+from sqlalchemy import ColumnElement, Connection, Engine, exists, or_, select, update
 
 from backend import baseline
+from backend.advice_awards import AWAITS_REVIEW, choose_what_to_judge, review_first_answers
 from backend.clock import now
 from backend.comparisons import compare_when_over
 from backend.delivery import deliver_all
@@ -15,8 +16,15 @@ from backend.event_lock import lock_event
 from backend.event_steps import end_without_award
 from backend.leaving_out import leave_out_where
 from backend.spending import spent_on
-from backend.statuses import Contestant, EvaluationStatus, EventStatus, ThreadStatus
-from backend.tables import evaluation_events, evaluations, events, threads
+from backend.statuses import (
+    Contestant,
+    EvaluationStatus,
+    EventStatus,
+    ReviewStatus,
+    TestSet,
+    ThreadStatus,
+)
+from backend.tables import evaluation_events, evaluations, events, reviews, threads
 
 NOBODY_TO_HELP = "It stopped, and nobody steps in during an evaluation."
 OVER_THE_LIMIT = "The evaluation reached its spending limit."
@@ -57,9 +65,15 @@ def _advance(connection: Connection) -> Step:
     if evaluation is None:
         return Step()
     evaluation_id = evaluation["id"]
-    _do_without(connection, evaluation_id)
+    is_of_awards = evaluation["set"] == TestSet.AWARDS
+    if is_of_awards:
+        review_first_answers(connection, evaluation_id)
+    else:
+        _do_without(connection, evaluation_id)
     _score_ended(connection, evaluation_id)
     if not _unended(connection, evaluation_id):
+        if is_of_awards:
+            choose_what_to_judge(connection, evaluation_id)
         _end(connection, evaluation_id, EvaluationStatus.FINISHED)
         return Step()
     if spent_on(connection, evaluation_id) >= evaluation["spending_limit_usd"]:
@@ -87,33 +101,53 @@ def _do_without(connection: Connection, evaluation_id: str) -> None:
 
 
 def _score_ended(connection: Connection, evaluation_id: str) -> None:
-    """Score each event that has reached its recommendation, or stopped without one."""
-    over = select(events.c.id).where(
-        events.c.id.in_(_unended(connection, evaluation_id)),
-        or_(events.c.status == EventStatus.WAITING_FOR_AWARD, events.c.is_stopped),
+    """Score each event that has reached its recommendation, or stopped without one.
+
+    One that is an answer about a fixed award also waits for its review, and has no score alone.
+    """
+    under_review = exists().where(
+        reviews.c.event_id == events.c.id, reviews.c.status == ReviewStatus.RUNNING
     )
-    for event_id in connection.execute(over).scalars().all():
-        score_negotiations(connection, event_id)
-        score_recommendation(connection, event_id)
+    over = (
+        select(events.c.id, evaluation_events.c.award_id)
+        .join(evaluation_events, evaluation_events.c.event_id == events.c.id)
+        .where(
+            evaluation_events.c.evaluation_id == evaluation_id,
+            evaluation_events.c.ended_at.is_(None),
+            or_(events.c.status == EventStatus.WAITING_FOR_AWARD, events.c.is_stopped),
+            ~under_review,
+            # An answer can come since the reviews were started. A whole event has no such number
+            or_(evaluation_events.c.award_id.is_(None), ~AWAITS_REVIEW),
+        )
+    )
+    for event_id, award_id in connection.execute(over).all():
+        if award_id is None:
+            score_negotiations(connection, event_id)
+            score_recommendation(connection, event_id)
         ended = update(evaluation_events).where(evaluation_events.c.event_id == event_id)
         connection.execute(ended.values(ended_at=now()))
 
 
 def _cut_short(connection: Connection, evaluation_id: str, user_id: str, reason: str) -> None:
-    """End every event that is left, after scoring its negotiations that are over."""
-    for event_id in _unended(connection, evaluation_id):
+    """End every event under way, after scoring its negotiations that are over.
+
+    Nothing acts on one that hasn't started, so it is left as it is.
+    """
+    under_way = evaluation_events.c.started_at.is_not(None)
+    for event_id in _unended(connection, evaluation_id, under_way):
         lock_event(connection, event_id)  # So that none can end in between
     _score_ended(connection, evaluation_id)
-    for event_id in _unended(connection, evaluation_id):
+    for event_id in _unended(connection, evaluation_id, under_way):
         score_negotiations(connection, event_id)
         end_without_award(connection, event_id, user_id, reason)
 
 
-def _unended(connection: Connection, evaluation_id: str) -> list[str]:
+def _unended(connection: Connection, evaluation_id: str, *only: ColumnElement[bool]) -> list[str]:
     """Return an evaluation's events that aren't over."""
     query = select(evaluation_events.c.event_id).where(
         evaluation_events.c.evaluation_id == evaluation_id,
         evaluation_events.c.ended_at.is_(None),
+        *only,
     )
     return list(connection.execute(query).scalars())
 

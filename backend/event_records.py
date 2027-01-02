@@ -22,6 +22,7 @@ from backend.negotiation_records import NegotiationRecord, negotiations_of
 from backend.policy_records import Citation, cited
 from backend.question_records import Question, questions_of
 from backend.real_events import IS_REAL
+from backend.review_records import Review, review_on
 from backend.shortlist_records import ShortlistEntry, shortlist_of
 from backend.statuses import EventStatus, ThreadStatus
 from backend.tables import events, rfqs, stops, threads, users
@@ -88,6 +89,7 @@ class Event(BaseModel, frozen=True):
     is_near_tie: bool
     is_sole_source: bool
     recommendation: Recommendation | None
+    review: Review | None
     award: Award | None
     ending: Ending | None
     costs: list[RoleCost]
@@ -129,6 +131,8 @@ def find_event[E: Event](
         return None
     on_event = threads_of(connection, event_id)
     offers = compared_offers(connection, event_id, on_event)
+    advice = recommendation_on(connection, event_id)
+    recommended = advice.supplier_id if advice else None
     parts = {
         "rfq": _rfq_of(connection, event_id),
         "questions": questions_of(connection, event_id),
@@ -140,7 +144,8 @@ def find_event[E: Event](
         "offers": offers,
         "is_near_tie": are_nearly_tied(offers),
         "is_sole_source": is_sole_source(on_event),
-        "recommendation": recommendation_on(connection, event_id),
+        "recommendation": advice,
+        "review": review_on(connection, event_id, offers, recommended) if advice else None,
         "award": award_on(connection, event_id),
         "ending": ending_of(connection, row),
         "costs": costs_by_role(connection, event_id),

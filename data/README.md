@@ -34,6 +34,17 @@ All companies and people are fictional. Money is a string with a currency code b
 | `target_unit_price_usd`, `walk_away_unit_price_usd` | The price to aim for and the most to pay, before freight and duty. Seeding turns both into limits on total cost. Confidential |
 | `floor_unit_price_usd` | The RFQ's floor: no offer may go below it |
 
+## `evals/awards.json`
+
+8 fixed awards for comparing ways of advising, made from stage 4's real runs on the evaluation set.
+
+| Field | Meaning |
+|---|---|
+| `kind` | `close`, with the first two offers within 2%, `clear`, or `risky` when the cheapest supplier is |
+| `test_event_id` | The event in `events.json` that the award is for |
+| `source` | The run it comes from, and any price that was changed |
+| `outcomes` | How each supplier's negotiation ended, with its last offer |
+
 ## `market/`
 
 Weekly figures run from 2024-01-01 to 2026-12-28. For any date, use the latest row on or before it.

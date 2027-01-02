@@ -10,7 +10,13 @@ import {
   MessagesSquare,
 } from "lucide-react";
 
-import type { EvaluationStatus, EventStatus, SupplierStatus, ThreadStatus } from "../api";
+import type {
+  EvaluationStatus,
+  EventStatus,
+  ReviewStatus,
+  SupplierStatus,
+  ThreadStatus,
+} from "../api";
 import { type Color, Mark } from "./Mark";
 
 type Appearance = [LucideIcon, Color, string];
@@ -45,6 +51,14 @@ const EVALUATION_LOOKS: Record<EvaluationStatus, Appearance> = {
   stopped: [Ban, "marigold", "Stopped"],
 };
 
+const REVIEW_LOOKS: Record<ReviewStatus, Appearance> = {
+  running: [Bot, "cerulean", "Under review"],
+  concluded: [CircleCheck, "green", "Shared view reached"],
+  no_shared_view: [CircleAlert, "marigold", "No shared view"],
+  stopped: [CircleAlert, "raspberry", "Stopped"],
+  not_finished: [Ban, "marigold", "Not finished"],
+};
+
 /** Shows where an event or a supplier stands. */
 export function Status({ status }: { status: EventStatus | SupplierStatus }) {
   return <Look look={LOOKS[status]} />;
@@ -63,6 +77,11 @@ export function ThreadState({ status }: { status: ThreadStatus }) {
 /** Shows where an evaluation stands. */
 export function EvaluationState({ status }: { status: EvaluationStatus }) {
   return <Look look={EVALUATION_LOOKS[status]} />;
+}
+
+/** Shows where the review of an award stands. */
+export function ReviewState({ status }: { status: ReviewStatus }) {
+  return <Look look={REVIEW_LOOKS[status]} />;
 }
 
 /** Shows a state. The robot stands for an agent at work, so it pulses. */

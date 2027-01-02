@@ -57,7 +57,7 @@ The sourcing graph is orchestrated: code decides which agent works next. The awa
 cost ─► (cost, supplier risk and policy hand over to each other, in any order) ─► conclusion
 ```
 
-- **When:** after the recommendation, if the first two offers are within 2% on total cost, if the analyst prefers one that isn't first, or if a person presses **Review this award**.
+- **When:** after the recommendation, if a person presses **Review this award**. It first started by itself on close awards, until the comparison showed that it did no better there than asking the analyst 3 times.
 - **Why here:** the analyst alone isn't consistent on close calls. In stage 3 it chose the second of two offers, 1.2% apart, 5 times out of 8.
 - **Why not the negotiators:** a swarm shares what its agents know, and the information barrier forbids that between negotiators.
 - **Handoffs:** each specialist sees records the others don't. It says what it found, then hands over with a question or concludes, through LangGraph's `Command(goto=...)`.
@@ -210,7 +210,7 @@ A sidebar for category managers, acting as the signed-in manager:
 
 **Resume line:** *Built an agent-to-agent procurement negotiation platform on AWS Bedrock AgentCore: a pipeline of planner, scout, analyst and parallel negotiator agents in LangGraph bargains with simulated supplier agents over durable multi-day threads, under Cedar spending policies and output guardrails against information leaks. Evaluated by surplus captured against hidden reservation prices, with a self-improving strategy loop.*
 
-Once the swarm is built and measured, add a line with its real result, such as how much more consistent it was than a single agent and what it cost.
+The swarm's line, with its real result: *Built a swarm of three specialist agents that hand work to each other, and measured it against a single agent over 192 runs: it tied with asking the agent three times and took three times as long, so the simpler design won.*
 
 ## App Steps for Development and Deployment
 
@@ -621,7 +621,7 @@ Done when: the Copilot approves an award on Runtime, and the award needs the dir
 
 1. **Run the held-out evaluation on AWS** and record the six criteria against the baseline in `README.md`.
 2. **Write `README.md`:** what it is, the architecture diagram, how to run it locally, how to deploy and tear down, the evaluation results. Keep it short.
-3. **Record a demo:** one event from request to award with a close call that the swarm reviews, then the scoreboard.
+3. **Record a demo:** one event from request to award with an award that you ask the swarm to review, then the scoreboard.
 4. **Tear down:** `terraform destroy` in `infra/`, check the tag query is empty, and, once you're done with the project, destroy `infra/bootstrap/` too. Delete the OpenRouter key or lower its limit.
 
 ### Quick reference: where each value goes

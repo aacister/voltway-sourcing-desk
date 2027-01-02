@@ -17,6 +17,11 @@ def resume_thread(negotiation_id: str) -> None:
     _ask({"operation": "resume_thread", "negotiation_id": negotiation_id})
 
 
+def resume_review(review_id: str) -> None:
+    """Ask the agents to carry on with the review of an award. Asking again does no harm."""
+    _ask({"operation": "resume_review", "review_id": review_id})
+
+
 def _ask(request: dict[str, str]) -> None:
     """Send a request to the agents."""
     invoke(os.environ.get("BUYER_AGENTS_URL", LOCAL_ADDRESS), request)

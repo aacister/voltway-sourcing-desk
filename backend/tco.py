@@ -68,6 +68,35 @@ def highest_unit_price(limit: Decimal, incoterm: str, payment_days: int, costs: 
     return price.quantize(CENT, ROUND_DOWN)
 
 
+@dataclass(frozen=True)
+class TippingPoints:
+    """Each rate at which an offer, all else the same, would cost what another does."""
+
+    defect_rate_pct: Decimal
+    duty_rate_pct: Decimal
+    freight_usd_per_kg: Decimal | None  # None when the freight isn't ours to pay
+
+
+def tipping_points(first: tuple[Offer, Costs], second: tuple[Offer, Costs]) -> TippingPoints:
+    """Return how far each rate behind the first offer could rise before the second costs less."""
+    offer, costs = first
+    gap = _offer_per_unit(*second) - _offer_per_unit(offer, costs)
+    share = 100 * gap / offer.unit_price
+    freight = costs.freight_usd_per_kg + gap / costs.chargeable_weight_kg
+    return TippingPoints(
+        defect_rate_pct=(costs.defect_rate_pct + share / UNITS_LOST_FOR_EACH_DEFECT).quantize(CENT),
+        duty_rate_pct=(costs.duty_rate_pct + share).quantize(CENT),
+        freight_usd_per_kg=(
+            freight.quantize(CENT) if offer.incoterm in BUYER_PAYS_FREIGHT else None
+        ),
+    )
+
+
+def _offer_per_unit(offer: Offer, costs: Costs) -> Decimal:
+    """Return what one unit of an offer costs in total, before any rounding."""
+    return cost_per_unit(offer.unit_price, offer.incoterm, offer.payment_terms_days, costs)
+
+
 def _times_price(payment_days: int, costs: Costs) -> Decimal:
     """Return the price and every part that grows with it, as a multiple of the price."""
     extra_pct = costs.duty_rate_pct + costs.defect_rate_pct * UNITS_LOST_FOR_EACH_DEFECT

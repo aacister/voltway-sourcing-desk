@@ -30,6 +30,9 @@ def ask[T: BaseModel](
     except (ValueError, AttributeError) as error:  # OpenRouter sent something else entirely
         log.warning("OpenRouter's reply was no answer: %r", error)
         return Answer(None, None)
+    if not answer.response_metadata["token_usage"]:
+        log.warning("OpenRouter's reply didn't say what it used")
+        return Answer(None, None)
     return Answer(_read(answer, kind), model_call(answer, instructions))
 
 

@@ -7,6 +7,7 @@ from sqlalchemy import ColumnElement, Connection, insert, update
 
 from backend.event_clock import settle_clock
 from backend.leaving_out import leave_out_where
+from backend.review_steps import close_review
 from backend.statuses import EventStatus
 from backend.tables import events, stops, threads
 
@@ -61,6 +62,7 @@ def end_without_award(connection: Connection, event_id: str, user_id: str, reaso
     _change(connection, event_id, ended, is_open)
     on_event = threads.c.event_id == event_id
     leave_out_where(connection, on_event, "The event was ended.", user_id, time)
+    close_review(connection, event_id)
 
 
 def _change(

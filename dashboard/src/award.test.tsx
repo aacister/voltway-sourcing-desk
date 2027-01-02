@@ -84,6 +84,7 @@ const WAITING: api.SourcingEvent = {
     explanation: "It costs the least.",
     citations: [{ id: "POL-6.2", title: "Recommendation" }],
   },
+  review: null,
   award: null,
   ending: null,
   costs: [{ role: "analyst", cost_usd: "0.0012" }],
@@ -263,4 +264,203 @@ it("ends an event with a reason, unless it isn't theirs to end", async () => {
   const outcome = await screen.findByRole("region", { name: "Ended without an award" });
   expect(outcome.textContent).toContain("Plans changed.");
   expect(api.endEvent).toHaveBeenCalledExactlyOnceWith("evt-1", "Plans changed.");
+});
+
+const RUNNING: api.Review = {
+  status: "running",
+  asked_by: "Maya Lindqvist",
+  at_work: "policy",
+  stop_reason: null,
+  turns: [
+    {
+      turn: 1,
+      specialist: "cost",
+      finding: "Mizuho leads by little.",
+      citations: [{ id: "POL-6.2", title: "Recommendation" }],
+      handover: { to: "supplier_risk", question: "Is Mizuho late often?" },
+    },
+    {
+      turn: 2,
+      specialist: "supplier_risk",
+      finding: "It is rarely late.",
+      citations: [],
+      handover: { to: "policy", question: "May we award it?" },
+    },
+  ],
+  shared_view: null,
+  cost_usd: "0.0061",
+};
+const CONCLUDED: api.Review = {
+  ...RUNNING,
+  status: "concluded",
+  at_work: null,
+  turns: [
+    ...RUNNING.turns,
+    { turn: 3, specialist: "policy", finding: "We may.", citations: [], handover: null },
+  ],
+  shared_view: {
+    supplier_name: "Kestrel",
+    agrees_with_analyst: false,
+    view: "Kestrel is safer.",
+    would_change_it: "A later delivery.",
+    disagreements: "Cost would still pay less.",
+  },
+};
+const reviewPanel = () => screen.findByRole("region", { name: "Award review" });
+
+it("lets those who may award ask for a review, and nobody else", async () => {
+  for (const user of [MAYA, HELEN]) {
+    open(user);
+    fireEvent.click(await screen.findByRole("button", { name: "Review this award" }));
+    await vi.waitFor(() => {
+      expect(api.askForReview).toHaveBeenLastCalledWith("evt-1");
+    });
+    cleanup();
+  }
+  expect(api.askForReview).toHaveBeenCalledTimes(2);
+  open({ ...MAYA, categories: ["tires"] });
+  await screen.findByRole("region", { name: "Award" });
+  expect(screen.queryByRole("region", { name: "Award review" })).toBeNull();
+  cleanup();
+  open(MAYA, { ...WAITING, offers: [] });
+  await screen.findByRole("region", { name: "Award" });
+  expect(screen.queryByRole("region", { name: "Award review" })).toBeNull();
+});
+
+it("shows a review as it happens, and the award can still be made", async () => {
+  open(HELEN, { ...WAITING, review: RUNNING });
+  const panel = await reviewPanel();
+  expect(panel.textContent).toContain("Asked for by Maya Lindqvist");
+  expect(panel.textContent).toContain("Route: Cost \u2192 Supplier risk");
+  expect(panel.textContent).toContain("Mizuho leads by little.");
+  expect(panel.textContent).toContain("Asked supplier risk: Is Mizuho late often?");
+  expect(panel.textContent).toContain("$0.0061");
+  expect(within(panel).getByRole("status").textContent.trim()).toBe(
+    "Under reviewThe policy specialist is at work on turn 3.",
+  );
+  expect(panel.querySelectorAll(".working")).toHaveLength(1);
+  expect(screen.queryByRole("button", { name: "Review this award" })).toBeNull();
+  expect((await awardButton()).disabled).toBe(false);
+});
+
+it("keeps asking for the review's next turn until it ends", async () => {
+  vi.useFakeTimers({ shouldAdvanceTime: true });
+  try {
+    open(MAYA, { ...WAITING, review: RUNNING });
+    await reviewPanel();
+    vi.mocked(api.getEvent).mockResolvedValue({ ...WAITING, review: CONCLUDED });
+    await vi.waitFor(
+      async () => {
+        expect((await reviewPanel()).textContent).toContain("Shared view reached");
+      },
+      { timeout: 4000 },
+    );
+    const asked = vi.mocked(api.getEvent).mock.calls.length;
+    await vi.advanceTimersByTimeAsync(5000);
+    expect(api.getEvent).toHaveBeenCalledTimes(asked);
+  } finally {
+    vi.useRealTimers();
+  }
+});
+
+it("shows what the specialists concluded, and keeps it after the award", async () => {
+  for (const status of ["waiting_for_award", "done"] as const) {
+    open(MAYA, { ...WAITING, status, review: CONCLUDED });
+    const panel = await reviewPanel();
+    for (const text of [
+      "Award to Kestrel. This disagrees with the analyst.",
+      "Kestrel is safer.",
+      "What would change it: A later delivery.",
+      "Still disagreed on: Cost would still pay less.",
+      "Route: Cost \u2192 Supplier risk \u2192 Policy",
+      "3. Policy",
+    ])
+      expect(panel.textContent).toContain(text);
+    expect(panel.querySelector(".working")).toBeNull();
+    cleanup();
+  }
+});
+
+it("says why a review stopped, and lets those who may ask have it try again", async () => {
+  const review = {
+    ...RUNNING,
+    status: "stopped",
+    at_work: null,
+    stop_reason: "No answer.",
+  } as const;
+  open(MAYA, { ...WAITING, review });
+  const panel = await reviewPanel();
+  expect(panel.textContent).toContain("No answer.");
+  fireEvent.click(within(panel).getByRole("button", { name: "Try again" }));
+  await vi.waitFor(() => {
+    expect(api.tryReviewAgain).toHaveBeenCalledExactlyOnceWith("evt-1");
+  });
+  cleanup();
+  open({ ...MAYA, categories: [] }, { ...WAITING, review });
+  expect(within(await reviewPanel()).queryByRole("button")).toBeNull();
+});
+
+it("says when the event was decided first", async () => {
+  const review = { ...RUNNING, status: "not_finished", at_work: null } as const;
+  open(MAYA, { ...WAITING, status: "done", review });
+  const panel = await reviewPanel();
+  expect(panel.textContent).toContain("decided before the review finished");
+  expect(panel.textContent).toContain("Mizuho leads by little.");
+});
+
+it("says that the review didn't finish when the award is made during it", async () => {
+  open(HELEN, { ...WAITING, review: RUNNING });
+  const button = await awardButton();
+  const review = { ...RUNNING, status: "not_finished", at_work: null } as const;
+  vi.mocked(api.getEvent).mockResolvedValue({ ...WAITING, status: "done", review });
+  fireEvent.click(button);
+  const panel = await reviewPanel();
+  await vi.waitFor(() => {
+    expect(within(panel).getByRole("status").textContent.trim()).toBe("Not finished");
+  });
+  expect(api.approveAward).toHaveBeenCalledOnce();
+});
+
+it("says why the specialists ran out of turns, and what each of them cost", async () => {
+  const review: api.Review = {
+    ...RUNNING,
+    status: "no_shared_view",
+    asked_by: "Helen Okafor",
+    at_work: null,
+    stop_reason: "The review used all 8 turns.",
+  };
+  const costs = [
+    { role: "cost", cost_usd: "0.0010" },
+    { role: "supplier_risk", cost_usd: "0.0020" },
+    { role: "policy", cost_usd: "0.0030" },
+  ] as const;
+  open(MAYA, { ...WAITING, review, costs: [...costs] });
+  const panel = await reviewPanel();
+  expect(within(panel).getByRole("status").textContent.trim()).toBe("No shared view");
+  expect(panel.textContent).toContain("The review used all 8 turns.");
+  expect(panel.textContent).toContain("Asked for by Helen Okafor");
+  expect(within(panel).queryByRole("button")).toBeNull();
+  for (const who of ["cost", "supplier risk", "policy"])
+    expect(screen.getByText(`Award review, ${who}`)).toBeTruthy();
+});
+
+it("shows a shared view against any award", async () => {
+  const shared_view = {
+    supplier_name: null,
+    agrees_with_analyst: true,
+    view: "None of them will do.",
+    would_change_it: "A new offer.",
+    disagreements: "",
+  };
+  open(MAYA, { ...WAITING, review: { ...CONCLUDED, shared_view } });
+  const { textContent } = await reviewPanel();
+  expect(textContent).toContain("No award. This agrees with the analyst.");
+  expect(textContent).toContain("Still disagreed on: Nothing");
+});
+
+it("offers no review once the event is decided", async () => {
+  open(HELEN, { ...WAITING, status: "done" });
+  await screen.findByRole("table", { name: "Total cost" });
+  await screen.findByText(/Helen Okafor, /);
+  expect(screen.queryByRole("button", { name: "Review this award" })).toBeNull();
 });
